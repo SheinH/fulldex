@@ -4963,8 +4963,9 @@ std::string GbSelfTest(const std::string& path, const std::string& other)
     for (const Mon& m : Party(*s)) out += " " + std::to_string(m.species) + "/" + std::to_string(m.level) + "(" + m.speciesName + ")";
     int fb = -1, fs = -1;
     for (int b = 0; b < s->Boxes() && fb < 0; b++) { const auto v = s->Box(b); if (!v.empty()) { fb = b; fs = v[0].slot; } }
-    if (fb < 0 && Party(*s).size() > 1) { fb = PARTY; fs = 0; } // (the boxes empty: the party's first)
-    if (other.empty() || fb < 0) return out;
+    bool found = fb >= 0;
+    if (!found && Party(*s).size() > 1) { fb = PARTY; fs = 0; found = true; } // (the boxes empty: the party's first)
+    if (other.empty() || !found) return out;
     auto o = Save::Open(other, err);
     if (!o) return out + ", other: " + err;
     const Check c = CanMove(*s, fb, fs, *o);
