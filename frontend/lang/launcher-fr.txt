@@ -1505,3 +1505,7 @@ Find A Flag	Trouver un drapeau
 Part Of A Flag's Name, Or Nothing For All	Une partie du nom d'un drapeau, ou rien pour tout voir
 Route 117	Route 117
 Battle Resort	Resort de Combat
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	LES POKEMON DES DEUX PREMIÈRES GÉNÉRATIONS NE PASSENT QU'AUX JEUX DE LA GÉNÉRATION 7, COMME DANS LES JEUX ORIGINAUX
+Each number is 0 to 15	Chaque nombre va de 0 à 15
+Each number is at most 65535	Chaque nombre vaut au plus 65535
+This game keeps no friendship	Ce jeu ne garde pas l'amitié

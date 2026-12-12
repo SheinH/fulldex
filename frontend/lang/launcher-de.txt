@@ -1505,3 +1505,7 @@ Find A Flag	Flag finden
 Part Of A Flag's Name, Or Nothing For All	Teil eines Flag-Namens, oder nichts für alle
 Route 117	Route 117
 Battle Resort	Kampfresort
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	POKEMON DER ERSTEN BEIDEN GENERATIONEN GEHEN NUR IN SPIELE DER 7. GENERATION, WIE IN DEN ORIGINALSPIELEN
+Each number is 0 to 15	Jede Zahl liegt zwischen 0 und 15
+Each number is at most 65535	Jede Zahl ist höchstens 65535
+This game keeps no friendship	Dieses Spiel speichert keine Freundschaft

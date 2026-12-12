@@ -1505,3 +1505,7 @@ Find A Flag	查找标志
 Part Of A Flag's Name, Or Nothing For All	标志名称的一部分，留空显示全部
 Route 117	117号道路
 Battle Resort	对战度假区
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	第一、二世代的宝可梦和原版游戏一样，只能送到第七世代的游戏
+Each number is 0 to 15	每个数字为0到15
+Each number is at most 65535	每个数字最多为65535
+This game keeps no friendship	这个游戏不记录亲密度

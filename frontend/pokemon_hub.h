@@ -61,11 +61,12 @@ public:
     bool IsBank() const;
     bool RenameBox(int box, const std::string& name); // (the Bank's; written at the next Commit)
     const std::string& Path() const;
-    int Generation() const;              // 3 to 7
+    int Generation() const;              // 1 to 7
     std::string GameName() const;        // "HeartGold / SoulSilver", "Black 2", "Omega Ruby"
     std::string Trainer() const;
     bool ReadOnly() const;
     int Boxes() const;
+    int BoxSlots() const;                // the places in a box: 20 in Red to Crystal, else 30
     std::string BoxName(int box) const;
     int Wallpaper(int box) const;        // the box's wallpaper as the game numbers it; -1 none (the Bank, a ROM hack's own save)
     std::vector<Mon> Box(int box) const; // the Pokémon in it (empty slots left out)
@@ -294,6 +295,7 @@ struct EventFlag { int number = 0; char kind = 0; std::string name; bool on = fa
 std::vector<EventFlag> EventFlags(const std::string& savePath, const std::string& lang);
 bool SetEventFlag(const std::string& savePath, int number, bool on, std::string& error);
 std::string ExtrasSelfTest(const std::string& savePath);
+std::string GbSelfTest(const std::string& savePath, const std::string& other); // (a test, on copies: a save described; the first Pokemon checked against, and with SSR_GB_MOVE moved to, the other)
 std::string DaycareSelfTest(const std::string& savePath); // (a test, on a copy: two from the boxes put in the Day Care, then Egg Ready Now)
 
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.

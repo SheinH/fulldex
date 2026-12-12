@@ -1505,3 +1505,7 @@ Find A Flag	플래그 찾기
 Part Of A Flag's Name, Or Nothing For All	플래그 이름의 일부, 비우면 전체
 Route 117	117번도로
 Battle Resort	배틀리조트
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	1·2세대 포켓몬은 원작처럼 7세대 게임으로만 보낼 수 있습니다
+Each number is 0 to 15	각 숫자는 0에서 15까지입니다
+Each number is at most 65535	각 숫자는 최대 65535입니다
+This game keeps no friendship	이 게임은 친밀도를 저장하지 않습니다

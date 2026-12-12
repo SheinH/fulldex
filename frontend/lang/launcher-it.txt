@@ -1505,3 +1505,7 @@ Find A Flag	Trova un flag
 Part Of A Flag's Name, Or Nothing For All	Parte del nome di un flag, o niente per tutti
 Route 117	Percorso 117
 Battle Resort	Resort Lotta
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	I POKEMON DELLE PRIME DUE GENERAZIONI PASSANO SOLO AI GIOCHI DELLA GENERAZIONE 7, COME NEI GIOCHI ORIGINALI
+Each number is 0 to 15	Ogni numero va da 0 a 15
+Each number is at most 65535	Ogni numero è al massimo 65535
+This game keeps no friendship	Questo gioco non tiene l'amicizia

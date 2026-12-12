@@ -4798,7 +4798,12 @@ inline std::string Shown(const std::string& s, const std::string& otherwise) { r
 // go in it (or, swapping, which of its boxes to choose from), then the Pokémon.)
 const int MOVER_FIRST = 4;
 inline int MoverSideN(int box) { return box == -1 ? 6 : 30; } // (the party: six places; a box: thirty)
+#ifdef SSR_POKEMON_HUB
+inline int MoverSideN(const PokemonHub::Save* s, int box) { return box == -1 ? 6 : s ? s->BoxSlots() : 30; } // (Red to Crystal: twenty)
+inline int MoverLeftN() { MoverOpenSaves(); return MoverSideN(Mover().a.get(), Mover().box); }
+#else
 inline int MoverLeftN() { return MoverSideN(Mover().box); }
+#endif
 inline bool MoverRight(int row) { return Mover().grid && !Mover().swapping && row - MOVER_FIRST >= MoverLeftN(); }
 inline bool MoverGridRow(int row) { return Mover().open && Mover().grid && !Mover().swapping && row >= MOVER_FIRST; }
 #ifdef SSR_POKEMON_HUB
@@ -4821,7 +4826,7 @@ inline int MoverTargetBox()
 // (A box's every place, in order: an empty one has species 0.)
 inline std::vector<PokemonHub::Mon> MoverSlots(const PokemonHub::Save* s, int box)
 {
-    std::vector<PokemonHub::Mon> out(MoverSideN(box));
+    std::vector<PokemonHub::Mon> out(MoverSideN(s, box));
     for (int k = 0; k < (int)out.size(); k++) { out[k].box = box; out[k].slot = k; }
     for (const PokemonHub::Mon& mo : MonsIn(s, box)) if (mo.slot >= 0 && mo.slot < (int)out.size()) out[mo.slot] = mo;
     return out;

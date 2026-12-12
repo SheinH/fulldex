@@ -668,6 +668,14 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
         fprintf(stderr, "[hub] hof test: %zu teams\n", teams.size());
         for (size_t t = 0; t < teams.size() && t < 3; t++) { std::string l; for (const auto& m : teams[t]) l += " " + std::to_string(m.species) + "/" + std::to_string(m.level); fprintf(stderr, "[hub] hof test:%s\n", l.c_str()); }
     }
+    if (start && getenv("SSR_GB_TEST")) // (tests: "a;b;c": each described, a's first Pokemon checked against b, b's against c...; copies only)
+    {
+        std::vector<std::string> ps;
+        const std::string all = getenv("SSR_GB_TEST");
+        for (size_t a = 0; a < all.size();) { size_t b = all.find(';', a); if (b == std::string::npos) b = all.size(); ps.push_back(all.substr(a, b - a)); a = b + 1; }
+        for (size_t k = 0; k < ps.size(); k++)
+            fprintf(stderr, "[hub] gb test: %s: %s\n", ps[k].substr(ps[k].find_last_of("/\\") + 1).c_str(), PokemonHub::GbSelfTest(ps[k], k + 1 < ps.size() ? ps[k + 1] : std::string()).c_str());
+    }
     if (start && getenv("SSR_EXTRAS_TEST")) // (tests: flags flipped and back, Day Care, Hall of Fame, roamers; copies only)
     {
         (void)HubGames(); // (the hacks' ROMs told to the Hub, as the app has done before its saves page)

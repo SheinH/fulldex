@@ -68,12 +68,14 @@ std::string S(const fs::path& p)
 
 int GenNumber(Generation g)
 {
+    if (g == Generation::ONE) return 1;
+    if (g == Generation::TWO) return 2;
     if (g == Generation::THREE) return 3;
     if (g == Generation::FOUR) return 4;
     if (g == Generation::FIVE) return 5;
     if (g == Generation::SIX) return 6;
     if (g == Generation::SEVEN) return 7;
-    return 0; // (the first two generations, Let's Go, and the Switch games: not Fulldex's)
+    return 0; // (Let's Go and the Switch games: not Fulldex's)
 }
 
 std::string Upper(std::string s)
@@ -126,6 +128,11 @@ const TradeEvo* EvolutionFor(const pksm::PKX& pk, const pksm::Sav& to, int trade
 std::string GameNameOf(const pksm::Sav& s)
 {
     const GameVersion v = s.version();
+    if (v == GameVersion::RD || v == GameVersion::BU) return "Red / Blue";
+    if (v == GameVersion::GN) return "Green";
+    if (v == GameVersion::YW) return "Yellow";
+    if (v == GameVersion::GD || v == GameVersion::SV) return "Gold / Silver";
+    if (v == GameVersion::C) return "Crystal";
     if (v == GameVersion::S || v == GameVersion::R) return "Ruby / Sapphire";
     if (v == GameVersion::E) return "Emerald";
     if (v == GameVersion::FR || v == GameVersion::LG) return "FireRed / LeafGreen";
@@ -269,6 +276,8 @@ struct Save::Impl
     std::string cfruTrainer;
     std::vector<int> expOff;
 
+    // (The places in a box: 20 in Red to Crystal, 30 from Ruby on, in the Bank and in the hacks.)
+    int Slots() const { return !bank && !cfru && sav && sav->maxBoxes() > 0 && GenNumber(sav->generation()) <= 2 ? sav->maxSlot() / sav->maxBoxes() : 30; }
     std::unique_ptr<pksm::PKX> At(int box, int slot) const
     {
         if (cfru)
@@ -280,8 +289,8 @@ struct Save::Impl
         {
             if (box < 0 || box >= (int)boxes.size() || slot < 0 || slot >= 30) return nullptr;
             const Slot& x = boxes[box].slots[slot];
-            if (x.gen < 3 || x.gen > 7 || x.data.empty()) return nullptr;
-            const pksm::Generation g = x.gen == 3 ? pksm::Generation::THREE : x.gen == 4 ? pksm::Generation::FOUR : x.gen == 5 ? pksm::Generation::FIVE
+            if (x.gen < 1 || x.gen > 7 || x.data.empty()) return nullptr;
+            const pksm::Generation g = x.gen == 1 ? pksm::Generation::ONE : x.gen == 2 ? pksm::Generation::TWO : x.gen == 3 ? pksm::Generation::THREE : x.gen == 4 ? pksm::Generation::FOUR : x.gen == 5 ? pksm::Generation::FIVE
                                      : x.gen == 6 ? pksm::Generation::SIX : pksm::Generation::SEVEN;
             std::vector<u8> raw = x.data;
             auto pk = pksm::PKX::getPKM(g, raw.data(), raw.size());
@@ -293,7 +302,7 @@ struct Save::Impl
             auto pk = sav->pkm((u8)slot);
             return pk && (int)pk->species() != 0 ? std::move(pk) : nullptr;
         }
-        if (box < 0 || box >= sav->maxBoxes() || slot < 0 || slot >= 30) return nullptr;
+        if (box < 0 || box >= sav->maxBoxes() || slot < 0 || slot >= Slots()) return nullptr;
         auto pk = sav->pkm((u8)box, (u8)slot);
         return pk && (int)pk->species() != 0 ? std::move(pk) : nullptr;
     }
@@ -303,13 +312,14 @@ namespace
 {
 pksm::Generation GenOf(int n)
 {
-    return n == 3 ? Generation::THREE : n == 4 ? Generation::FOUR : n == 5 ? Generation::FIVE : n == 6 ? Generation::SIX : Generation::SEVEN;
+    return n == 1 ? Generation::ONE : n == 2 ? Generation::TWO : n == 3 ? Generation::THREE : n == 4 ? Generation::FOUR : n == 5 ? Generation::FIVE : n == 6 ? Generation::SIX : Generation::SEVEN;
 }
 // A party Pokémon as a box one (the first part of the party form is the box form).
 std::unique_ptr<pksm::PKX> BoxForm(const pksm::PKX& pk)
 {
     if (!pk.isParty()) return pk.clone();
     const int g = GenNumber(pk.generation());
+    if (g <= 2) return pk.clone(); // (Red to Crystal: PKSM keeps one form)
     const size_t len = g == 3 ? 80 : g <= 5 ? 136 : 232;
     std::vector<u8> raw(pk.rawData().begin(), pk.rawData().begin() + std::min<size_t>(len, pk.rawData().size()));
     return pksm::PKX::getPKM(pk.generation(), raw.data(), raw.size());
@@ -2222,6 +2232,7 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
     // (A GBA save with something after its 128 KB, as mGBA's clock: read without it, written back with it.)
     size_t size = s->d->original.size();
     if (size > 0x20000 && size <= 0x20000 + 0x100) size = 0x20000;
+    else if (size > 0x8000 && size <= 0x8000 + 0x100) size = 0x8000; // (a Game Boy save and its clock, Gold to Crystal)
     s->d->tail.assign(s->d->original.begin() + size, s->d->original.end());
     auto data = std::shared_ptr<u8[]>(new u8[size]);
     std::copy(s->d->original.begin(), s->d->original.begin() + size, data.get());
@@ -2391,11 +2402,12 @@ std::string Save::BoxName(int box) const
 bool Save::Changed() const { return d->changed; }
 int Save::Wallpaper(int box) const
 {
-    if (d->bank || d->cfru || !d->sav || box < 0 || box >= Boxes()) return -1;
+    if (d->bank || d->cfru || !d->sav || box < 0 || box >= Boxes() || GenNumber(d->sav->generation()) <= 2) return -1;
     return d->sav->boxWallpaper((u8)box);
 }
 bool Save::DexSeen(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexSeenSpecies(pksm::Species{(u16)species}); }
 bool Save::DexCaught(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexCaughtSpecies(pksm::Species{(u16)species}); }
+int Save::BoxSlots() const { return d->Slots(); }
 int Save::MaxSpecies() const { return d->bank || !d->sav ? 0 : (int)u16(d->sav->maxSpecies()); }
 bool Save::IsBank() const { return d->bank; }
 
@@ -2450,7 +2462,7 @@ bool WriteBank(Save::Impl& d, std::string& error)
                 if (!WriteAtomic(hf, h.data(), h.size())) { error = "CANNOT WRITE THE BANK"; return false; }
             }
             else fs::remove(P(hf), ec);
-            for (int g = 3; g <= 7; g++)
+            for (int g = 1; g <= 7; g++)
                 if (g != x.gen || x.data.empty()) fs::remove(P(BankSlotFile(d.path, b, i, g)), ec);
         }
     }
@@ -2474,7 +2486,7 @@ std::unique_ptr<Save> Save::OpenBank(const std::string& folder, std::string& err
         if (ReadFile(S(P(BankBoxDir(folder, b)) / "name.txt"), name)) box.name.assign(name.begin(), name.end());
         while (!box.name.empty() && (box.name.back() == '\n' || box.name.back() == '\r')) box.name.pop_back();
         for (int i = 0; i < 30; i++)
-            for (int g = 3; g <= 7; g++)
+            for (int g = 1; g <= 7; g++)
             {
                 std::vector<u8> raw;
                 if (ReadFile(BankSlotFile(folder, b, i, g), raw) && !raw.empty() && raw.size() <= 512) { box.slots[i].gen = g; box.slots[i].data = raw; break; }
@@ -2513,7 +2525,7 @@ std::vector<Mon> Save::Box(int box) const
             for (const auto& x : d->cfruBoxes[box]) if (x.any) out.push_back(x.shown);
         return out;
     }
-    for (int slot = 0; slot < 30; slot++)
+    for (int slot = 0; slot < d->Slots(); slot++)
         if (auto pk = d->At(box, slot)) out.push_back(MonOf(*pk, box, slot));
     return out;
 }
@@ -2572,7 +2584,7 @@ bool Save::FirstEmpty(int& box, int& slot) const
 {
     for (box = 0; box < Boxes(); box++)
         if (!BoxLocked(*this, box))
-        for (slot = 0; slot < 30; slot++)
+        for (slot = 0; slot < d->Slots(); slot++)
             if (d->cfru ? d->cfruBoxes[box][slot].raw.size() == 58 && !d->cfruBoxes[box][slot].any : !d->At(box, slot)) return true;
     return false;
 }
@@ -2635,6 +2647,13 @@ std::unique_ptr<pksm::PKX> ArrivingPk(const pksm::PKX& source, int a, bool readO
         c.verdict = Verdict::Ok;
         return pk;
     }
+    const bool gameBoy = a <= 2 && !to.d->bank;
+    if (gameBoy && (to.d->cfru || (to.Generation() >= 3 && to.Generation() != 7)))
+    {
+        c.verdict = Verdict::NotInGame;
+        c.reason = "POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES";
+        return nullptr;
+    }
     if (to.d->cfru)
     {
         // (Into a CFRU hack: any generation, as the hack has them all, if it has its species and moves.)
@@ -2647,7 +2666,7 @@ std::unique_ptr<pksm::PKX> ArrivingPk(const pksm::PKX& source, int a, bool readO
         return pk;
     }
     const int b = to.Generation();
-    if (b < a)
+    if (b < a && !(a == 2 && b == 1)) // (Gen 2 to Gen 1: the Time Capsule)
     {
         c.verdict = Verdict::Backwards;
         c.reason = "POKEMON ONLY MOVE TO NEWER GAMES, AS IN THE ORIGINAL GAMES";
@@ -2809,11 +2828,11 @@ bool Place(const Save& to, int& box, int& slot)
     if (slot < 0)
     {
         // (A box chosen, not a slot: its first free one.)
-        for (slot = 0; slot < 30; slot++)
+        for (slot = 0; slot < to.d->Slots(); slot++)
             if (to.d->cfru ? to.d->cfruBoxes[box][slot].raw.size() == HackRecLen(*to.d) && !to.d->cfruBoxes[box][slot].any : !to.d->At(box, slot)) return true;
         return false;
     }
-    if (box < 0 || box >= to.Boxes() || slot < 0 || slot >= 30) return false;
+    if (box < 0 || box >= to.Boxes() || slot < 0 || slot >= to.d->Slots()) return false;
     if (to.d->cfru) return to.d->cfruBoxes[box][slot].raw.size() == HackRecLen(*to.d) && !to.d->cfruBoxes[box][slot].any;
     return !to.d->At(box, slot);
 }
@@ -3786,7 +3805,7 @@ Report NuzlockeReport(const std::string& savePath, const std::string& lang)
     };
     for (int slot = 0; slot < 6; slot++) if (auto pk = save->d->At(PARTY, slot)) add(*pk);
     for (int b = 0; b < save->Boxes(); b++)
-        for (int slot = 0; slot < 30; slot++) if (auto pk = save->d->At(b, slot)) add(*pk);
+        for (int slot = 0; slot < save->d->Slots(); slot++) if (auto pk = save->d->At(b, slot)) add(*pk);
     std::sort(places.begin(), places.end(), [](const Met& a, const Met& b) { return a.where < b.where; });
     for (const Met& m : places)
     {
@@ -3862,7 +3881,7 @@ bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::strin
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY || toBox == PARTY) { error = "THE PARTY IS ARRANGED IN THE GAME"; return false; }
     if (BoxLocked(save, box) || BoxLocked(save, toBox)) { error = "THAT BOX IS LOCKED"; return false; }
-    if (box < 0 || toBox < 0 || box >= save.Boxes() || toBox >= save.Boxes() || slot < 0 || slot >= 30 || toSlot < 0 || toSlot >= 30) { error = "THERE IS NO ROOM THERE"; return false; }
+    if (box < 0 || toBox < 0 || box >= save.Boxes() || toBox >= save.Boxes() || slot < 0 || slot >= save.d->Slots() || toSlot < 0 || toSlot >= save.d->Slots()) { error = "THERE IS NO ROOM THERE"; return false; }
     if (save.d->cfru)
     {
         if (!save.d->cfruBoxes[box][slot].any) { error = "THERE IS NO POKEMON THERE"; return false; }
@@ -3922,10 +3941,13 @@ bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)
     const int gen = GenNumber(pk->generation());
     switch (what)
     {
-    case Edit::MaxIvs: for (pksm::Stat st : kStats) pk->iv(st, 31); break;
+    case Edit::MaxIvs: for (pksm::Stat st : kStats) pk->iv(st, gen <= 2 ? 15 : 31); break;
     case Edit::ClearEvs: for (pksm::Stat st : kStats) pk->ev(st, 0); break;
     case Edit::Level100: if (pk->egg()) { error = "AN EGG HAS NO LEVEL"; return false; } pk->level(100); break;
-    case Edit::MaxFriendship: pk->currentFriendship(255); break;
+    case Edit::MaxFriendship:
+        if (gen == 1) { error = "THIS GAME KEEPS NO FRIENDSHIP"; return false; }
+        pk->currentFriendship(255);
+        break;
     case Edit::NextNature:
         if (gen < 5) { error = "IN THIS GENERATION ITS NATURE COMES FROM ITS PERSONALITY VALUE"; return false; }
         pk->nature(pksm::Nature{(u8)(((u8)pk->nature() + 1) % 25)});
@@ -3952,6 +3974,7 @@ pksm::GameVersion EditVersion(const Save& save, const pksm::PKX& pk)
 {
     if (!save.d->bank && save.d->sav) return save.d->sav->version();
     const int g = GenNumber(pk.generation());
+    if (g <= 2) return g == 1 ? pksm::GameVersion::YW : pksm::GameVersion::C;
     return g == 3 ? pksm::GameVersion::E : g == 4 ? pksm::GameVersion::HG : g == 5 ? pksm::GameVersion::B2 : g == 6 ? pksm::GameVersion::OR : pksm::GameVersion::UM;
 }
 std::unique_ptr<pksm::PKX> EditTarget(Save& save, int box, int slot, std::string& error)
@@ -4183,14 +4206,19 @@ bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& v
     std::vector<int> v = values;
     if (v.size() == 1) v.assign(6, values[0]);
     if (v.size() != 6) { error = "TYPE ONE NUMBER OR SIX"; return false; }
-    const int most = evs ? (GenNumber(pk->generation()) >= 6 ? 252 : 255) : 31;
+    const bool old = GenNumber(pk->generation()) <= 2;
+    const int most = evs ? (old ? 65535 : GenNumber(pk->generation()) >= 6 ? 252 : 255) : old ? 15 : 31;
     int total = 0;
     for (int x : v)
     {
-        if (x < 0 || x > most) { error = !evs ? "EACH NUMBER IS 0 TO 31" : most == 252 ? "EACH NUMBER IS AT MOST 252" : "EACH NUMBER IS AT MOST 255"; return false; }
+        if (x < 0 || x > most)
+        {
+            error = !evs ? (old ? "EACH NUMBER IS 0 TO 15" : "EACH NUMBER IS 0 TO 31") : most == 65535 ? "EACH NUMBER IS AT MOST 65535" : most == 252 ? "EACH NUMBER IS AT MOST 252" : "EACH NUMBER IS AT MOST 255";
+            return false;
+        }
         total += x;
     }
-    if (evs && total > 510) { error = "THE SIX ADD UP TO AT MOST 510"; return false; }
+    if (evs && !old && total > 510) { error = "THE SIX ADD UP TO AT MOST 510"; return false; }
     for (int k = 0; k < 6; k++)
     {
         if (evs) pk->ev(kStats[k], (u16)v[k]);
@@ -4209,6 +4237,7 @@ int LegalGender(const pksm::PKX& pk)
     if (gt == 255) return 2;
     if (gt == 254) return 1;
     if (gt == 0) return 0;
+    if (GenNumber(pk.generation()) <= 2) return (int)pk.gender(); // (Red to Crystal: from its Attack IV, as PKSM works it out)
     if (GenNumber(pk.generation()) <= 5) return (int)pksm::PKX::genderFromRatio(pk.PID(), gt);
     return -1; // (Gen 6 on: kept apart from the personality value; either is fine)
 }
@@ -4916,6 +4945,39 @@ std::string DaycareSelfTest(const std::string& path)
     return out + ", after Egg Ready Now: egg " + (b.eggWaiting ? "yes" : "no") + ", mons " + std::to_string(b.mons.size());
 }
 // (A test, SSR_EXTRAS_TEST: each of these on a copy, read back.)
+std::string GbSelfTest(const std::string& path, const std::string& other)
+{
+    std::string err, out;
+    auto s = Save::Open(path, err);
+    if (!s) return "OPEN FAILED: " + err;
+    int total = 0, caught = 0;
+    for (int b = 0; b < s->Boxes(); b++) total += (int)s->Box(b).size();
+    for (int sp = 1; sp <= s->MaxSpecies(); sp++) caught += s->DexCaught(sp);
+    out += "gen " + std::to_string(s->Generation()) + " '" + s->GameName() + "' trainer '" + s->Trainer() + "' boxes " + std::to_string(s->Boxes()) +
+           "x" + std::to_string(s->BoxSlots()) + " box1 '" + s->BoxName(0) + "' mons " + std::to_string(total) + " caught " + std::to_string(caught) + "/" + std::to_string(s->MaxSpecies()) + " party";
+    for (const Mon& m : Party(*s)) out += " " + std::to_string(m.species) + "/" + std::to_string(m.level) + "(" + m.speciesName + ")";
+    int fb = -1, fs = -1;
+    for (int b = 0; b < s->Boxes() && fb < 0; b++) { const auto v = s->Box(b); if (!v.empty()) { fb = b; fs = v[0].slot; } }
+    if (other.empty() || fb < 0) return out;
+    auto o = Save::Open(other, err);
+    if (!o) return out + ", other: " + err;
+    const Check c = CanMove(*s, fb, fs, *o);
+    out += ", to '" + o->GameName() + "': " + (c.verdict == Verdict::Ok ? std::string("OK") : c.reason);
+    for (const auto& l : c.losses) out += " [" + l + "]";
+    if (c.verdict == Verdict::Ok && getenv("SSR_GB_MOVE"))
+    {
+        const int before = (int)o->Box(0).size();
+        if (!Move(*s, fb, fs, *o, false, err) || !Commit(*s, *o, err)) return out + ", MOVE FAILED: " + err;
+        auto o2 = Save::Open(other, err);
+        auto s2 = Save::Open(path, err);
+        int after = 0;
+        if (o2) for (int b = 0; b < o2->Boxes(); b++) after += (int)o2->Box(b).size();
+        int now = 0;
+        if (s2) for (int b = 0; b < s2->Boxes(); b++) now += (int)s2->Box(b).size();
+        out += ", moved: this save " + std::to_string(total) + "->" + std::to_string(now) + ", other now " + std::to_string(after) + " (box 1 had " + std::to_string(before) + ")";
+    }
+    return out;
+}
 std::string ExtrasSelfTest(const std::string& path)
 {
     std::string out, err;

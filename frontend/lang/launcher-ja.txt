@@ -1505,3 +1505,7 @@ Find A Flag	フラグを探す
 Part Of A Flag's Name, Or Nothing For All	フラグの名前の一部（空ならすべて）
 Route 117	117ばんどうろ
 Battle Resort	バトルリゾート
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	第1・第2世代のポケモンは、元のゲームと同じく第7世代のゲームにだけ送れます
+Each number is 0 to 15	各数字は0から15です
+Each number is at most 65535	各数字は最大65535です
+This game keeps no friendship	このゲームはなつき度を記録しません

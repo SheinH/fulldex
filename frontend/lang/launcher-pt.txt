@@ -1490,3 +1490,7 @@ Find A Flag	Procurar uma flag
 Part Of A Flag's Name, Or Nothing For All	Parte do nome de uma flag, ou nada para todas
 Route 117	Rota 117
 Battle Resort	Resort de Batalha
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	OS POKEMON DAS DUAS PRIMEIRAS GERAÇÕES SÓ PASSAM PARA JOGOS DA GERAÇÃO 7, COMO NOS JOGOS ORIGINAIS
+Each number is 0 to 15	Cada número vai de 0 a 15
+Each number is at most 65535	Cada número é no máximo 65535
+This game keeps no friendship	Este jogo não guarda a amizade

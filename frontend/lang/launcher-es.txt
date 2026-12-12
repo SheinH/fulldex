@@ -1505,3 +1505,7 @@ Find A Flag	Buscar un indicador
 Part Of A Flag's Name, Or Nothing For All	Parte del nombre de un indicador, o nada para ver todos
 Route 117	Ruta 117
 Battle Resort	Complejo Batalla
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	LOS POKEMON DE LAS DOS PRIMERAS GENERACIONES SOLO PASAN A JUEGOS DE LA GENERACIÓN 7, COMO EN LOS JUEGOS ORIGINALES
+Each number is 0 to 15	Cada número va del 0 al 15
+Each number is at most 65535	Cada número es como máximo 65535
+This game keeps no friendship	Este juego no guarda la amistad
