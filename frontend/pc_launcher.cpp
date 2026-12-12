@@ -1560,7 +1560,20 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             }
 #endif
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
-            if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
+            if (!strncmp(hb, "moved", 5))
+            {
+                const auto ml = Launcher::MoverList();
+                const int ln = Launcher::MoverLeftN();
+                int pick = -1, put = -1;
+                for (int k = 0; k < ln && k < (int)ml.size(); k++) if (ml[k].species || ml[k].pid) { pick = k; break; }
+                for (int k = ln; k < (int)ml.size(); k++) if (!ml[k].species && !ml[k].pid) { put = k; break; }
+                if (pick >= 0 && put >= 0)
+                {
+                    Launcher::MoverDo(Launcher::MOVER_FIRST + pick, 0);
+                    Launcher::MoverDo(Launcher::MOVER_FIRST + put, 0);
+                }
+                fprintf(stderr, "test: moved %d to %d: %s\n", pick, put - ln, Launcher::Mover().msg.c_str());
+            }
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
             if (!strncmp(hb, "movedex", 7))
             {
