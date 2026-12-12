@@ -681,8 +681,11 @@ inline std::string HackName(const std::string& rom)
 // of the official ones by its code (Ultra Violet, ...).
 // CHECKED HACKS (the Hub writes their saves): DS hacks that keep their game's save layout, species, moves and items,
 // so a Pokemon moved in or out is one the game knows. A version or hack not here is only read.
+// (Red, Blue, Yellow, Green, Gold, Silver, Crystal: gba_games.h's GB- codes.)
+inline bool IsGameBoy(const Game& g) { return g.platform == GBA && g.code.rfind("GB-", 0) == 0; }
 inline bool HubWritableHack(const Game& g)
 {
+    if (IsGameBoy(g)) return true; // (the games themselves: PKSM writes their saves)
     if (g.platform == GBA)
     {
         std::string n;
@@ -4011,7 +4014,7 @@ inline std::vector<MoverGame> MoverGamesScan()
     std::vector<MoverGame> r;
     for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) && !HubWritableHack(*g.g) });
 #ifdef SSR_POKEMON_HUB
-    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave && (g.g->platform == GBA || g.g->platform == DS) && IsHack(*g.g)) PokemonHub::Save::SetHackRom(g.path, g.g->rom);
+    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave && (g.g->platform == GBA || g.g->platform == DS) && IsHack(*g.g) && !IsGameBoy(*g.g)) PokemonHub::Save::SetHackRom(g.path, g.g->rom);
     // THE BANK (pokemon_hub.h): first, in the saves folder (beside the games' saves, or above their game folders).
     if (!r.empty())
     {
@@ -4804,6 +4807,8 @@ inline int MoverLeftN() { MoverOpenSaves(); return MoverSideN(Mover().a.get(), M
 #else
 inline int MoverLeftN() { return MoverSideN(Mover().box); }
 #endif
+// (Places across: five for a box of 20, Red to Crystal's, so it is a block of five by four; else six.)
+inline int MoverCols(int n) { return n == 20 ? 5 : 6; }
 inline bool MoverRight(int row) { return Mover().grid && !Mover().swapping && row - MOVER_FIRST >= MoverLeftN(); }
 inline bool MoverGridRow(int row) { return Mover().open && Mover().grid && !Mover().swapping && row >= MOVER_FIRST; }
 #ifdef SSR_POKEMON_HUB
@@ -5231,19 +5236,19 @@ inline bool MoverMove(int dir)
         if (dir == 1 && r >= 2) return go(r - 2);
         return false;
     }
-    const int i = r - MOVER_FIRST, side = i >= ln, c = side ? i - ln : i, n = side ? rn : ln, cols = 6;
+    const int i = r - MOVER_FIRST, side = i >= ln, c = side ? i - ln : i, n = side ? rn : ln, cols = MoverCols(n);
     if (dir == 3) return c >= cols ? go(r - cols) : go(side ? 3 : 1);
     if (dir == 4) return c + cols < n ? go(r + cols) : true;
     if (dir == 1)
     {
         if (c % cols) return go(r - 1);
-        if (side) return go(MOVER_FIRST + std::min(ln - 1, (c / cols) * cols + cols - 1));
+        if (side) { const int lc = MoverCols(ln); return go(MOVER_FIRST + std::min(ln - 1, (c / cols) * lc + lc - 1)); }
         return false;
     }
     if (dir == 2)
     {
         if (c % cols < cols - 1 && c + 1 < n) return go(r + 1);
-        if (!side) return go(MOVER_FIRST + ln + std::min(rn - 1, (c / cols) * cols));
+        if (!side) return go(MOVER_FIRST + ln + std::min(rn - 1, (c / cols) * MoverCols(rn)));
         return false;
     }
     return false;
@@ -5259,8 +5264,10 @@ inline int MoverRowAt(int x, int y)
         if (x < m.gX[side] || x >= m.gX[side] + m.gW) continue;
         for (int b = 0; b < 2; b++) if (y >= m.hY[b] && y < m.hY[b] + m.hH) return side * 2 + b;
         if (y < m.gY) continue;
-        const int col = (x - m.gX[side]) / m.gCell, row = (y - m.gY) / m.gCell, k = row * 6 + col;
-        if (col < 6 && k < (side ? rn : ln)) return MOVER_FIRST + (side ? ln : 0) + k;
+        const int cnt = side ? rn : ln, cols = MoverCols(cnt), x0 = m.gX[side] + (6 - cols) * m.gCell / 2;
+        if (x < x0) continue;
+        const int col = (x - x0) / m.gCell, row = (y - m.gY) / m.gCell, k = row * cols + col;
+        if (col < cols && k < cnt) return MOVER_FIRST + (side ? ln : 0) + k;
     }
     return -1;
 }
@@ -11308,17 +11315,17 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                     Glass::DrawIcon(c, Glass::I_CHEVRON_R, gx + bw - 16 * u, by + hH * 0.5f, 6 * u, hint);
                     GT(c, gx + (bw - tw) / 2, by + hH / 2, label, px, b == 0 ? text : (side ? swapCol : okCol), true);
                 }
-                const int cnt = side ? rn : ln;
+                const int cnt = side ? rn : ln, cols = MoverCols(cnt), gxg = gx + (6 - cols) * cellS / 2;
                 if (const WallpaperArt* wa = BoxWallpaperArt(side ? m.b.get() : m.a.get(), side ? m.rbox : m.box)) // (BOX WALLPAPERS)
                     DrawWallpaperArt(c, *wa, gx + (int)(2 * u), gy0 + (int)(2 * u), cellS * 6 - (int)(4 * u), cellS * 5 - (int)(4 * u), 70);
                 for (int k = 0; k < cnt; k++)
                 {
                     const int row = MOVER_FIRST + (side ? ln : 0) + k;
                     const PokemonHub::Mon& mo = mons[row - MOVER_FIRST];
-                    const int cx = gx + (k % 6) * cellS, cy = gy0 + (k / 6) * cellS, p2 = std::max(1, (int)(2 * u)), cs = cellS - 2 * p2;
+                    const int cx = gxg + (k % cols) * cellS, cy = gy0 + (k / cols) * cellS, p2 = std::max(1, (int)(2 * u)), cs = cellS - 2 * p2;
                     const bool cur = F.prow == row, isHeld = m.held && m.heldSide == side && m.heldBox == boxN && m.heldSlot == k;
                     const bool pick = !side && mo.species && MoverPicked(mo.box, mo.slot);
-                    Glass::Round(c, cx + p2, cy + p2, cs, cs, 8 * u, pick ? 0x488CC8FFu : ((k / 6 + k % 6) % 2 ? 0x12FFFFFFu : 0x1EFFFFFFu));
+                    Glass::Round(c, cx + p2, cy + p2, cs, cs, 8 * u, pick ? 0x488CC8FFu : ((k / cols + k % cols) % 2 ? 0x12FFFFFFu : 0x1EFFFFFFu));
                     if (cur)
                     {
                         if (F.side < 0 && F.pact < 0) Glass::Glow(c, cx + p2, cy + p2, cs, cs, 8 * u, u);
@@ -11327,6 +11334,17 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                     std::vector<uint32_t> ic;
                     const int is = (int)(cellS * 0.92f);
                     if (mo.species && !isHeld && MonIcon(mo.species, mo.egg, ic)) DrawMonIcon(c, ic, cx + (cellS - is) / 2, cy + (cellS - is) / 2 - (int)(2 * u), is);
+                    else if (mo.species && !isHeld)
+                    {
+                        // (No icon to be had: the first two letters of its name on a disc.)
+                        const std::string nm = MonName(mo.speciesName);
+                        std::string two;
+                        for (size_t q = 0, got = 0; q < nm.size() && got < 2; got++) { size_t e = q + 1; while (e < nm.size() && ((unsigned char)nm[e] & 0xC0) == 0x80) e++; two += nm.substr(q, e - q); q = e; }
+                        const int dd = (int)(cellS * 0.56f);
+                        Glass::Round(c, cx + (cellS - dd) / 2, cy + (cellS - dd) / 2, dd, dd, dd * 0.5f, mo.egg ? 0x40F2E6C8u : 0x34FFFFFFu, 0x50FFFFFFu, 1.0f * u);
+                        const float tp = 13 * u;
+                        GT(c, cx + (cellS - GW(two, tp, true)) / 2, cy + cellS / 2, two, tp, 0xFFFFFFFFu, true);
+                    }
                     // (A hack's own Pokemon, with no icon anywhere: a "?" so the slot doesn't look empty.)
                     else if (!mo.species && mo.pid && !mo.speciesName.empty() && !isHeld)
                     {
@@ -11338,13 +11356,13 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 }
                 // (under the box: how full it is)
                 const int full = (int)MonsIn(sv, boxN).size();
-                GT(c, gx, gy0 + ((cnt + 5) / 6) * cellS + (int)(12 * u), std::to_string(full) + " / " + std::to_string(cnt), 12 * u, hint, true);
+                GT(c, gxg, gy0 + ((cnt + cols - 1) / cols) * cellS + (int)(12 * u), std::to_string(full) + " / " + std::to_string(cnt), 12 * u, hint, true);
             }
             // (the one held, lifted over the place chosen)
             if (m.held && F.prow >= MOVER_FIRST)
             {
-                const int i2 = F.prow - MOVER_FIRST, side = i2 >= ln ? 1 : 0, k = side ? i2 - ln : i2;
-                const int cx = m.gX[side] + (k % 6) * cellS, cy = gy0 + (k / 6) * cellS;
+                const int i2 = F.prow - MOVER_FIRST, side = i2 >= ln ? 1 : 0, k = side ? i2 - ln : i2, cl = MoverCols(side ? rn : ln);
+                const int cx = m.gX[side] + (6 - cl) * cellS / 2 + (k % cl) * cellS, cy = gy0 + (k / cl) * cellS;
                 std::vector<uint32_t> ic;
                 if (MonIcon(m.heldSpecies, m.heldEgg, ic)) DrawMonIcon(c, ic, cx + cellS / 4, cy - cellS / 2, cellS);
             }
