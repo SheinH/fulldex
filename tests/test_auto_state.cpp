@@ -1,5 +1,6 @@
 #include "launcher.h"
 #include "optional_features.h"
+#include "ds_playback.h"
 #include "achievements.h"
 #include "controls.h"
 #include "auto_state.h"

@@ -79,6 +79,7 @@
 #include "host.h"
 #include "layout.h"
 #include "ui.h"
+#include "ds_playback_menu.h"
 #include "version.h" // (FULLDEX_VERSION, for the bug report when a single-game build has no SSR_VERSION)
 #include "diagnostics.h" // (REPORT A BUG in the pause menu: the version, the game and the end of game.log)
 #ifdef SSR_GBA
@@ -1868,7 +1869,7 @@ static uint32_t PadKeys(const PadState& p, bool byLabel, bool holdDirs = false)
 }
 
 // Settings that persist between runs.
-struct Settings : OptionalFeatures
+struct Settings : OptionalFeatures, DsPlayback
 {
     std::string layout = "merged";
     std::string battleLayout; // (BATTLE LAYOUT: "" the same as SCREEN LAYOUT, else a layout's name for battles)
@@ -1912,14 +1913,12 @@ struct Settings : OptionalFeatures
     // second, so a faster fast forward where drawing it is the limit). Off on a PC (the PC
     // defaults below), where it is a setting: FAST FORWARD LOW RES.
     bool ffLowRes = true;
-    int fastSpeed = 4, slowDivisor = 1, rewindMb = 0, clockShift = 0;
-    bool smartFast = false, turboA = false;
+    int slowDivisor = 1, rewindMb = 0, clockShift = 0;
+    bool turboA = false;
     bool zoom = true, zoomText = true; // ZOOM AND LOOK AROUND, AUTO ZOOM IN (ds_zoom.h)
     int zoomLevel = 0; // ZOOM's step last chosen (the map zoom), kept between launches (#298)
     int battleZoom = 0; // BATTLE ZOOM (Black, White, Black 2, White 2): 0 off, 1 1.25x, 2 1.5x
     bool layoutChosen = false; // SCREEN LAYOUT changed in the menu (the Switch keeps a saved layout only then)
-    bool fastButtonToggle = false;
-    bool fastLock = false; // pause-menu FAST FORWARD, retained for the next launch
     bool autoState = true, autoResume = true; // (on for a new player: Continue opens where they left; the in-game save is kept)
     int screenFilter=0;
     int hudLayout=0; // HUD LAYOUT (when both party and map are on): 0 COLUMN (map under party down the left), 1 CORNERS (map top right)
@@ -1936,16 +1935,12 @@ struct Settings : OptionalFeatures
     // UI SIZE: the menus and overlays larger than the screen's lines alone make them (ui.h,
     // UiScaleFor): "auto" (larger under 720 lines: a handheld's small screen) or a percentage.
     std::string uiSize="auto";
-    // VOLUME: the game's sound and music, 0 (off) to 100 in tens.
-    int volume = 100;
     // MUSIC and SOUND EFFECTS: each on its own, 0 to 100 in tens (frontend/game_music.h).
     int music = 100, effects = 100;
     // ASPECT RATIO: 0 AUTO (the screen's own shape), 1 16:9, 2 16:10, 3 3:2, 4 4:3.
     int aspect = 0;
     // The ultrawide notice (below, where the view is worked out) has been shown once.
     bool ultraNoticeSeen = false;
-    // FAST FORWARD SOUND: off plays silence while fast forwarding (GitHub #45).
-    bool ffMute = false;
     bool ffMusicFast = false; // (FAST FORWARD MUSIC: SPED UP: all the sound played faster and higher, with the game)
     // SPEED UP WAITS: fast forward by itself while the game is busy, reading no buttons (busyFrames).
     bool busyFast = false;
@@ -2027,7 +2022,7 @@ struct Settings : OptionalFeatures
             std::string k = line.substr(0, eq), v = line.substr(eq + 1);
             // A file saved with Windows line endings (or edited in Notepad) leaves a "\r" on every value.
             while (!v.empty() && (v.back() == '\r' || v.back() == '\n')) v.pop_back();
-            if (controls.Apply(k, v) || ApplyExtra(k,v)) return;
+            if (controls.Apply(k, v) || ApplyExtra(k,v) || ApplyPlayback(k, v)) return;
             // "view" replaced the older "layout" key when the merged view became the default.
             if (k == "view") layout = v;
             else if (k == "battle_layout") battleLayout = v;
@@ -2055,12 +2050,10 @@ struct Settings : OptionalFeatures
             else if (k == "fps_style") fpsStyle = std::clamp(atoi(v.c_str()), 0, 3);
             else if (k == "fps_colour") fpsColour = std::clamp(atoi(v.c_str()), 0, 7);
             else if (k == "fps_pos") { if (sscanf(v.c_str(), "%f,%f", &fpsX, &fpsY) != 2 || fpsX > 1 || fpsY > 1) fpsX = fpsY = -1; }
-            else if (k == "volume") volume = std::clamp(atoi(v.c_str()) / 10 * 10, 0, 100);
             else if (k == "music") music = std::clamp(atoi(v.c_str()) / 10 * 10, 0, 100);
             else if (k == "effects") effects = std::clamp(atoi(v.c_str()) / 10 * 10, 0, 100);
             else if (k == "ultrawide_notice") ultraNoticeSeen = v == "1";
             else if (k == "aspect") aspect = v == "16:9" ? 1 : v == "16:10" ? 2 : v == "3:2" ? 3 : v == "4:3" ? 4 : 0;
-            else if (k == "ff_mute") ffMute = v == "1";
             else if (k == "ff_music_fast") ffMusicFast = v == "1";
             else if (k == "ra_banner") raClassicBanner = v == "classic";
             else if (k == "music_quiet") musicQuiet = v == "1";
@@ -2074,11 +2067,8 @@ struct Settings : OptionalFeatures
             else if (k == "saves_folder") savesFolder = v;
             else if (k == "list_lang" || k == "language") { listLang = v; UiLang::Set(v); }
             else if (k == "ff_low_res") ffLowRes = v == "1";
-            else if (k == "fast_button") fastButtonToggle = v == "toggle";
-            else if (k == "fast_lock") fastLock = v == "1";
             else if (k == "auto_state") autoState = v == "1";
             else if (k == "auto_resume") autoResume = v == "1";
-            else if (k == "fast_speed") fastSpeed = std::clamp(atoi(v.c_str()),2,8);
             else if (k == "slow_divisor") slowDivisor = v=="4"?4:v=="2"?2:1;
             else if (k == "clock_shift") clockShift = std::clamp(atoi(v.c_str()), 0, 9); // (kClockShifts: 10)
             else if (k == "rewind_mb") rewindMb = v=="128"?128:v=="64"?64:0;
@@ -2094,7 +2084,6 @@ struct Settings : OptionalFeatures
             else if (k == "ui_size") uiSize=v;
             else if (k == "screen_filter") screenFilter=std::clamp(atoi(v.c_str()),0,2);
             else if (k == "hud_layout") { int hl=std::clamp(atoi(v.c_str()),0,3); if (!mapHudSet && partyHud && hl==2) { mapHud=false; hudLayout=0; } else if (!mapHudSet && partyHud && hl==3) { partyHud=false; mapHud=true; hudLayout=0; } else hudLayout=std::clamp(hl,0,1); }
-            else if (k == "smart_fast") smartFast = v=="1";
             else if (k == "busy_fast") busyFast = v=="1";
             else if (k == "music_through_jingles") musicThroughJingles = v=="1";
             else if (k == "zoom") zoom = v=="1";
@@ -2192,23 +2181,14 @@ struct Settings : OptionalFeatures
         std::ostringstream mine, all;
         Write(mine);
         base.Write(all);
-        std::vector<std::string> globalLines;
-        {
-            std::istringstream in(all.str());
-            for (std::string l; std::getline(in, l);) globalLines.push_back(l);
-        }
         std::ofstream f(gamePath);
         f << "# This game's own settings (SETTINGS FOR: THIS GAME). The rest follow settings.cfg.\n";
-        std::istringstream in(mine.str());
-        for (std::string l; std::getline(in, l);)
-        {
-            if (!l.compare(0, 3, "ra=") || !l.compare(0, 8, "ra_user=") || !l.compare(0, 9, "ra_token=")) continue;
-            if (std::find(globalLines.begin(), globalLines.end(), l) == globalLines.end()) f << l << "\n";
-        }
+        ConfigLines::WriteOverrides(f, mine.str(), all.str());
     }
     // The settings file's text (Save; and to tell whether anything changed since it was written).
     void Write(std::ostream& f) const
     {
+        WritePlayback(f);
         f << "view=" << layout << "\n";
         f << "battle_layout=" << battleLayout << "\n";
         f << "gba_slot=" << gbaSlot << "\n";
@@ -2233,11 +2213,8 @@ struct Settings : OptionalFeatures
         f << "fps_size=" << fpsSize << "\n" << "fps_style=" << fpsStyle << "\n" << "fps_colour=" << fpsColour << "\n";
         if (fpsX >= 0 && fpsY >= 0) f << "fps_pos=" << fpsX << "," << fpsY << "\n";
         f << "ff_low_res=" << (ffLowRes ? 1 : 0) << "\n";
-        f << "fast_button=" << (fastButtonToggle ? "toggle" : "hold") << "\n";
-        f << "fast_lock=" << (fastLock ? 1 : 0) << "\n";
         f << "auto_state=" << (autoState ? 1 : 0) << "\n";
         f << "auto_resume=" << (autoResume ? 1 : 0) << "\n";
-        f << "fast_speed=" << fastSpeed << "\n";
         f << "slow_divisor=" << slowDivisor << "\n";
         f << "clock_shift=" << clockShift << "\n";
         f << "rewind_mb=" << rewindMb << "\n";
@@ -2255,7 +2232,6 @@ struct Settings : OptionalFeatures
         f << "hud_layout=" << std::clamp(hudLayout, 0, 1) << "\n";
         if (!gbaLcd.empty()) f << "gba_lcd=" << gbaLcd << "\n";
         SaveExtras(f);
-        f << "smart_fast=" << smartFast << "\n";
         f << "busy_fast=" << busyFast << "\n";
         f << "music_through_jingles=" << musicThroughJingles << "\n";
         f << "zoom=" << zoom << "\n";
@@ -2264,12 +2240,10 @@ struct Settings : OptionalFeatures
         f << "zoom_level=" << zoomLevel << "\n";
         f << "layout_chosen=" << (layoutChosen ? 1 : 0) << "\n";
         f << "turbo_a=" << turboA << "\n";
-        f << "volume=" << volume << "\n";
         f << "music=" << music << "\n";
         f << "effects=" << effects << "\n";
         f << "ultrawide_notice=" << (ultraNoticeSeen ? 1 : 0) << "\n";
         f << "aspect=" << (aspect == 1 ? "16:9" : aspect == 2 ? "16:10" : aspect == 3 ? "3:2" : aspect == 4 ? "4:3" : "auto") << "\n";
-        f << "ff_mute=" << (ffMute ? 1 : 0) << "\n";
         f << "ff_music_fast=" << (ffMusicFast ? 1 : 0) << "\n";
         f << "ra_banner=" << (raClassicBanner ? "classic" : "fulldex") << "\n";
         f << "music_quiet=" << (musicQuiet ? 1 : 0) << "\n";
@@ -7821,6 +7795,10 @@ int main(int argc, char** argv)
             menu.items.push_back({ label, value, info });
             menuIds.push_back(id);
         };
+        auto playbackRow = [&](int id, MenuItem row) {
+            menuIds.push_back(id);
+            menu.items.push_back(std::move(row));
+        };
         auto onOff = [](bool on) { return std::string(on ? "ON" : "OFF"); };
         // (An achievement's title as RetroAchievements writes it, apostrophes and all, cut at 44.)
         auto raTitle = [](const std::string& t) {
@@ -8257,9 +8235,7 @@ int main(int argc, char** argv)
         {
             settingsPage(Glass::I_SPEAKER);
             section("SOUND", Glass::I_SPEAKER);
-            picker(M_VOLUME, "VOLUME", Glass::I_SPEAKER, Menu::P_NONE, {}, -1, "How loud the game is overall.", "Left and right change it in steps of 10%.");
-            menu.items.back().value = cfg.volume == 0 ? std::string("OFF") : std::to_string(cfg.volume) + "%";
-            menu.items.back().slider = cfg.volume / 10;
+            playbackRow(M_VOLUME, DsPlaybackMenu::Volume(cfg.volume));
             picker(M_MUSIC, "MUSIC", Glass::I_NOTE, Menu::P_NONE, {}, -1, "How loud the game's music is, on its own.", "Turn it down to play your own music over the game and still hear its sounds.");
             menu.items.back().value = cfg.music == 0 ? std::string("OFF") : std::to_string(cfg.music) + "%";
             menu.items.back().slider = cfg.music / 10;
@@ -8280,8 +8256,7 @@ int main(int argc, char** argv)
             if (NowPlaying::Supported())
                 toggle(M_MUSICQUIET, "QUIET GAME MUSIC", Glass::I_NOTE, Menu::P_NONE, cfg.musicQuiet,
                        "While your own music app is playing, turn the game's music off and keep its sound effects.", "Its music comes back when yours stops or pauses.");
-            toggle(M_FFMUTE, "FAST FORWARD SOUND", Glass::I_FAST, Menu::P_NONE, !cfg.ffMute,
-                   "Keep the sound on while fast forwarding.", "Off keeps fast forward silent.");
+            playbackRow(M_FFMUTE, DsPlaybackMenu::Sound(!cfg.ffMute));
             picker(M_FFMUSIC, "FAST FORWARD MUSIC", Glass::I_NOTE, Menu::P_NONE, { "STEADY", "SPED UP" }, cfg.ffMusicFast ? 1 : 0,
                    "Steady: the music goes on at its own speed while the game runs fast. Sped up: all of the sound plays faster and higher, with the game.",
                    "Sped up keeps the sound effects in step with what you see.");
@@ -8467,20 +8442,10 @@ int main(int argc, char** argv)
         {
             settingsPage(Glass::I_FAST);
             section("SPEED", Glass::I_FAST);
-            toggle(M_FAST, "FAST FORWARD", Glass::I_FAST, Menu::P_NONE, fastLock,
-                   "Keep the game fast forwarding until you turn it off.", "The fast forward button follows the Hold / Toggle setting below.");
-            picker(M_FAST_BUTTON, "FAST FORWARD BUTTON", Glass::I_PAD, Menu::P_NONE, { "HOLD", "TOGGLE" }, cfg.fastButtonToggle ? 1 : 0,
-                   "Hold: release to stop. Toggle: press once to start and again to stop.", "Applies to the keyboard, controller and on-screen fast forward button.");
-            {
-                static const int speeds[] = { 2, 3, 4, 8 };
-                int i = 0;
-                while (i < 3 && speeds[i] < cfg.fastSpeed) i++;
-                picker(M_FAST_SPEED, "FAST SPEED", Glass::I_GAUGE, Menu::P_NONE, { "2X", "3X", "4X", "8X" }, i,
-                       "How much faster fast forward runs.", "Higher speeds need a faster device.");
-            }
-            toggle(M_SMART_FAST, "SMART FAST", Glass::I_SPARKLE, Menu::P_NONE, cfg.smartFast,
-                   "Fast forward only while walking around and through battle animations, not while text is shown or you choose.",
-                   "So text and menus never fly past.");
+            playbackRow(M_FAST, DsPlaybackMenu::Lock(fastLock));
+            playbackRow(M_FAST_BUTTON, DsPlaybackMenu::Button(cfg.fastButtonToggle));
+            playbackRow(M_FAST_SPEED, DsPlaybackMenu::Speed(cfg, false));
+            playbackRow(M_SMART_FAST, DsPlaybackMenu::Smart(cfg.smartFast));
             toggle(M_BUSY_FAST, "SPEED UP WAITS", Glass::I_FAST, Menu::P_NONE, cfg.busyFast,
                    "Fast forward by itself while the game stops to work something out or load, with nothing moving (a ROM hack's double battles).",
                    "Back to normal speed as soon as the game carries on.");
@@ -13961,8 +13926,9 @@ int main(int argc, char** argv)
             case M_AUTO_RESUME:cfg.autoResume=!cfg.autoResume;cfg.Save(opt.config);break;
             case M_FAST_SPEED:
             {
-                static const int speeds[]={2,3,4,8};int i=0;while(i<3&&speeds[i]<cfg.fastSpeed)i++;
-                cfg.fastSpeed=speeds[(i+(dir<0?3:1))%4];cfg.Save(opt.config);break;
+                cfg.StepSpeed(dir, false);
+                cfg.Save(opt.config);
+                break;
             }
             case M_SMART_FAST:cfg.smartFast=!cfg.smartFast;cfg.Save(opt.config);break;
             case M_BUSY_FAST:cfg.busyFast=!cfg.busyFast;cfg.Save(opt.config);break;
@@ -14462,8 +14428,7 @@ int main(int argc, char** argv)
             case M_VOLUME:
                 // (Left goes down, right and A up; past 100 it comes round to OFF, and back. A
                 // tap on the bar sets it to the block tapped.)
-                if (sliderTap >= 0) cfg.volume = sliderTap * 10;
-                else cfg.volume = (cfg.volume + (dir < 0 ? 100 : 10)) % 110;
+                cfg.StepVolume(dir, sliderTap);
                 sliderTap = -1;
                 break;
             case M_MUSIC:
