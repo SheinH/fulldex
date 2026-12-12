@@ -1,44 +1,39 @@
 from pathlib import Path
-import sys
-import subprocess
 import shlex
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
-
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools/android/native"))
-import gen4_watch as watch
+sys.path.insert(0, str(ROOT / "tools/native"))
+import hgss_fixes
+import plat_fixes
 
 
 class NativePlaybackTests(unittest.TestCase):
     def test_smart_fast_probes_survive_rebuilds(self):
-        for platinum in (False, True):
+        cases = (
+            (False, hgss_fixes.patch_watch, "src/main.c",
+             ["FieldInput_Update", "Battle_BattleMain", "BattleInput_CheckTouch", "RunTextPrinter", "Task_StartMenu"]),
+            (True, plat_fixes.patch_watch, "src/applications/rowan_intro/rowan_intro_app.c",
+             ["FieldInput_Update", "Battle_Main", "BattleSystem_MenuInput", "SysTask_RunTextPrinter", "StartMenu_Main"]),
+        )
+        for platinum, patch_watch, code_rel, functions in cases:
             with self.subTest(platinum=platinum), tempfile.TemporaryDirectory() as work:
                 tree = Path(work)
-                (tree / "src").mkdir()
+                code_file = tree / code_rel
+                code_file.parent.mkdir(parents=True, exist_ok=True)
+                code_file.write_text("int main(void) { return 0; }\n")
                 source = tree / "src/steps.c"
-                functions = ["FieldInput_Update"]
-                if platinum:
-                    functions += ["Battle_Main", "BattleSystem_MenuInput", "SysTask_RunTextPrinter", "StartMenu_Main"]
-                else:
-                    functions += ["Battle_BattleMain", "BattleInput_CheckTouch", "RunTextPrinter", "Task_StartMenu"]
-                source.write_text("".join(f"void {name}(void) {{}}\n" for name in functions))
-                hits = {name: [i] for i, name in enumerate(functions)}
-                watch.instrument(tree, hits, platinum)
+                source.write_text("".join(f"void {name}(void) {{\n}}\n" for name in functions))
+                self.assertTrue(patch_watch(str(tree)))
                 first = source.read_text()
-                watch.instrument(tree, hits, platinum)
+                self.assertFalse(patch_watch(str(tree)))
                 self.assertEqual(first, source.read_text())
-                for line, event in zip(first.splitlines(), (1, 1, 2, 2, 2)):
-                    self.assertEqual(line.count(f"g_fdPlaybackEvents |= {event};"), 1)
-                    self.assertEqual(line.count(watch.MARK), 1)
-                # A changed layout table must replace old IDs and keep Smart Fast intact.
-                watch.instrument(tree, {"FieldInput_Update": [99]}, platinum)
-                updated = source.read_text()
-                self.assertIn("g_fdWatchLast[99]", updated)
-                self.assertEqual(updated.count(watch.MARK), 1)
-                self.assertEqual(updated.count("g_fdPlaybackEvents |="), len(functions))
+                for name in functions:
+                    self.assertEqual(first.count(f'FD_Watch("{name}"'), 1)
 
     @unittest.skipUnless(shutil.which("sdl2-config") and shutil.which("c++"), "SDL2 and C++ required")
     def test_settings_input_and_schedule(self):

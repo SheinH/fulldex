@@ -86,7 +86,8 @@ struct NtrView
             "TouchSaveApp_HandleSaveConfirmation", "ov27_0225C434", "ov31_0225D7A0", "TouchscreenHitbox_FindRectAtTouchHeld",
             "TouchscreenHitbox_FindRectAtTouchNew", "TouchscreenHitbox_FindHitboxAtTouchNew", "TouchscreenHitbox_FindHitboxAtTouchHeld",
             "TouchscreenHitbox_TouchHeldIsIn", "TouchscreenHitbox_TouchNewIsIn", "FieldMap_Main", "EvolutionScene_Task",
-            "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect" };
+            "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect",
+            "FieldInput_Update", "Battle_BattleMain", "RunTextPrinter" };
         static const char* const sections[] = { "OVY_12", "OVY_108", "OVY_120", "OVY_29", "OVY_68", "OVY_40", "OVY_8",
             "OVY_6", "OVY_7", "field", "touch_save_app" };
         std::vector<std::string> names(std::begin(focus), std::end(focus));
@@ -501,7 +502,8 @@ struct NtrView
         }
         // (main.cpp's g_touchOnlyFuncs and g_touchLargeFuncs: screens played only on the touch screen)
         for (const char* n : { "VisualCompetition_Main", "MUSICAL_DRESSUP_SYS_Main", "PoffinBerrySelection_RunPoffinCookingApp",
-                 "Mining_GameTask", "CapsuleMenu_Main", "SignatureApp_Main", "TRCARD_SYS_StateWaitEditProc", "TrainerCard_Main" })
+                 "Mining_GameTask", "CapsuleMenu_Main", "SignatureApp_Main", "TRCARD_SYS_StateWaitEditProc", "TrainerCard_Main",
+                 "FieldInput_Update", "SysTask_RunTextPrinter" })
             if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
         if ((int)names.size() > NtrWatch::kMax) names.resize(NtrWatch::kMax);
         NtrWatch::Names() = names;

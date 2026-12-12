@@ -89,6 +89,7 @@ WATCH = (
     # the screens played only on the touch screen (main.cpp's g_touchOnlyFuncs): Poffin cooking, digging in the
     # Underground, the Ball Capsules' seals, the Trainer Card's signature
     "PoffinBerrySelection_RunPoffinCookingApp", "Mining_GameTask", "CapsuleMenu_Main", "SignatureApp_Main",
+    "FieldInput_Update", "SysTask_RunTextPrinter",
 )
 WATCH_MARK = "FULLDEX_WATCH"
 CODE_FILE = "src/applications/rowan_intro/rowan_intro_app.c"

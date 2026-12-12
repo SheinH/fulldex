@@ -87,23 +87,15 @@ def patch_game(tree):
 
 def compile_game(work, tree, pin, K, ndk, clang, game, jobs):
     step("compile")
-    wide = wide_kit(K)
-    watch_key = ""
-    if wide:
-        import gen4_watch
-        watch_c = os.path.join(work, "fd_watch.c")
-        names, sections = gen4_watch.patch(tree, watch_c)
-        watch_key = "\0".join(names) + gen4_watch.HOOK_H
     srcs = [l.strip() for l in open(os.path.join(HGSS_DATA, "hgss_sources_%s.txt" % game)) if l.strip()]
     fl = flags(tree, pin, K, game, ndk); log = os.path.join(work, "compile_android_%s.log" % game)
-    key = hashlib.sha1(("\0".join(fl) + "\0" + watch_key + kit_inc_hash(K)).encode()).hexdigest()[:10]
+    key = hashlib.sha1(("\0".join(fl) + "\0" + kit_inc_hash(K)).encode()).hexdigest()[:10]
     out = os.path.join(work, "obj_android_%s_%s" % (game, key)); os.makedirs(out, exist_ok=True)
     def one(rel):
         src = os.path.join(tree, rel); obj = os.path.join(out, rel.replace("/", "_") + ".o")
         if os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src):
             return rel, 0, b"", obj
-        extra = gen4_watch.watch_flags(work, names, sections, rel) if wide else []
-        r = subprocess.run([clang] + fl + extra + ["-c", src, "-o", obj], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        r = subprocess.run([clang] + fl + ["-c", src, "-o", obj], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return rel, r.returncode, r.stdout, obj
     bad = []; objs = []
     with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as ex, open(log, "wb") as lg:
@@ -115,12 +107,6 @@ def compile_game(work, tree, pin, K, ndk, clang, game, jobs):
                 print("compiled %d of %d" % (n, len(srcs)), flush=True)
     if bad:
         fail("the game's code did not compile (%d files, first %s), see %s" % (len(bad), bad[0], log))
-    if wide:
-        watch_o = os.path.join(out, "fd_watch.o")
-        r = subprocess.run([clang] + fl + ["-c", watch_c, "-o", watch_o], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if r.returncode:
-            fail("fd_watch.c did not compile: %s" % r.stdout.decode(errors="replace"))
-        objs.append(watch_o)
     return objs
 
 
@@ -155,7 +141,7 @@ def main():
     tree, pin = source(work, os.path.abspath(a.tgz) if a.tgz else None)
     if wide_kit(K):
         patch_game(tree)
-    hgss_fixes.apply_all(tree, kit_dir=K, fail=fail, watch=not wide_kit(K))
+    hgss_fixes.apply_all(tree, kit_dir=K, fail=fail)
     patch_marts(tree, os.path.abspath(a.rom) if a.hack else None)
     gen(work, tree, pin)
     objs = compile_game(work, tree, pin, K, os.path.abspath(a.ndk), a.clang, game, a.jobs)

@@ -204,7 +204,8 @@ FOCUS = ("Task_StartMenu", "Task_StartMenu_WaitApp", "BattleInput_CheckTouch", "
          "TouchscreenHitbox_FindRectAtTouchHeld", "TouchscreenHitbox_FindRectAtTouchNew",
          "TouchscreenHitbox_FindHitboxAtTouchNew", "TouchscreenHitbox_FindHitboxAtTouchHeld",
          "TouchscreenHitbox_TouchHeldIsIn", "TouchscreenHitbox_TouchNewIsIn", "FieldMap_Main", "EvolutionScene_Task",
-         "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect")
+         "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect",
+         "FieldInput_Update", "Battle_BattleMain", "RunTextPrinter")
 # The overlays the layouts ask about (scene_gen4.h's sectionActive and main.cpp's work between frames).
 SECTIONS = ("OVY_12", "OVY_108", "OVY_120", "OVY_29", "OVY_68", "OVY_40", "OVY_8", "OVY_6", "OVY_7", "field",
             "touch_save_app")
@@ -300,21 +301,21 @@ def patch_watch(tree, fail=None):
     for p in _c_files(tree):
         with open(p, encoding="utf-8", errors="replace") as f:
             text = f.read()
-        if WATCH_MARK in text:
-            continue
         lines = text.split("\n")
         hooks = []
         for name, at in _definitions(lines):
-            names = list(want.get(name, [])) + sec_of_file.get(p, [])
+            names = [n for n in (list(want.get(name, [])) + sec_of_file.get(p, []))
+                     if not any(WATCH_MARK in l and ('"%s"' % n) in l for l in lines[at + 1:at + 12])]
             if names:
                 hooks.append((at, name, names))
-                seen.add(name)
+            seen.add(name)
         if not hooks:
             continue
         for at, name, names in sorted(hooks, reverse=True):
             for n in reversed(names):
                 lines.insert(at + 1, '    { static int fdw = -1; if (FD_Watch) FD_Watch("%s", &fdw); } /* %s */' % (n, WATCH_MARK))
-        lines.insert(0, "extern void FD_Watch(const char *name, int *slot) __attribute__((weak)); /* %s */" % WATCH_MARK)
+        if not any(WATCH_MARK in l and "extern" in l for l in lines[:3]):
+            lines.insert(0, "extern void FD_Watch(const char *name, int *slot) __attribute__((weak)); /* %s */" % WATCH_MARK)
         with open(p, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
         changed = True
@@ -338,7 +339,7 @@ def patch_watch(tree, fail=None):
     return changed
 
 
-def apply_all(tree, kit_dir=None, fail=None, *, watch=True):
+def apply_all(tree, kit_dir=None, fail=None):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
     patch_sound_heap(tree, fail=fail)
     patch_clear_fast(tree, fail=fail)
@@ -347,8 +348,7 @@ def apply_all(tree, kit_dir=None, fail=None, *, watch=True):
         patch_wm_buffers(tree, kit_dir, fail=fail)
     patch_bg_scr_guard(tree, fail=fail)
     patch_bg_char_guard(tree, fail=fail)
-    # The wide kit instruments its own indexed probes through gen4_watch.py.
-    if watch and patch_watch(tree, fail=fail):
+    if patch_watch(tree, fail=fail):
         print("hgss fixes: the functions FullDex's single-screen layouts watch", flush=True)
 
 

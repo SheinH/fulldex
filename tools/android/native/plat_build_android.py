@@ -214,18 +214,12 @@ def ppw_glue(work):
 
 
 def wide_kit(kit):
-    """Only the source-built kit exports the wide renderer and indexed layout probes."""
+    """True for source-built kits that export the wide renderer and DS register layout."""
     return os.path.isfile(os.path.join(kit, "wide-kit"))
 
 
 def compile_game(work, tree, kit, ndk, clang, jobs):
     step("compile")
-    watch_key = ""
-    if wide_kit(kit):
-        import gen4_watch
-        watch_c = os.path.join(work, "fd_watch.c")
-        names, _ = gen4_watch.patch(tree, watch_c, platinum=True)
-        watch_key = "\0" + "\0".join(names) + gen4_watch.MARK
     clangxx = os.path.join(os.path.dirname(clang), "clang++" + EXE)
     if not os.path.exists(clangxx):
         clangxx = clang
@@ -236,7 +230,7 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
     main = next(k for k, s in enumerate(sets) if s[1] is None)
     mark = os.path.join(tree, HACK_MARK)
     hk = open(mark).read() if os.path.exists(mark) else ""
-    key = hashlib.sha1(("\0".join("\0".join(f) for f, _ in sets) + "\0" + kit_inc_hash(kit) + "\0" + hk + watch_key).encode()).hexdigest()[:10]
+    key = hashlib.sha1(("\0".join("\0".join(f) for f, _ in sets) + "\0" + kit_inc_hash(kit) + "\0" + hk).encode()).hexdigest()[:10]
     out = os.path.join(work, "obj_android_" + key); os.makedirs(out, exist_ok=True)
     log = os.path.join(work, "compile_android.log")
     def one(item):
@@ -251,8 +245,6 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return rel, r.returncode, r.stdout, obj
     items = srcs + [(main, glue)]
-    if wide_kit(kit):
-        items.append((main, watch_c))
     bad = []; objs = []
     with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as ex, open(log, "wb") as lg:
         for n, (rel, rc, msg, obj) in enumerate(ex.map(one, items), 1):
@@ -321,10 +313,7 @@ def main():
     code = (hack_rom if a.hack else check_rom)(os.path.abspath(a.rom))
     tree = source(work, os.path.abspath(a.tgz) if a.tgz else None, os.path.abspath(a.metang_tgz) if a.metang_tgz else None)
     apply_hack(tree, os.path.abspath(a.rom) if a.hack else None)
-    if wide_kit(kit):
-        plat_fixes.patch_intro_buttons(tree, fail=fail)
-    else:
-        plat_fixes.apply_all(tree, fail=fail)
+    plat_fixes.apply_all(tree, fail=fail)
     gen(tree)
     objs = compile_game(work, tree, kit, os.path.abspath(a.ndk), a.clang, a.jobs)
     step("link")
