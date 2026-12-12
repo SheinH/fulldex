@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Android arm64 kit and a native Gen 4 game from a clean or supported hack ROM.
+"""Build the Android arm64 kit and a native DS game from a clean or supported hack ROM.
 
     python3 tools/native/build.py --target android --rom /path/to/game.nds
 """
@@ -22,6 +22,7 @@ BUILDER_URL = "https://github.com/mamesj/fulldex/releases/download/fulldex-nativ
 BUILDER_SHA256 = "f33f90b1cc69bfd62285a6401a4b3675f19b08f9be0de52674b6b62f219c9cbb"
 
 GAMES_BY_CODE = {
+    "IRBO": ("eidos", "black", "fulldex-native-black"),
     "IPKE": ("hgss", "heartgold", "fulldex-native-heartgold"),
     "IPGE": ("hgss", "soulsilver", "fulldex-native-soulsilver"),
     "CPUE": ("plat", "platinum", "fulldex-native-platinum"),
@@ -46,7 +47,7 @@ def detect_rom(rom_path):
         die("ROM is too small to read DS header: %s" % rom_path)
     code = hdr[0x0C:0x10].decode("ascii", "replace")
     if code not in GAMES_BY_CODE:
-        die("unsupported DS game code %r (supported: IPKE HeartGold, IPGE SoulSilver, CPUE Platinum)" % code)
+        die("unsupported DS game code %r (supported: IPKE HeartGold, IPGE SoulSilver, CPUE Platinum, IRBO Black on Android)" % code)
     kind, kit_game, out_name = GAMES_BY_CODE[code]
     return code, kind, kit_game, out_name
 
@@ -153,9 +154,9 @@ def _sha256(path):
     return h.hexdigest()
 
 
-def get_builder(work, given=None):
+def get_builder(work, given=None, *, eidos=False):
     """Return a FullDex Native Builder directory holding hgss/ and plat/.
-    Uses given, FULLDEX_NATIVE_BUILDER, or downloads FullDex-Native-Builder-1.9.1-mac into work (only hgss/ and plat/
+    Uses given, FULLDEX_NATIVE_BUILDER, or downloads FullDex-Native-Builder-1.9.1-mac into work (hgss/, plat/ and optionally eidos/
     are extracted, with SHA-256 verification and HTTP Range resume)."""
     given = given or os.environ.get("FULLDEX_NATIVE_BUILDER")
     if given:
@@ -165,7 +166,9 @@ def get_builder(work, given=None):
                 sys.exit("error: no %s in builder %s" % (rel, b))
         return b
     b = os.path.join(work, BUILDER_NAME)
-    if os.path.exists(os.path.join(b, "plat", "plat_flags_linux.json")) and os.path.exists(os.path.join(b, "hgss", "hgss_build.py")):
+    if (os.path.exists(os.path.join(b, "plat", "plat_flags_linux.json"))
+            and os.path.exists(os.path.join(b, "hgss", "hgss_build.py"))
+            and (not eidos or os.path.isfile(os.path.join(b, "eidos", "host", "fulldex_hosted.c")))):
         return b
     print("step: builder", flush=True)
     tar = os.path.join(work, BUILDER_NAME + ".tar.xz")
@@ -183,7 +186,8 @@ def get_builder(work, given=None):
     os.makedirs(tmp)
     with tarfile.open(tar) as t:
         top = t.getmembers()[0].name.split("/")[0]
-        want = [m for m in t.getmembers() if m.name.split("/")[1:2] in (["plat"], ["hgss"])]
+        parts = (["plat"], ["hgss"], ["eidos"]) if eidos else (["plat"], ["hgss"])
+        want = [m for m in t.getmembers() if m.name.split("/")[1:2] in parts]
         t.extractall(tmp, members=want, filter="data")
     shutil.rmtree(b, ignore_errors=True)
     os.rename(os.path.join(tmp, top), b)
@@ -196,11 +200,20 @@ def build_android(args, rom, kind, kit_game, out_name):
     out_dir = os.path.abspath(args.out or os.path.join(work, "out"))
     os.makedirs(work, exist_ok=True)
     ndk = find_ndk(args.ndk)
-    sdl2_so, sdl2_inc = find_android_sdl2(args.sdl2_so, args.sdl2_inc)
     tc_bins = sorted(glob.glob(os.path.join(ndk, "toolchains", "llvm", "prebuilt", "*", "bin")))
     if not tc_bins:
         die("no LLVM toolchain under NDK %s" % ndk)
     tc_bin = tc_bins[0]
+    sys.path.insert(0, ANDROID_DIR)
+    from collection import install
+    target = os.path.join(work, "staging") if args.collection else out_dir
+    if kind == "eidos":
+        from eidos.build import build
+        builder = get_builder(work, args.builder, eidos=True)
+        game = build(builder, work, rom, tc_bin, args.jobs, target)
+        say("done %s" % (install(game, out_dir) if args.collection else game))
+        return
+    sdl2_so, sdl2_inc = find_android_sdl2(args.sdl2_so, args.sdl2_inc)
     builder = get_builder(work, args.builder)
 
     kit_work = os.path.join(work, "kit-work")
@@ -239,7 +252,7 @@ def build_android(args, rom, kind, kit_game, out_name):
         "--clang", os.path.join(tc_bin, "clang"),
         "--lld", os.path.join(tc_bin, "ld.lld"),
         "--jobs", str(args.jobs),
-        "--out", out_dir,
+        "--out", target,
     ]
     if not args.clean_only:
         game_cmd.append("--hack")
@@ -248,6 +261,9 @@ def build_android(args, rom, kind, kit_game, out_name):
     if kind == "plat" and args.metang_tgz:
         game_cmd += ["--metang-tgz", os.path.abspath(args.metang_tgz)]
     run(game_cmd, env=env)
+    if args.collection:
+        say("done %s" % install(os.path.join(target, out_name), out_dir))
+        return
     say("done %s" % os.path.join(out_dir, out_name))
 
 
@@ -257,6 +273,8 @@ def main():
     ap.add_argument("--rom", required=True, help="path to the DS ROM (clean or hack)")
     ap.add_argument("--work", help="working/cache directory (default: ~/.cache/fulldex-native/<target>-<game>)")
     ap.add_argument("--out", help="output directory for fulldex-native-<game>/ (default: WORK/out)")
+    ap.add_argument("--collection", action="store_true",
+                    help="Android: put each variant in a fingerprint subfolder under --out")
     ap.add_argument("--clean-only", action="store_true", help="enforce upstream clean-ROM checksum (reject hacks)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2, help="parallel compile jobs")
     ap.add_argument("--builder", default=os.environ.get("FULLDEX_NATIVE_BUILDER"),

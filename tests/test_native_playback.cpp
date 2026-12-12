@@ -68,6 +68,15 @@ int main(int argc, char** argv)
     assert(!settings.nativeFastMax && settings.fastSpeed == 2);
     settings.StepSpeed(-1, false);
     assert(settings.fastSpeed == 8);
+    // An expensive Eidos picture can take 50 ms. Let skipped frames catch up
+    // to the selected speed, but never carry debt across a long interruption.
+    Schedule eidos;
+    const uint64_t start = 1000000000, resync = 100000000;
+    eidos.Deadline(start, 3, resync);
+    for (int i = 1; i <= 9; ++i)
+        assert(eidos.Deadline(start + 50000000, 3, resync) == start + 50000000);
+    assert(eidos.Deadline(start + 50000000, 3, resync) == start + 10 * (16600000 / 3));
+    assert(eidos.Deadline(start + 500000000, 3, resync) == start + 500000000);
     SmartFast smart;
     assert(!smart.Update(0) && smart.Update(1) && smart.Update(0) && !smart.Update(0));
     assert(!smart.Update(3) && smart.Update(1) && !smart.Update(2));

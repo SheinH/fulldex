@@ -19,11 +19,11 @@ struct Schedule
     int last = 0;
     bool late = false;
 
-    uint64_t Deadline(uint64_t now, int speed)
+    uint64_t Deadline(uint64_t now, int speed, uint64_t resyncNs = 2 * 16600000)
     {
         const uint64_t step = speed ? 16600000 / speed : 0;
         late = speed == last && due && now > due;
-        if (!step || !due || speed != last || now > due + 2 * 16600000) due = now;
+        if (!step || !due || speed != last || now > due + resyncNs) due = now;
         last = speed;
         const uint64_t result = std::max(now, due);
         due += step;

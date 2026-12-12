@@ -4,6 +4,11 @@
 
 namespace DsPlaybackMenu
 {
+#ifdef FD_NATIVE_PLAYBACK
+inline constexpr bool native = true;
+#else
+inline constexpr bool native = false;
+#endif
 inline MenuItem Choice(const char* label, int icon, std::vector<std::string> choices, int choice,
                        const char* desc, const char* tip = "", int kind = Menu::K_PICKER)
 {

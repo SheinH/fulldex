@@ -1,0 +1,269 @@
+--- a/fdx_settings.h
++++ b/fdx_settings.h
+@@ -14,5 +14,6 @@
+ #include <vector>
+
+-struct FdxSettings
++#include "native_playback.h"
++struct FdxSettings : NativePlayback::Playback
+ {
+     bool smooth = false;          // smooth=1: PICTURE BLURRED
+@@ -21,20 +22,10 @@
+     bool wide = true;             // wide: WIDESCREEN WORLD
+     bool showFps = false;         // show_fps: FPS COUNTER
+-    bool fastLock = false;        // fast_lock: FAST FORWARD kept on
+-#ifdef __SWITCH__
+-    bool startMenu = true;        // start_button=menu: + opens the pause menu (FullDex's default on the Switch)
+-#else
+-    bool startMenu = false;       // start_button=menu: START opens the pause menu
+-#endif
+     int aspect = 0;               // aspect: 0 auto, 1 16:9, 2 16:10, 3 3:2, 4 4:3
+     int battleButtons = 1;        // battle_buttons: 0 corner, 1 strip, 2 panel, 3 classic, 4 sunmoon
+     int screenFilter = 0;         // screen_filter: 0 off, 1 scanlines, 2 lcd grid
+-    int volume = 100, music = 100, effects = 100; // volume, music, effects (percent)
+-    bool ffMute = false;          // ff_mute=1: sound kept on while fast forwarding (FAST FORWARD SOUND)
++    int music = 100, effects = 100; // volume, music, effects (percent)
+     bool turboA = false;          // turbo_a: A held presses it again and again
+-    int fastSpeed = 2;            // fast_speed: 2, 3, 4, 8
+-    bool fastToggle = false;      // fast_button=toggle (else hold)
+     int slowDivisor = 1;          // slow_divisor: SLOW MOTION 1, 2, 4
+-    bool smartFast = false;       // smart_fast: fast forward only walking about and in battles
+     bool cgearOff = true;         // cgear_start=off|ask: Black's C-Gear question on starting answered unseen (off, the default)
+     int touchLook = 0;            // touch_look: BUTTON LOOK of the on-screen controls (0 glass, 1 solid, 2 outline)
+@@ -63,4 +54,7 @@
+     {
+         Locate();
++        const char* save = getenv("FULLDEX_SAVE");
++        Load(path, save ? std::string(save) + ".settings.cfg" : "");
++        button.Block();
+ #ifdef __SWITCH__
+         padTouch = true; // (FullDex on the Switch: the stick cursor always, ZL touching)
+@@ -83,16 +77,9 @@
+             else if (k == "wide") wide = v == "1";
+             else if (k == "show_fps") showFps = v == "1";
+-            else if (k == "fast_lock") fastLock = v == "1";
+-            else if (k == "start_button") startMenu = v == "menu";
+             else if (k == "screen_filter") screenFilter = atoi(v.c_str());
+-            else if (k == "volume") volume = atoi(v.c_str());
+             else if (k == "music") music = atoi(v.c_str());
+             else if (k == "effects") effects = atoi(v.c_str());
+-            else if (k == "ff_mute") ffMute = v == "1";
+             else if (k == "turbo_a") turboA = v == "1";
+-            else if (k == "fast_speed") fastSpeed = atoi(v.c_str());
+-            else if (k == "fast_button") fastToggle = v == "toggle";
+             else if (k == "slow_divisor") slowDivisor = v == "4" ? 4 : v == "2" ? 2 : 1;
+-            else if (k == "smart_fast") smartFast = v == "1";
+             else if (k == "cpu_boost") cpuBoost = v == "1";
+             else if (k == "touch_look") touchLook = atoi(v.c_str());
+--- a/fdx_pause/fdx_pause.cpp
++++ b/fdx_pause/fdx_pause.cpp
+@@ -35,4 +35,5 @@
+ #endif
+ #include "ui.h"
++#include "ds_playback_menu.h"
+ #if defined(__GNUC__) && !defined(__clang__)
+ #pragma GCC pop_options
+@@ -520,4 +521,11 @@
+     opt.config = configPath;
+     cfg.Load(opt.config);
++    gameCfgPath = savePath + ".settings.cfg";
++    if (std::filesystem::is_regular_file(gameCfgPath))
++    {
++        cfg.globalPath = opt.config;
++        cfg.gamePath = gameCfgPath;
++        cfg.Load(gameCfgPath);
++    }
+     // (the native game's states are its own, not melonDS's: beside FullDex's for the same save,
+     // under a name of their own, so neither ever replaces the other's)
+--- a/main.c
++++ b/main.c
+@@ -532,5 +532,5 @@
+ static int host_run(int argc, char **argv);
+
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) && !defined(HOST_ASYNCIFY)
+ /* The game runs on a thread of its own whose stack holds every fiber's
+  * (host/fiber.c says why). */
+@@ -629,5 +629,5 @@
+     }
+ #endif
+-#if defined(__ANDROID__)
++#if defined(__ANDROID__) && !defined(HOST_ASYNCIFY)
+     return run_on_fiber_stack(argc, argv);
+ #else
+--- a/fdx_view.cpp
++++ b/fdx_view.cpp
+@@ -64,5 +64,5 @@
+     if (on && ms >= 12.0 && n < 80) { n++; fprintf(stderr, "[fdx-view] slow: %s %.1f ms\n", what, ms); }
+ }
+-std::atomic<bool> g_navOpen { false }, g_menuWanted { false }, g_fastScene { true };
++std::atomic<bool> g_navOpen { false }, g_menuWanted { false }, g_fastScene { false };
+ #include <chrono>
+ #include <mutex>
+@@ -1638,6 +1638,7 @@
+ // FullDex's settings the host follows outside the view (host/sdl.c, host/switch/): FAST SPEED,
+ // FAST FORWARD BUTTON (toggle), TURBO A, VOLUME and FAST FORWARD SOUND.
++#include "playback.h"
+ extern "C" int fdx_fast_speed(void) { return FdxSet().fastSpeed; }
+-extern "C" int fdx_fast_toggle(void) { return FdxSet().fastToggle ? 1 : 0; }
++extern "C" int fdx_fast_toggle(void) { return FdxSet().fastButtonToggle ? 1 : 0; }
+ extern "C" int fdx_turbo_a(void) { return FdxSet().turboA ? 1 : 0; }
+ extern "C" float fdx_audio_gain(int fast)
+--- a/sdl.c
++++ b/sdl.c
+@@ -714,5 +714,28 @@
+ /* FullDex's pause menu (host/fdx_menu.cpp): Escape, the pad's Guide, Start and Back together, or
+  * Start alone when START BUTTON is PAUSE MENU, as FullDex on a PC. */
++extern void fd_android_pace(uint64_t now);
++extern int fd_android_fast(void);
++extern int fd_android_fast_key(void);
++extern int fd_android_fast_pad(void);
++extern int fd_android_speed(int key, int pad, int touch);
++extern void fd_android_focus(int active);
+ static int g_fdx_menu_ask;
++static int fast_tap, fast_held;
++static unsigned frames, swaps;
++static Uint64 sample_start;
++static int sample_speed;
++void fd_android_frame(void)
++{
++    if (!sample_start) return;
++    const Uint64 now = SDL_GetTicksNS();
++    fd_android_pace(now);
++    frames++;
++    if (now - sample_start >= 2000000000ull) {
++        fprintf(stderr, "[playback] %.1f game frames/s, %.1f swaps/s\n",
++                frames * 1e9 / (now - sample_start), swaps * 1e9 / (now - sample_start));
++        frames = swaps = 0;
++        sample_start = now;
++    }
++}
+ static SDL_Window *g_fdx_menu_win;
+
+@@ -788,4 +811,15 @@
+         return;
+     }
++    if (ev->type == SDL_EVENT_WINDOW_FOCUS_LOST || ev->type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
++        fast_tap = fast_held = 0;
++        fd_android_focus(ev->type == SDL_EVENT_WINDOW_FOCUS_GAINED);
++    }
++    /* A state poll can precede delivery of the same keydown, toggling twice.
++     * Use events alone and retain short taps through the next game poll. */
++    if ((ev->type == SDL_EVENT_KEY_DOWN || ev->type == SDL_EVENT_KEY_UP) &&
++        !ev->key.repeat && ev->key.scancode == fd_android_fast_key()) {
++        fast_held = ev->type == SDL_EVENT_KEY_DOWN;
++        if (fast_held) fast_tap = 1;
++    }
+     if (ev->type == SDL_EVENT_KEY_DOWN && ev->key.scancode == SDL_SCANCODE_ESCAPE && !ev->key.repeat) {
+         g_fdx_menu_ask = 1;
+@@ -840,5 +874,9 @@
+     fdx_touch_reset();   /* (the menu takes the fingers: MENU's own let go there) */
+ #endif
++    fast_tap = fast_held = 0;
++    sample_start = sample_speed = 0;
++    fd_android_focus(0);
+     fdx_menu_run(w, h, &p);
++    fd_android_focus(1);
+ #ifdef FDX_TOUCH_MOBILE
+     fdx_touch_reset();
+@@ -887,4 +925,5 @@
+     }
+ #ifdef FDX_TOUCH_MOBILE
++    swaps++;
+     fdx_touch_tick((SDL_Window *)handle_ptr(w));
+ #endif
+@@ -935,8 +974,5 @@
+     }
+ #ifdef FDX_TOUCH_MOBILE
+-    if (fdx_view_enabled() && fdx_touch_on() && k != NULL) {
+-        /* FullDex's on-screen controls: their buttons as the game's own keys (engine/platform/platform.c's
+-         * keys: X A, Z B, S X, A Y, Q L, E R, right Shift SELECT, Enter START, the arrows), fast forward as its
+-         * Tab (F 4x, Shift as fast as it goes), with FAST FORWARD kept on as below */
++    if (fdx_view_enabled() && k && n == SDL_SCANCODE_COUNT) {
+         static bool keys[SDL_SCANCODE_COUNT];
+         static const SDL_Scancode sc[12] = {
+@@ -944,36 +980,26 @@
+             SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RETURN, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT };
+         const unsigned t = fdx_touch_held();
+-        const int fast = ((t >> 13) & 1u) || fdx_fast_lock(-1);
+-        int i;
+-
+-        if ((t & 0x2FFFu) != 0 || fdx_fast_lock(-1)) {
+-            memcpy(keys, k, (size_t)(n < SDL_SCANCODE_COUNT ? n : SDL_SCANCODE_COUNT) * sizeof(bool));
+-            for (i = 0; i < 12; i++) {
+-                if ((t >> i) & 1u) {
+-                    keys[sc[i]] = true;
+-                }
+-            }
+-            if (fast && fdx_fast_allowed()) {
+-                const int speed = fdx_fast_speed();
+-
+-                keys[SDL_SCANCODE_TAB] = true;
+-                keys[SDL_SCANCODE_F] = speed >= 4;
+-                keys[SDL_SCANCODE_LSHIFT] = speed >= 8;
+-            }
+-            return to_module(S_KEYS, keys, (size_t)n * sizeof(bool));
+-        }
+-    }
+-#endif
+-#ifndef __SWITCH__
+-    if (fdx_view_enabled() && fdx_fast_lock(-1) && fdx_fast_allowed() && k != NULL && n > SDL_SCANCODE_TAB) {
+-        /* FAST FORWARD kept on (FullDex's): the game's own Tab, F for 4x, Shift for as fast as it goes */
+-        static bool fast[SDL_SCANCODE_COUNT];
+-        const int speed = fdx_fast_speed();
+-
+-        memcpy(fast, k, (size_t)(n < SDL_SCANCODE_COUNT ? n : SDL_SCANCODE_COUNT) * sizeof(bool));
+-        fast[SDL_SCANCODE_TAB] = true;
+-        fast[SDL_SCANCODE_F] = speed >= 4;
+-        fast[SDL_SCANCODE_LSHIFT] = speed >= 8;
+-        return to_module(S_KEYS, fast, (size_t)n * sizeof(bool));
++        const int button = fd_android_fast_pad();
++        int pad = 0;
++        if (g_fdx_pad && button >= 0) {
++            if (button >= SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1)
++                pad = SDL_GetGamepadAxis(g_fdx_pad, button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1 ?
++                    SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
++            else if (SDL_GetGamepadButton(g_fdx_pad, (SDL_GamepadButton)button))
++                pad = 32767;
++        }
++        const int speed = fd_android_speed(fast_tap || fast_held, pad, t & (1u << 13));
++        if (speed != sample_speed || (speed != 1 && !sample_start)) {
++            frames = swaps = 0;
++            sample_speed = speed;
++            sample_start = speed == 1 ? 0 : SDL_GetTicksNS();
++        }
++        fast_tap = 0;
++        memcpy(keys, k, sizeof keys);
++        for (int i = 0; i < 12; i++)
++            if ((t >> i) & 1u) keys[sc[i]] = true;
++        keys[SDL_SCANCODE_TAB] = speed != 1;
++        keys[SDL_SCANCODE_LSHIFT] = speed != 1;
++        return to_module(S_KEYS, keys, sizeof keys);
+     }
+ #endif
+@@ -1322,6 +1348,5 @@
+     /* FullDex's VOLUME and FAST FORWARD SOUND (the sound is 16-bit: engine/platform/platform.c) */
+     if (fdx_view_enabled()) {
+-        const bool *keys = SDL_GetKeyboardState(NULL);
+-        const float gain = fdx_audio_gain(fdx_fast_now() || (keys != NULL && keys[SDL_SCANCODE_TAB]));
++        const float gain = fdx_audio_gain(fdx_fast_now());
+
+         if (gain < 0.999f) {
+@@ -1373,7 +1398,5 @@
+ int fdx_fast_now(void)
+ {
+-    const bool *k = SDL_GetKeyboardState(NULL);
+-
+-    return fdx_fast_lock(-1) || (k != NULL && k[SDL_SCANCODE_TAB]);
++    return fd_android_fast();
+ }
+
+--- a/fdx_state.c
++++ b/fdx_state.c
+@@ -537,4 +537,6 @@
+         return 0;
+     }
++    extern void fd_android_frame(void);
++    fd_android_frame();
+     if (atomic_load(&g_has_pending)) {
+         g_task = 2;

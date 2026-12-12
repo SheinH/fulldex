@@ -8025,7 +8025,7 @@ int main(int argc, char** argv)
             const int ri = detailIndex();
             link(M_GRAPHICS, "GRAPHICS", Glass::I_SPARKLE, std::string(ri >= 0 && ri < 8 ? res[ri] : "") + "  \xC2\xB7  " + (cfg.fps60 ? "60 FPS" : "30 FPS"),
                  "Frame rate, widescreen, 3D resolution", "Opens the Graphics settings: how the game is drawn: its frame rate, the widescreen world, how sharp the 3D is and what does the work.");
-            link(M_PLAYBACK, "PLAYBACK", Glass::I_FAST, fastLock ? "FAST FORWARD ON" : std::to_string(cfg.fastSpeed) + "X", "Fast forward, rewind, reset",
+            link(M_PLAYBACK, "PLAYBACK", Glass::I_FAST, fastLock ? "FAST FORWARD ON" : DsPlaybackMenu::native && cfg.nativeFastMax ? "MAX" : std::to_string(cfg.fastSpeed) + "X", "Fast forward, rewind, reset",
                  "Opens the Playback settings: fast forward and its speed, slow motion, turbo A, rewind, and resetting the game.");
             link(M_SOUND, "SOUND", Glass::I_SPEAKER, cfg.volume == 0 ? std::string("OFF") : std::to_string(cfg.volume) + "%", "Volume, music, your own music",
                  "Opens the Sound settings: the game's volume, its music and sound effects each on their own, and how it plays alongside your own music.");
@@ -8444,7 +8444,7 @@ int main(int argc, char** argv)
             section("SPEED", Glass::I_FAST);
             playbackRow(M_FAST, DsPlaybackMenu::Lock(fastLock));
             playbackRow(M_FAST_BUTTON, DsPlaybackMenu::Button(cfg.fastButtonToggle));
-            playbackRow(M_FAST_SPEED, DsPlaybackMenu::Speed(cfg, false));
+            playbackRow(M_FAST_SPEED, DsPlaybackMenu::Speed(cfg, DsPlaybackMenu::native));
             playbackRow(M_SMART_FAST, DsPlaybackMenu::Smart(cfg.smartFast));
             toggle(M_BUSY_FAST, "SPEED UP WAITS", Glass::I_FAST, Menu::P_NONE, cfg.busyFast,
                    "Fast forward by itself while the game stops to work something out or load, with nothing moving (a ROM hack's double battles).",
@@ -13926,7 +13926,7 @@ int main(int argc, char** argv)
             case M_AUTO_RESUME:cfg.autoResume=!cfg.autoResume;cfg.Save(opt.config);break;
             case M_FAST_SPEED:
             {
-                cfg.StepSpeed(dir, false);
+                cfg.StepSpeed(dir, DsPlaybackMenu::native);
                 cfg.Save(opt.config);
                 break;
             }
