@@ -1848,7 +1848,8 @@
       "Your party's levels and HP in a corner while you play.": "Los niveles y PS de tu equipo en una esquina mientras juegas.",
       "A small map with you on it in a corner while you play.": "Un mapa pequeño contigo en una esquina mientras juegas.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Dónde va el mapa cuando ambos están activos: bajo el equipo a la izquierda, o en la esquina superior derecha.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "VOLCADO DE 3DS INCOMPLETO: LOS DATOS DEL JUEGO TERMINAN DESPUÉS DEL ARCHIVO"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "VOLCADO DE 3DS INCOMPLETO: LOS DATOS DEL JUEGO TERMINAN DESPUÉS DEL ARCHIVO",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "LO FUERTE QUE SUENA LA MÚSICA DEL JUEGO, POR SÍ SOLA: SUS SONIDOS Y GRITOS SIGUEN IGUAL. EN LOS JUEGOS DE GAME BOY LA MÚSICA ESTÁ ACTIVADA O DESACTIVADA."
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3698,7 +3699,8 @@
       "Your party's levels and HP in a corner while you play.": "Livelli e PS della tua squadra in un angolo mentre giochi.",
       "A small map with you on it in a corner while you play.": "Una piccola mappa con te in un angolo mentre giochi.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Dove va la mappa quando sono entrambi attivi: sotto la squadra a sinistra, o nell'angolo in alto a destra.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLETO: I DATI DI GIOCO TERMINANO DOPO IL FILE"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLETO: I DATI DI GIOCO TERMINANO DOPO IL FILE",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "QUANTO È ALTA LA MUSICA DEL GIOCO, DA SOLA: SUONI E VERSI RESTANO COME SONO. NEI GIOCHI GAME BOY LA MUSICA È ATTIVA O DISATTIVATA."
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5548,7 +5550,8 @@
       "Your party's levels and HP in a corner while you play.": "Les niveaux et PV de ton équipe dans un coin pendant que tu joues.",
       "A small map with you on it in a corner while you play.": "Une petite carte avec toi dans un coin pendant que tu joues.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Où va la carte quand les deux sont actifs : sous l'équipe à gauche, ou en haut à droite.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLET : LES DONNÉES DU JEU DÉPASSENT LA FIN DU FICHIER"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLET : LES DONNÉES DU JEU DÉPASSENT LA FIN DU FICHIER",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "LE VOLUME DE LA MUSIQUE DU JEU, À ELLE SEULE : SES SONS ET SES CRIS RESTENT TELS QUELS. DANS LES JEUX GAME BOY, LA MUSIQUE EST ACTIVÉE OU DÉSACTIVÉE."
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7398,7 +7401,8 @@
       "Your party's levels and HP in a corner while you play.": "Level und KP deines Teams in einer Ecke beim Spielen.",
       "A small map with you on it in a corner while you play.": "Eine kleine Karte mit dir in einer Ecke beim Spielen.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Wo die Karte hinkommt, wenn beide an sind: unter dem Team links oder oben rechts.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "UNVOLLSTÄNDIGER 3DS-DUMP: DIE SPIELDATEN ENDEN HINTER DER DATEI"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "UNVOLLSTÄNDIGER 3DS-DUMP: DIE SPIELDATEN ENDEN HINTER DER DATEI",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "WIE LAUT DIE MUSIK DES SPIELS FÜR SICH IST: GERÄUSCHE UND RUFE BLEIBEN, WIE SIE SIND. IN DEN GAME-BOY-SPIELEN IST DIE MUSIK AN ODER AUS."
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9248,7 +9252,8 @@
       "Your party's levels and HP in a corner while you play.": "遊んでいる間、画面の隅に手持ちのレベルとHPを表示します。",
       "A small map with you on it in a corner while you play.": "遊んでいる間、画面の隅に自分のいる小さなマップを表示します。",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "両方オンのときのマップの位置:左の手持ちの下、または右上。",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "不完全な3DSダンプ: ゲームデータがファイルの末尾を超えています"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "不完全な3DSダンプ: ゲームデータがファイルの末尾を超えています",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "ゲームの音楽だけの音量です。効果音や鳴き声はそのままです。ゲームボーイのゲームでは音楽はオンかオフです。"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11098,7 +11103,8 @@
       "Your party's levels and HP in a corner while you play.": "플레이하는 동안 화면 구석에 파티의 레벨과 HP를 표시합니다.",
       "A small map with you on it in a corner while you play.": "플레이하는 동안 화면 구석에 내 위치가 있는 작은 지도를 표시합니다.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "둘 다 켠 경우 지도 위치: 왼쪽 파티 아래, 또는 오른쪽 위.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "불완전한 3DS 덤프: 게임 데이터가 파일 끝을 벗어났습니다"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "불완전한 3DS 덤프: 게임 데이터가 파일 끝을 벗어났습니다",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "게임 음악만의 음량입니다. 효과음과 울음소리는 그대로입니다. 게임보이 게임에서는 음악을 켜거나 끌 수만 있습니다."
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -12948,7 +12954,8 @@
       "Your party's levels and HP in a corner while you play.": "游玩时在角落显示队伍的等级和 HP。",
       "A small map with you on it in a corner while you play.": "游玩时在角落显示标有你位置的小地图。",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "两者都开启时地图的位置: 左侧队伍下方，或右上角。",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "3DS 转储不完整: 游戏数据超出文件末尾"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "3DS 转储不完整: 游戏数据超出文件末尾",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "只调节游戏音乐的音量，音效和叫声保持不变。GAME BOY游戏的音乐只能开或关。"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -14798,7 +14805,8 @@
       "Your party's levels and HP in a corner while you play.": "Os níveis e PS da sua equipe em um canto enquanto você joga.",
       "A small map with you on it in a corner while you play.": "Um pequeno mapa com você nele em um canto enquanto você joga.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Onde fica o mapa quando ambos estão ativos: abaixo da equipe à esquerda, ou no canto superior direito.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP DE 3DS INCOMPLETO: OS DADOS DO JOGO TERMINAM APÓS O ARQUIVO"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP DE 3DS INCOMPLETO: OS DADOS DO JOGO TERMINAM APÓS O ARQUIVO",
+      "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF.": "O VOLUME DA MÚSICA DO JOGO, SOZINHA: OS SONS E OS GRITOS FICAM COMO ESTÃO. NOS JOGOS DE GAME BOY A MÚSICA FICA LIGADA OU DESLIGADA."
     }
   }
 }

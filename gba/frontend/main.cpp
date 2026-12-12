@@ -109,6 +109,7 @@ extern "C" int pk_wide_take_fail;   // pk_wide.c, test log only
 #include "games.h"
 #include "gameplay.h"
 #include "ff_music_gba.h"
+#include "music_gba.h"
 #include "follower_hgss.h"
 #include "gb_wide.h" // (Game Boy widescreen: the map either side, from the game)
 #include "fly_gba.h"
@@ -236,6 +237,10 @@ const std::vector<Setting>& SettingsList()
           { { "0", "OFF" }, { "10", "10%" }, { "20", "20%" }, { "30", "30%" }, { "40", "40%" }, { "50", "50%" },
             { "60", "60%" }, { "70", "70%" }, { "80", "80%" }, { "90", "90%" }, { "100", "100%" } },
           "100", "THE GAME'S SOUND." },
+        { "music", "MUSIC",
+          { { "0", "OFF" }, { "10", "10%" }, { "20", "20%" }, { "30", "30%" }, { "40", "40%" }, { "50", "50%" },
+            { "60", "60%" }, { "70", "70%" }, { "80", "80%" }, { "90", "90%" }, { "100", "100%" } },
+          "100", "HOW LOUD THE GAME'S MUSIC IS, ON ITS OWN: ITS SOUNDS AND CRIES STAY AS THEY ARE. IN THE GAME BOY GAMES THE MUSIC IS ON OR OFF." },
         { "ff_mute", "FAST FORWARD SOUND", { { "0", "ON" }, { "1", "OFF" } }, "0",
           "ON: THE MUSIC CARRIES ON AT ITS NORMAL SPEED AND PITCH WHILE THE GAME FAST FORWARDS. IN THE POKEMON GAMES EACH SONG "
           "PLAYS IN FULL: A HIDDEN COPY OF THE GAME RECORDS IT THE FIRST TIME YOU HEAR IT. OFF: FAST FORWARD IS SILENT." },
@@ -1518,7 +1523,12 @@ struct App
     // FAST FORWARD MUSIC (ff_music_gba.h): each song recorded beforehand on a hidden copy of the game, played at its
     // own speed while the game fast forwards; ffKey is the song playing now, from ffKeyAt (SDL ticks).
     GbaFfMusic::Renderer ffMusic;
+    int MusicPercent() const { const std::string m = set.Get("music"); return m.empty() ? 100 : std::max(0, std::min(100, atoi(m.c_str()))); }
     GbaFfMusic::Player ffPlayer;
+    // MUSIC (music_gba.h): the game it was set up for.
+    GameMusicVolume musicVolume;
+    std::string musicFor;
+    struct mCore* musicCore = nullptr;
     uint32_t ffKey = 0, ffKeyAt = 0;
     void Sound(bool queue, bool ff = false)
     {
@@ -1563,11 +1573,11 @@ struct App
             if (ffPlayer.key != ffKey || ffPlayer.clip != clip)
                 ffPlayer.Begin(clip, ffKey, (size_t)((uint64_t)(SDL_GetTicks() - ffKeyAt) * (uint64_t)have.freq / 1000));
             n = (size_t)std::min(want, (int)(audioTmp.size() / 2));
-            ffPlayer.Fill(audioTmp.data(), (int)n, std::max(0, std::min(256, set.hot.volume * 256 / 100)));
+            ffPlayer.Fill(audioTmp.data(), (int)n, std::max(0, std::min(256, set.hot.volume * MusicPercent() * 256 / 10000)));
         }
-        else if (waitClip || !queue)
+        else if (!queue) // (a song still being recorded plays the game's own sound below, not silence)
         {
-            // (Still being recorded or muted: drop the core's samples without resampling them.)
+            // (Muted: drop the core's samples without resampling them.)
             mAudioBufferClear(buf);
             mAudioBufferClear(&audioOut);
         }
@@ -2579,6 +2589,9 @@ struct App
             core->runFrame(core);
             if (shown) videoGen++;
         }
+        // (MUSIC: after each of the game's frames, fast forward's too.)
+        if (musicFor != game.key || musicCore != core) { musicVolume.Start(core); musicFor = game.key; musicCore = core; }
+        musicVolume.Frame(core, MusicPercent());
         fly.FrameEnded();
         if (!paused) { FlyFrame(); TmFrame(); }
         FogUndo();
