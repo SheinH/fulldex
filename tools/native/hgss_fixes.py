@@ -338,7 +338,7 @@ def patch_watch(tree, fail=None):
     return changed
 
 
-def apply_all(tree, kit_dir=None, fail=None):
+def apply_all(tree, kit_dir=None, fail=None, *, watch=True):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
     patch_sound_heap(tree, fail=fail)
     patch_clear_fast(tree, fail=fail)
@@ -347,7 +347,8 @@ def apply_all(tree, kit_dir=None, fail=None):
         patch_wm_buffers(tree, kit_dir, fail=fail)
     patch_bg_scr_guard(tree, fail=fail)
     patch_bg_char_guard(tree, fail=fail)
-    if patch_watch(tree, fail=fail):
+    # The wide kit instruments its own indexed probes through hgss_watch.py.
+    if watch and patch_watch(tree, fail=fail):
         print("hgss fixes: the functions FullDex's single-screen layouts watch", flush=True)
 
 

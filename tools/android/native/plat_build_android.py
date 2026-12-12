@@ -213,8 +213,25 @@ def ppw_glue(work):
     return glue
 
 
+def wide_kit(kit):
+    """Only the source-built kit exports the wide renderer and indexed layout probes."""
+    return os.path.isfile(os.path.join(kit, "wide-kit"))
+
+
 def compile_game(work, tree, kit, ndk, clang, jobs):
     step("compile")
+    watch_key = ""
+    if wide_kit(kit):
+        import hgss_watch
+        import plat_watch
+        # FullDex's function watch (plat_watch.py): a line at the top of each function the Platinum layouts watch, and
+        # fd_watch.c, which turns the kit's wide view on for this game (ntr_view.cpp, FD_ViewOn).
+        watch_c = os.path.join(work, "fd_watch.c")
+        names, missing = plat_watch.patch(tree, watch_c)
+        hgss_watch.patch_playback(tree, watch_c, platinum=True)
+        print("function watch: %d entries%s" % (len(names), (", not in this tree: " + " ".join(missing)) if missing else ""),
+              flush=True)
+        watch_key = "\0" + plat_watch.key()
     clangxx = os.path.join(os.path.dirname(clang), "clang++" + EXE)
     if not os.path.exists(clangxx):
         clangxx = clang
@@ -225,7 +242,7 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
     main = next(k for k, s in enumerate(sets) if s[1] is None)
     mark = os.path.join(tree, HACK_MARK)
     hk = open(mark).read() if os.path.exists(mark) else ""
-    key = hashlib.sha1(("\0".join("\0".join(f) for f, _ in sets) + "\0" + kit_inc_hash(kit) + "\0" + hk).encode()).hexdigest()[:10]
+    key = hashlib.sha1(("\0".join("\0".join(f) for f, _ in sets) + "\0" + kit_inc_hash(kit) + "\0" + hk + watch_key).encode()).hexdigest()[:10]
     out = os.path.join(work, "obj_android_" + key); os.makedirs(out, exist_ok=True)
     log = os.path.join(work, "compile_android.log")
     def one(item):
@@ -240,6 +257,8 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return rel, r.returncode, r.stdout, obj
     items = srcs + [(main, glue)]
+    if wide_kit(kit):
+        items.append((main, watch_c))
     bad = []; objs = []
     with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as ex, open(log, "wb") as lg:
         for n, (rel, rc, msg, obj) in enumerate(ex.map(one, items), 1):
@@ -279,6 +298,14 @@ def link_so(work, objs, kit, ndk, clang, lld, name, log, extra=()):
          n["unwind"], n["builtins"]] +
         [os.path.join(n["api"], l) for l in ("libc.so", "libm.so", "libdl.so", "liblog.so")] +
         [os.path.join(n["api"], "crtend_so.o")], log)
+    kit_script = os.path.join(HERE, "build_android_ntr_kit.py")
+    if wide_kit(kit):
+        r = subprocess.run([sys.executable, kit_script, "--check-hw-layout", made, kit, ndk],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        for line in r.stdout.splitlines():
+            print(line, flush=True)
+        if r.returncode:
+            fail("DS register layout check failed on %s" % made)
     strip = os.path.join(os.path.dirname(clang), "llvm-strip" + EXE)
     if os.path.exists(strip):
         run([strip, "--strip-unneeded", made], log)
@@ -300,7 +327,10 @@ def main():
     code = (hack_rom if a.hack else check_rom)(os.path.abspath(a.rom))
     tree = source(work, os.path.abspath(a.tgz) if a.tgz else None, os.path.abspath(a.metang_tgz) if a.metang_tgz else None)
     apply_hack(tree, os.path.abspath(a.rom) if a.hack else None)
-    plat_fixes.apply_all(tree, fail=fail)
+    if wide_kit(kit):
+        plat_fixes.patch_intro_buttons(tree, fail=fail)
+    else:
+        plat_fixes.apply_all(tree, fail=fail)
     gen(tree)
     objs = compile_game(work, tree, kit, os.path.abspath(a.ndk), a.clang, a.jobs)
     step("link")

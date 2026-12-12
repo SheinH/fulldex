@@ -54,8 +54,11 @@ extern "C" void FD_PadBit(int bit, int down) {
 TOUCHPAD = r'''
 #if defined(FD_TOUCHPAD) /* FULLDEX_TOUCHPAD: on-screen buttons (iPhone, iPad) */
 extern "C" void FD_PadBit(int bit, int down);
-// (what: 0 to 11 a DS button, as FD_PadBit's bits; TP_DPAD the D-pad, its directions in dirs; TP_MENU the pause menu)
-enum { TP_A, TP_B, TP_SEL, TP_START, TP_RIGHT, TP_LEFT, TP_UP, TP_DOWN, TP_R, TP_L, TP_X, TP_Y, TP_DPAD, TP_MENU };
+// (what: 0 to 11 a DS button, as FD_PadBit's bits; TP_DPAD the D-pad, its directions in dirs; TP_MENU the pause menu; TP_TOUCH toggle 2nd screen)
+enum { TP_A, TP_B, TP_SEL, TP_START, TP_RIGHT, TP_LEFT, TP_UP, TP_DOWN, TP_R, TP_L, TP_X, TP_Y, TP_DPAD, TP_MENU, TP_TOUCH, TP_FAST };
+extern "C" void FD_ToggleBottomOverlay(void) __attribute__((weak));
+extern "C" int FD_IsSingleLayout(void) __attribute__((weak));
+extern "C" int FD_BottomOverlayOn(void) __attribute__((weak));
 struct FdTpFinger { SDL_FingerID id; int what; unsigned dirs; };
 static FdTpFinger s_fdTp[10];
 static int s_fdTpCount = 0;
@@ -104,9 +107,22 @@ static int FD_TpHit(float x, float y, unsigned *dirs) {
   if (FD_TpIn(x, y, l.side, l.sy - l.u * 0.03f, l.side + l.sw + l.u * 0.03f, l.H)) return TP_SEL;
   if (FD_TpIn(x, y, l.W - l.side - l.sw - l.u * 0.03f, l.sy - l.u * 0.03f, l.W - l.side, l.H)) return TP_START;
   if (FD_TpIn(x, y, (l.W - l.mw) / 2 - l.u * 0.03f, 0, (l.W + l.mw) / 2 + l.u * 0.03f, l.ly + l.mh + l.u * 0.04f)) return TP_MENU;
+#if defined(FD_NATIVE_PLAYBACK)
+  const float fx = (l.W - l.mw) / 2 - l.u * 0.03f;
+  if (FD_TpIn(x, y, fx - l.mw - l.u * 0.03f, 0, fx, l.ly + l.mh + l.u * 0.04f)) return TP_FAST;
+#endif
+  if (FD_IsSingleLayout && FD_IsSingleLayout()) {
+    const float tx = (l.W + l.mw) / 2 + l.u * 0.03f;
+    if (FD_TpIn(x, y, tx, 0, tx + l.mw + l.u * 0.03f, l.ly + l.mh + l.u * 0.04f)) return TP_TOUCH;
+  }
   return -1;
 }
-// (a button pressed and let go between two frames, a quick tap, stays down for two frames, so that the game sees it)
+// Keep short taps through one game step. The wide kit can skip the repeated vblank.
+#if defined(FD_NATIVE_PLAYBACK)
+static const unsigned FD_TP_HOLD = 4;
+#else
+static const unsigned FD_TP_HOLD = 2;
+#endif
 static unsigned s_fdTpFrame = 0, s_fdTpLate = 0, s_fdTpLateAt = 0, s_fdTpDownAt[12];
 static void FD_TpSet(unsigned held) {
   for (int b = 0; b < 12; b++) {
@@ -115,13 +131,13 @@ static void FD_TpSet(unsigned held) {
       s_fdTpLate &= ~m;
       if (!(s_fdTpHeld & m)) { FD_PadBit(b, 1); s_fdTpHeld |= m; s_fdTpDownAt[b] = s_fdTpFrame; }
     } else if (s_fdTpHeld & m) {
-      if (s_fdTpFrame - s_fdTpDownAt[b] < 2) { s_fdTpLate |= m; s_fdTpLateAt = s_fdTpFrame; }
+      if (s_fdTpFrame - s_fdTpDownAt[b] < FD_TP_HOLD) { s_fdTpLate |= m; s_fdTpLateAt = s_fdTpFrame; }
       else { FD_PadBit(b, 0); s_fdTpHeld &= ~m; }
     }
   }
 }
 static void FD_TpLateRelease(bool now) {
-  if (!s_fdTpLate || (!now && s_fdTpFrame - s_fdTpLateAt < 2)) return;
+  if (!s_fdTpLate || (!now && s_fdTpFrame - s_fdTpLateAt < FD_TP_HOLD)) return;
   for (int b = 0; b < 12; b++)
     if ((s_fdTpLate >> b) & 1) { FD_PadBit(b, 0); s_fdTpHeld &= ~(1u << b); }
   s_fdTpLate = 0;
@@ -130,9 +146,17 @@ static void FD_TpUpdate() {
   unsigned held = 0;
   for (int i = 0; i < s_fdTpCount; i++)
     held |= s_fdTp[i].what == TP_DPAD ? s_fdTp[i].dirs : s_fdTp[i].what < 12 ? 1u << s_fdTp[i].what : 0;
+#if defined(FD_NATIVE_PLAYBACK)
+  bool fast = false;
+  for (int i = 0; i < s_fdTpCount; i++) fast |= s_fdTp[i].what == TP_FAST;
+  FD_FastTouch(fast);
+#endif
   FD_TpSet(held);
 }
 static void FD_TpReleaseAll() {
+#if defined(FD_NATIVE_PLAYBACK)
+  FD_FastTouch(false);
+#endif
   s_fdTpCount = 0;
   for (int b = 0; b < 12; b++) if ((s_fdTpHeld >> b) & 1) FD_PadBit(b, 0);
   s_fdTpHeld = 0; s_fdTpLate = 0;
@@ -154,6 +178,7 @@ static bool FD_TouchPadEvent(SDL_Event *e) {
     const int what = FD_TpHit(x, y, &dirs);
     if (what < 0) return false;                                   // (the touch screen's)
     if (what == TP_MENU) { FD_TpReleaseAll(); FD_MenuSet(true); return true; }
+    if (what == TP_TOUCH) { if (FD_ToggleBottomOverlay) FD_ToggleBottomOverlay(); return true; }
     if (k < 0 && s_fdTpCount < 10) k = s_fdTpCount++;
     if (k >= 0) { s_fdTp[k].id = e->tfinger.fingerId; s_fdTp[k].what = what; s_fdTp[k].dirs = dirs; }
     FD_TpUpdate();
@@ -220,10 +245,19 @@ static void FD_TouchPadDraw() {
   pill(l.W - l.side - l.sw, l.sy, l.sw, l.sh, held(TP_START), "START", l.sh * 0.6f);
   // the pause menu's button: three lines
   const float mx = (l.W - l.mw) / 2;
+#if defined(FD_NATIVE_PLAYBACK)
+  const auto &play = NativePlayback::Current();
+  pill(mx - l.mw - l.u * 0.03f, l.ly, l.mw, l.mh, play.fastLock || play.held, "FAST", l.mh * 0.55f);
+#endif
   pill(mx, l.ly, l.mw, l.mh, false, nullptr, 0);
   for (int i = -1; i <= 1; i++) {
     const float y = l.ly + l.mh / 2 + i * l.mh * 0.2f;
     dl->AddLine(ImVec2(mx + l.mw * 0.32f, y), ImVec2(mx + l.mw * 0.68f, y), cText, 2.5f);
+  }
+  if (FD_IsSingleLayout && FD_IsSingleLayout()) {
+    const float tx = (l.W + l.mw) / 2 + l.u * 0.03f;
+    const bool on = FD_BottomOverlayOn && FD_BottomOverlayOn();
+    pill(tx, l.ly, l.mw, l.mh, on, "2ND", l.mh * 0.55f);
   }
 }
 #endif

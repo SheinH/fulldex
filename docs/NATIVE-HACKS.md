@@ -13,6 +13,22 @@ This guide explains how to build native Android libraries for supported Gen 4 DS
 
 No ROM data, game assets, or decompiled game code are stored in this repository. Every hack table and code edit is extracted from the player's own ROM at build time.
 
+## Build the Android widescreen kit
+
+Use Python 3.12 or later, Git, Meson, Ninja and the Android NDK (tested with 27.2.12479018). Build the FullDex APK first to get the arm64 SDL2 libraries and headers in `build-android-deps/sdl2-arm64-v8a`. You can also set `FULLDEX_ANDROID_SDL2` to an existing arm64 SDL2 installation.
+
+```sh
+python3 tools/native/build.py --target android --rom "/path/to/game.nds" --out ./out
+```
+
+The command detects the game, downloads and verifies the FullDex Native Builder archive, builds the kit and compiles the game. Use `--builder` for an unpacked builder. Use `--clean-only` to require a clean ROM. Give each ROM its own `--work` directory when switching between hacks. Keep these files separate from any prebuilt kit's work directory.
+
+Copy the resulting `fulldex-native-<game>` folder from `out` beside the ROM on the device. Rebuild this folder when updating native playback. An APK update alone leaves the old game library in place.
+
+Tap the menu button, then **Settings > Playback**. Recompiled HeartGold, SoulSilver and Platinum share FullDex's saved speed, Hold or Toggle behavior and Smart Fast setting. Tap **Fast** to use the selected behavior. **Max** runs the native game as fast as the device allows and keeps the last numeric speed for emulation. Selecting a numeric speed in either mode clears Max.
+
+Smart Fast slows down for text, the in-game menu and battle commands. **Settings > Sound** controls volume and whether audio plays during fast forward. Native music keeps its normal tempo. If the game already has its own settings file, changes apply to that game. Otherwise they apply to all games using the shared settings.
+
 ## How it works
 
 Native DS builds compile the decompiled game source against FullDex's libntr kit and read game assets (maps, scripts, wild encounters, trainers, text) from the ROM at run time. Changes a hack makes inside the ROM's ARM9 binary or overlays do not reach the native build automatically, so the `--hack` path carries them into the unpacked source tree before code generation and compilation:
