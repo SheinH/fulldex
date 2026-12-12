@@ -1530,6 +1530,13 @@ struct App
     std::string musicFor;
     struct mCore* musicCore = nullptr;
     uint32_t ffKey = 0, ffKeyAt = 0;
+    // (Keeping time: the frames of the song heard so far, the recording held on after fast forward until the game changes
+    // song, and the racing game's own sound kept in order while its recording is made.)
+    uint32_t songFramesKey = 0;
+    size_t songFrames = 0;
+    bool steadyHold = false;
+    std::vector<int16_t> steady, mix, heard;
+    size_t steadyAt = 0;
     void Sound(bool queue, bool ff = false)
     {
         if (!core) return;
@@ -1544,7 +1551,6 @@ struct App
         const double queued = SDL_GetQueuedAudioSize(audio);
         const double deviceBytes = have.samples * 4.0;
         const double target = std::max(frameBytes * 4, deviceBytes * 2);
-        if (!ff) ffPlayer.key = 0; // (the next fast forward picks the song up where it is then)
         if (ff != ffWas)
         {
             // (Letting go drops what waited to be heard; the short device queue plays on.)
@@ -1555,49 +1561,88 @@ struct App
         // (FAST FORWARD SOUND off: silent also through a direction's quarter second at normal speed,
         // tapSlow. Heard there, every move through a menu played a burst of the game's sound.)
         if ((ff || tapSlow) && set.hot.ffMute) queue = false;
-        std::shared_ptr<const GbaFfMusic::Clip> clip;
-        bool waitClip = false;
-        if (ff && queue && ffMusic.Supported() && ffKey)
-        {
-            clip = ffMusic.Get(ffKey);
-            waitClip = !clip && ffMusic.WillHave(ffKey);
-        }
-        size_t n = 0;
+        double nudge = ff ? 0 : (target - queued) / target * 0.005;
+        nudge = std::max(-0.005, std::min(0.005, nudge));
+        mAudioResamplerSetSource(&resampler, buf, core->audioSampleRate(core) / ratio, true);
+        mAudioResamplerSetDestination(&resampler, &audioOut, have.freq * (1 + nudge));
+        mAudioResamplerProcess(&resampler);
+        size_t n = mAudioBufferRead(&audioOut, audioTmp.data(), audioTmp.size() / 2);
+        // (Where the song is: the frames of it heard since it started, counted as they are sent.)
+        if (ffKey != songFramesKey) { songFramesKey = ffKey; songFrames = 0; steadyHold = false; steady.clear(); steadyAt = 0; heard.clear(); }
+        const bool ffSound = queue && !set.hot.ffMute && ffMusic.Supported() && ffKey;
+        std::shared_ptr<const GbaFfMusic::Clip> clip = ffSound && (ff || steadyHold) ? ffMusic.Get(ffKey) : nullptr;
+        bool stretched = false;
+        const int musicGain = std::max(0, std::min(256, set.hot.volume * MusicPercent() * 256 / 10000));
         if (clip)
         {
-            // The song's own recording, from where it would be had it played at 1x since it started.
-            // (Skip resampling the core's buffer: its samples are not used while the clip plays.)
-            mAudioBufferClear(buf);
-            mAudioBufferClear(&audioOut);
-            const int want = (int)std::max(0.0, (target * 1.5 - queued) / 4);
+            // The song's own recording, from where it is in the song as heard: during fast forward, and after it until
+            // the game changes song (the game's own music kept quiet meanwhile, its sounds heard over the recording).
             if (ffPlayer.key != ffKey || ffPlayer.clip != clip)
-                ffPlayer.Begin(clip, ffKey, (size_t)((uint64_t)(SDL_GetTicks() - ffKeyAt) * (uint64_t)have.freq / 1000));
-            n = (size_t)std::min(want, (int)(audioTmp.size() / 2));
-            ffPlayer.Fill(audioTmp.data(), (int)n, std::max(0, std::min(256, set.hot.volume * MusicPercent() * 256 / 10000)));
+            {
+                // (From the last quarter second heard, matched against the recording: exactly where it takes over.)
+                double match = 0;
+                const size_t counted = songFrames;
+                if (heard.size() / 2 >= (size_t)have.freq / 4)
+                    songFrames = GbaFfMusic::Player::Align(*clip, heard.data() + heard.size() - (size_t)have.freq / 4 * 2, (size_t)have.freq / 4, songFrames, have.freq, match);
+                ffPlayer.Begin(clip, ffKey, songFrames);
+                if (match > 0.5) ffPlayer.fadeIn = 0; // (the same sound carries on: nothing to fade)
+                fprintf(stderr, "[gba] ff music: song %07x's recording from %zu frames in (counted %zu, match %.2f, %s)\n", (unsigned)(ffKey - 1), songFrames, counted, match, ff ? "fast forward" : "1x");
+            }
+            steady.clear();
+            steadyAt = 0;
+            steadyHold = true;
+            if (ff)
+            {
+                const int want = (int)std::max(0.0, (target * 1.5 - queued) / 4);
+                n = (size_t)std::min(want, (int)(audioTmp.size() / 2));
+                ffPlayer.Fill(audioTmp.data(), (int)n, musicGain);
+            }
+            else
+            {
+                // (At 1x: as many frames as the game made, the recording with the game's sounds added.)
+                mix.resize(n * 2);
+                ffPlayer.Fill(mix.data(), (int)n, musicGain);
+                for (size_t k = 0; k < n * 2; k++) audioTmp[k] = (int16_t)std::max(-32768, std::min(32767, (int)audioTmp[k] + mix[k]));
+            }
+            songFrames += n;
         }
-        else if (!queue) // (a song still being recorded plays the game's own sound below, not silence)
+        else if (ff && ffSound && ffMusic.WillHave(ffKey) && steady.size() - steadyAt < (size_t)have.freq * 2 * 30)
         {
-            // (Muted: drop the core's samples without resampling them.)
-            mAudioBufferClear(buf);
-            mAudioBufferClear(&audioOut);
+            // Not recorded yet: everything the racing game makes, played in order at its own speed until it is.
+            steady.insert(steady.end(), audioTmp.data(), audioTmp.data() + n * 2);
+            const int want = (int)std::max(0.0, (target * 1.5 - queued) / 4);
+            n = std::min({ (size_t)want, (steady.size() - steadyAt) / 2, audioTmp.size() / 2 });
+            std::copy(steady.begin() + steadyAt, steady.begin() + steadyAt + n * 2, audioTmp.begin());
+            steadyAt += n * 2;
+            if (steadyAt > (size_t)have.freq * 2 * 4) { steady.erase(steady.begin(), steady.begin() + steadyAt); steadyAt = 0; }
+            songFrames += n;
+        }
+        else if (ff)
+        {
+            // No recording for this song: the sound at its own speed and pitch, a stretch at a time, never more
+            // than about two seconds behind the picture (FastForwardAudio). The device's queue is
+            // kept topped up from it, so that queue is the clock.
+            steadyHold = false;
+            stretched = true;
+            heard.clear();
+            if (queue) ffAudio.Push(audioTmp.data(), (int)n, have.freq);
+            const int want = (int)std::max(0.0, (target * 1.5 - queued) / 4);
+            n = queue ? (size_t)ffAudio.PullFrames(audioTmp.data(), std::min(want, (int)(audioTmp.size() / 2)), have.freq) : 0;
         }
         else
         {
-            double nudge = ff ? 0 : (target - queued) / target * 0.005;
-            nudge = std::max(-0.005, std::min(0.005, nudge));
-            mAudioResamplerSetSource(&resampler, buf, core->audioSampleRate(core) / ratio, true);
-            mAudioResamplerSetDestination(&resampler, &audioOut, have.freq * (1 + nudge));
-            mAudioResamplerProcess(&resampler);
-            n = mAudioBufferRead(&audioOut, audioTmp.data(), audioTmp.size() / 2);
-            if (ff)
-            {
-                // Fast forward: the sound at its own speed and pitch, a stretch at a time, never more
-                // than about two seconds behind the picture (FastForwardAudio). The device's queue is
-                // kept topped up from it, so that queue is the clock.
-                ffAudio.Push(audioTmp.data(), (int)n, have.freq);
-                const int want = (int)std::max(0.0, (target * 1.5 - queued) / 4);
-                n = (size_t)ffAudio.PullFrames(audioTmp.data(), std::min(want, (int)(audioTmp.size() / 2)), have.freq);
-            }
+            // At 1x with no recording playing: the game as it is. (A song recorded since fast forward let go is
+            // left to the game: its own music is where it is.)
+            steadyHold = false;
+            steady.clear();
+            steadyAt = 0;
+            songFrames += n;
+        }
+        // (What was heard of the song, its last half second, for the recording to take over from.)
+        if (!clip && !stretched && n && songFrames)
+        {
+            heard.insert(heard.end(), audioTmp.data(), audioTmp.data() + n * 2);
+            if (heard.size() > (size_t)have.freq) heard.erase(heard.begin(), heard.end() - (size_t)have.freq);
         }
         const double room = std::max(frameBytes * 10, target * 3);
         if (queue && n && queued < room)
@@ -1689,6 +1734,7 @@ struct App
         // pret's source), so people beyond the 160 are there; chosen by the cartridge, before it changes.)
         const std::string& cartSha1 = gbCart;
         gbWidePatched = false;
+        const std::vector<uint8_t> romCart = gb ? rom : std::vector<uint8_t>(); // (for FAST FORWARD MUSIC's copy)
         if (gb && wideExtra > 0 && !getenv("GBAW_GB_NOPATCH"))
             if (const char* pn = GbWide::PatchFor(cartSha1))
                 for (const WidePatch& p : kWidePatches)
@@ -1756,7 +1802,7 @@ struct App
         CompanionTypes::fairy = false;
         CompanionTypes::romChart.clear();
         dexPicFor = -1;
-        pkWide = !gb && pk_wide_configure(doCrc32(sold.data(), sold.size())) != 0;
+        pkWide = !gb && !getenv("GBAW_TEST_NOPKWIDE") && pk_wide_configure(doCrc32(sold.data(), sold.size())) != 0; // (tests: without its hooks)
         if (!pkWide && !g.patch.empty())
         {
             // (A hack whose patch is a known build's but whose CRC isn't, Monomyth made from another Emerald: Zoom and
@@ -1786,7 +1832,7 @@ struct App
             followShown = false;
             followTick = 0;
             pk_follower_set(nullptr, nullptr);
-            gpField = !gb && pk_field_configure(doCrc32(id.data(), id.size())) != 0;
+            gpField = !gb && !getenv("GBAW_TEST_NOPKWIDE") && pk_field_configure(doCrc32(id.data(), id.size())) != 0;
             flyStage = 0;
             if (!gb)
             {
@@ -1799,13 +1845,13 @@ struct App
             ApplyGameplay();
             ffKey = 0;
             ffPlayer = GbaFfMusic::Player();
-            if (audio && !gb)
+            if (audio)
             {
                 char sub[24];
-                snprintf(sub, sizeof sub, "/ffmusic/%08x", (unsigned)doCrc32(rom.data(), rom.size()));
+                snprintf(sub, sizeof sub, "/ffmusic/%08x", (unsigned)(gb ? doCrc32(romCart.data(), romCart.size()) : doCrc32(rom.data(), rom.size())));
                 Games::MakeDir(data + "/ffmusic");
                 Games::MakeDir(data + sub);
-                ffMusic.Start(rom, have.freq, data + sub);
+                ffMusic.Start(gb ? romCart : rom, have.freq, data + sub);
             }
             fprintf(stderr, "[gba] gameplay: text %zu, tms %zu, exp %08x/%zu, hm %zu, wild %08x, field %d\n", gpText.size(), gpTms.size(), gpExp.sentPokes, gpExp.full.size(), gpHm.size(), gpWild, (int)gpField);
             fprintf(stderr, "[gba] gameplay: level cap sites %zu\n", gpCap.size());
@@ -2591,7 +2637,23 @@ struct App
         }
         // (MUSIC: after each of the game's frames, fast forward's too.)
         if (musicFor != game.key || musicCore != core) { musicVolume.Start(core); musicFor = game.key; musicCore = core; }
-        musicVolume.Frame(core, MusicPercent());
+        static const bool ffmDebug = getenv("GBAW_FFM_DEBUG") != nullptr;
+        static unsigned ffmTick = 0;
+        if (ffmDebug && !gb && ++ffmTick % 60 == 0)
+            if (const uint32_t p = GbaFfMusic::BgmPlayer(core))
+                fprintf(stderr, "[gba] ff music: game's player %08x song %07x tempo D %u U %u I %u\n", p, (unsigned)(GbaFfMusic::CurrentKey(core) ? GbaFfMusic::CurrentKey(core) - 1 : 0), core->busRead16(core, p + 0x1C), core->busRead16(core, p + 0x1E), core->busRead16(core, p + 0x20));
+        if (ffmDebug && !gb && ffmTick % 120 == 0)
+        {
+            // (Tests: every music player in the engine's list: its song, status, tracks and the first track's volume.)
+            const uint32_t info = core->busRead32(core, 0x03007FF0);
+            uint32_t q = GbaFfMusic::InRam(info) ? core->busRead32(core, info + 0x24) : 0;
+            for (int i = 0; q && GbaFfMusic::InRam(q) && i < 8; i++, q = core->busRead32(core, q + 0x3C))
+            {
+                const uint32_t t = core->busRead32(core, q + 0x2C);
+                fprintf(stderr, "[gba] ff music: player %d %08x song %08x status %08x tracks %u vol %u\n", i, q, core->busRead32(core, q), core->busRead32(core, q + 4), core->busRead8(core, q + 8), GbaFfMusic::InRam(t) ? core->busRead8(core, t + 0x13) : 0);
+            }
+        }
+        musicVolume.Frame(core, steadyHold && ffMusic.Supported() && ffMusic.Current(core) == songFramesKey ? 0 : MusicPercent());
         fly.FrameEnded();
         if (!paused) { FlyFrame(); TmFrame(); }
         FogUndo();
@@ -2608,7 +2670,7 @@ struct App
         if (!skipWide) ZoomFrame(shown);
         if (ffMusic.Supported())
         {
-            const uint32_t k = GbaFfMusic::CurrentKey(core);
+            const uint32_t k = ffMusic.Current(core);
             if (k != ffKey) { ffKey = k; ffKeyAt = SDL_GetTicks(); }
             if (k && !set.hot.ffMute) ffMusic.Request(k);
         }

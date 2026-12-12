@@ -11,6 +11,7 @@
 // Nothing of the player's running game or save is touched.
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -33,6 +34,7 @@
 #include <mgba-util/audio-resampler.h>
 #include <mgba-util/vfs.h>
 #include "pokedaisy/pk_call_lite.h"
+#include "pokedaisy/pk_call_gb.h"
 #if defined(__SWITCH__)
 #include <switch.h>
 #elif defined(__linux__) || defined(__ANDROID__)
@@ -156,15 +158,170 @@ inline uint32_t CurrentKey(struct mCore* c)
     return h >= 0x08000000 && h < 0x0A000000 ? h - 0x08000000 + 1 : 0;
 }
 
+
+// ---- The Game Boy games (PokeDaisy's Gen1Music.kt, Gen1Loop.kt: pret's symbols) --------------------------------------
+// Gen 1 plays a song through its four music channels (wChannelSoundIDs, CHAN1-4) from one of several audio banks
+// (wAudioROMBank): a song is its (bank, id), started by PlayMusic (A = id, C = bank). Gen 2 (Gold, Silver, Crystal): a
+// song is its id, read off the first music channel that is on (each channel struct's Flags1 bit 0, its MusicID the word
+// three bytes before), and PlayMusic takes it in DE. The copy parks on `spin`, a `jr @` in bank 0 nothing jumps to (Red
+// and Blue have none: two WRAM bytes the main loop writes but never reads).
+struct GbTables
+{
+    const char* sha1;
+    uint16_t playMusic, spin;
+    bool crystal;               // Gen 2's engine
+    uint16_t channel1;          // Gen 2: wChannel1 (structs 0x32 bytes apart)
+    int lastSong;               // Gen 2: songs 1..lastSong
+    int songSet;                // Gen 1: 0 Yellow's songs, 1 Red and Blue's
+};
+inline const std::vector<GbTables>& GbGames()
+{
+    static const std::vector<GbTables> t = {
+        { "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1", 0x2211, 0x1757, false, 0, 0, 0 }, // Yellow
+        { "42f3714eec6eca25200d42461ff08d57c98f6d1d", 0x2216, 0x1757, false, 0, 0, 0 }, // Yellow (German)
+        { "0aceec0ef7aa2ca5aa831554598d91f61a925591", 0x220D, 0x1754, false, 0, 0, 0 }, // Yellow (French)
+        { "05bb8e99f24d498613930949730afa8024e77d08", 0x2211, 0x1757, false, 0, 0, 0 }, // Yellow (Italian)
+        { "1dc242039218fba50928d1afb66b70565b6b9daf", 0x2210, 0x1757, false, 0, 0, 0 }, // Yellow (Spanish)
+        { "ea9bcae617fdf159b045185467ae58b2e4a48b9a", 0x23A1, 0xCD39, false, 0, 0, 1 }, // Red
+        { "d7037c83e1ae5b39bde3c30787637ba1d4c48ce2", 0x23A1, 0xCD39, false, 0, 0, 1 }, // Blue
+        { "87d523fe1a0c548db7c5477b451ddec1eb083c06", 0x23A1, 0xCD39, false, 0, 0, 1 }, // Red (German)
+        { "20e72dc6f41493eee1fdd0cef54214e6c3389688", 0x23A1, 0xCD39, false, 0, 0, 1 }, // Blue (German)
+        { "47a7622fa30e6402a3891fe65b3a930bf9bd7aec", 0x239D, 0xCD39, false, 0, 0, 1 }, // Red (French)
+        { "47faa910d0e073c600665bf9c83b6bd17babdf8a", 0x239D, 0xCD39, false, 0, 0, 1 }, // Blue (French)
+        { "65b97cf8f2f1cff711a6d08c6c894c8ce65ce522", 0x23A1, 0xCD39, false, 0, 0, 1 }, // Red (Italian)
+        { "f69ed1a1332f04c24c7db899a09019bb045fa8b3", 0x23A1, 0xCD39, false, 0, 0, 1 }, // Blue (Italian)
+        { "fc17c5b904d551b1b908054ccd1c493f755f832a", 0x23A0, 0xCD39, false, 0, 0, 1 }, // Red (Spanish)
+        { "7715e7b133e8634df48918b9138374110212a108", 0x23A0, 0xCD39, false, 0, 0, 1 }, // Blue (Spanish)
+        { "f4cd194bdee0d04ca4eac29e09b8e4e9d818c133", 0x3B97, 0x28B2, true, 0xC101, 0x66, 0 }, // Crystal
+        { "f2f52230b536214ef7c9924f483392993e226cfb", 0x3B97, 0x28B2, true, 0xC101, 0x66, 0 }, // Crystal (rev 1)
+        { "a0fc810f1d4e124434f7be2c989ab5b5892ddf36", 0x3B97, 0x28B2, true, 0xC101, 0x66, 0 }, // Crystal (Australia)
+        { "accb584293ba056152f1fd908439b019017ff2fe", 0x3B81, 0x289C, true, 0xC101, 0x66, 0 }, // Crystal (German)
+        { "c055992b16b7399c687647725cdd1f4f13a2f75c", 0x3B68, 0x2893, true, 0xC101, 0x66, 0 }, // Crystal (French)
+        { "6cee05e5b95beeae74b8365ad18ec4a07a8c4af8", 0x3B85, 0x2894, true, 0xC101, 0x66, 0 }, // Crystal (Italian)
+        { "889a06fc0bb863666865aa69def0adf97945ac2a", 0x3B65, 0x2890, true, 0xC101, 0x66, 0 }, // Crystal (Spanish)
+        { "d8b8a3600a465308c9953dfa04f0081c05bdcb94", 0x3D98, 0x29A3, true, 0xC001, 0x5C, 0 }, // Gold
+        { "49b163f7e57702bc939d642a18f591de55d92dae", 0x3D98, 0x29A3, true, 0xC001, 0x5C, 0 }, // Silver
+        { "9254195d461ea942eaaa08cc4b83de3cf82aea0d", 0x3D8F, 0x29D0, true, 0xC001, 0x5C, 0 }, // Gold (German)
+        { "8ecc58d621faaedf2a934bd2583d527220df7bb9", 0x3D8F, 0x29D0, true, 0xC001, 0x5C, 0 }, // Silver (German)
+        { "c147c0d8c2b71b7628a7233436f5c052b5b17081", 0x3D27, 0x29B5, true, 0xC001, 0x5C, 0 }, // Gold (French)
+        { "a4a7e8079b7a53e4d9ef43382bbb1090b9d45d1a", 0x3D27, 0x29B5, true, 0xC001, 0x5C, 0 }, // Silver (French)
+        { "032608fe8947b627584a4a0eccc7bf9ad3588426", 0x3D87, 0x29C8, true, 0xC001, 0x5C, 0 }, // Gold (Italian)
+        { "c9eca9d0a837beb9137bb7d779e469c54e9f8d77", 0x3D87, 0x29C8, true, 0xC001, 0x5C, 0 }, // Silver (Italian)
+        { "162ea54c6a3cff374642e6dd842f9bffac847e7b", 0x3D39, 0x29C7, true, 0xC001, 0x5C, 0 }, // Gold (Spanish)
+        { "05bd978ab2cb104b0aff3f696896e30885203a18", 0x3D39, 0x29C7, true, 0xC001, 0x5C, 0 }, // Silver (Spanish)
+    };
+    return t;
+}
+// Gen 1's songs as (bank, id): (address - SFX_Headers_N) / 3 in each song's bank (constants/music_constants.asm).
+inline std::vector<std::pair<int, int>> GbSongs(const GbTables& t)
+{
+    std::vector<std::pair<int, int>> r;
+    if (t.crystal) { for (int id = 1; id <= t.lastSong; id++) r.push_back({ 0, id }); return r; }
+    for (int id : { 186, 189, 192, 195, 199, 202, 205, 208, 212, 216, 219, 222, 225, 229, 232, 235, 239, 243, 247, 251 }) r.push_back({ 2, id });
+    for (int id : { 234, 237, 240, 243, 246, 249, 252 }) r.push_back({ 8, id });
+    if (t.songSet == 0)
+    {
+        for (int id : { 195, 199, 202, 205, 208, 210, 214, 217, 220, 223, 227, 231, 235, 239, 242, 245, 248, 251 }) r.push_back({ 0x1F, id });
+        for (int id : { 153, 156, 159, 163 }) r.push_back({ 0x20, id });
+    }
+    else
+        for (int id : { 195, 199, 202, 205, 208, 210, 214, 217, 220, 224, 228, 232, 236, 240, 243, 246, 249, 252 }) r.push_back({ 0x1F, id });
+    return r;
+}
+inline uint32_t GbKey(int bank, int id) { return ((uint32_t)bank << 8 | (uint32_t)id) + 1; }
+// The song the game's music channels play, as a key, or 0.
+inline uint32_t GbCurrentKey(struct mCore* c, const GbTables& t)
+{
+    if (t.crystal)
+    {
+        for (int ch = 0; ch < 4; ch++)
+        {
+            const uint32_t flags = t.channel1 + 0x32u * ch + 3;
+            if (!(c->busRead8(c, flags) & 1)) continue;
+            const int id = c->busRead8(c, flags - 3) | c->busRead8(c, flags - 2) << 8;
+            return id >= 1 && id <= 0xFF ? GbKey(0, id) : 0;
+        }
+        return 0;
+    }
+    for (int ch = 0; ch < 4; ch++)
+        if (const int id = c->busRead8(c, 0xC026 + ch)) return GbKey(c->busRead8(c, 0xC0EF), id);
+    return 0;
+}
+// The music channels' state: command pointers, return addresses, sound ids, note delays and loop counters (Gen 1);
+// flags, music address, note duration and loop count (Gen 2). The first frame it repeats an earlier one's, the song
+// has come round (Gen1LoopWatch).
+inline std::string GbState(struct mCore* c, const GbTables& t)
+{
+    std::string st;
+    auto add = [&](uint32_t a, int n) { for (int i = 0; i < n; i++) st.push_back((char)c->busRead8(c, a + i)); };
+    if (t.crystal)
+        for (int ch = 0; ch < 4; ch++) { const uint32_t b = t.channel1 + 0x32u * ch; add(b + 3, 1); add(b + 6, 4); add(b + 0x15, 1); add(b + 0x18, 1); }
+    else { add(0xC006, 8); add(0xC016, 8); add(0xC026, 4); add(0xC0B6, 4); add(0xC0BE, 4); }
+    return st;
+}
+// SHA-1, to tell the carts apart (the tables are pret's builds, byte for byte the retail ones).
+inline std::string Sha1(const std::vector<uint8_t>& d)
+{
+    uint32_t h[5] = { 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0 };
+    std::vector<uint8_t> m(d);
+    const uint64_t bits = (uint64_t)d.size() * 8;
+    m.push_back(0x80);
+    while (m.size() % 64 != 56) m.push_back(0);
+    for (int i = 7; i >= 0; i--) m.push_back((uint8_t)(bits >> (i * 8)));
+    auto rol = [](uint32_t x, int n) { return (x << n) | (x >> (32 - n)); };
+    for (size_t o = 0; o < m.size(); o += 64)
+    {
+        uint32_t w[80];
+        for (int i = 0; i < 16; i++) w[i] = (uint32_t)m[o + i * 4] << 24 | (uint32_t)m[o + i * 4 + 1] << 16 | (uint32_t)m[o + i * 4 + 2] << 8 | m[o + i * 4 + 3];
+        for (int i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+        uint32_t a = h[0], b = h[1], cc = h[2], dd = h[3], e = h[4];
+        for (int i = 0; i < 80; i++)
+        {
+            uint32_t f, k;
+            if (i < 20) { f = (b & cc) | (~b & dd); k = 0x5A827999; }
+            else if (i < 40) { f = b ^ cc ^ dd; k = 0x6ED9EBA1; }
+            else if (i < 60) { f = (b & cc) | (b & dd) | (cc & dd); k = 0x8F1BBCDC; }
+            else { f = b ^ cc ^ dd; k = 0xCA62C1D6; }
+            const uint32_t t = rol(a, 5) + f + e + k + w[i];
+            e = dd; dd = cc; cc = rol(b, 30); b = a; a = t;
+        }
+        h[0] += a; h[1] += b; h[2] += cc; h[3] += dd; h[4] += e;
+    }
+    char out[41];
+    for (int i = 0; i < 5; i++) snprintf(out + i * 8, 9, "%08x", h[i]);
+    return out;
+}
+inline const GbTables* GbTablesFor(const std::vector<uint8_t>& rom)
+{
+    if (rom.size() < 0x150 || (rom.size() > 0xB2 && rom[0xB2] == 0x96 && rom.size() >= (1u << 20) && rom[0x104] != 0xCE)) return nullptr;
+    const std::string h = Sha1(rom);
+    for (const GbTables& t : GbGames()) if (h == t.sha1) return &t;
+    return nullptr;
+}
+
 // ---- Where a song loops, from the sound engine itself (M4aLoop.kt) --------------------------------------------------
 class LoopWatch
 {
 public:
-    explicit LoopWatch(struct mCore* c) : c(c) {}
+    explicit LoopWatch(struct mCore* c, const GbTables* gb = nullptr) : c(c), gb(gb) {}
     int startFrame = -1, endFrame = -1;
     bool Found() const { return endFrame >= 0; }
+    bool Ended() const { return still >= 90; } // (Game Boy: the channels stopped moving - the song ended by itself)
     void OnFrame()
     {
+        if (gb)
+        {
+            // (Game Boy: the first frame whose channel state an earlier frame had, two seconds or more before.)
+            const int f = frames++;
+            if (Found()) return;
+            const std::string st = GbState(c, *gb);
+            still = st == last ? still + 1 : 0;
+            last = st;
+            const auto it = seen.find(st);
+            if (it == seen.end()) { seen.emplace(st, f); return; }
+            if (f - it->second >= 120 && !Ended()) { startFrame = it->second; endFrame = f; }
+            return;
+        }
         const int f = (int)history.size();
         const long main = MainPos();
         history.push_back(main);
@@ -183,6 +340,10 @@ public:
 
 private:
     struct mCore* c;
+    const GbTables* gb = nullptr;
+    std::map<std::string, int> seen;
+    std::string last;
+    int still = 0, frames = 0;
     std::vector<long> history;
     int track = -1, firstGoto = -1;
     long MainPos()
@@ -259,7 +420,17 @@ public:
     void Start(const std::vector<uint8_t>& rom, int rate, const std::string& dir)
     {
         Stop();
-        songs = Locate(rom);
+        gbt = GbTablesFor(rom);
+        if (gbt)
+        {
+            // (A Game Boy game: its songs from the tables, each a key, its place in GbSongs as its number.)
+            songs = Songs();
+            const auto list = GbSongs(*gbt);
+            for (int i = 0; i < (int)list.size(); i++) { songs.ids[GbKey(list[i].first, list[i].second) - 1] = i; songs.headers[i] = GbKey(list[i].first, list[i].second) - 1; }
+            songs.idle = gbt->spin;
+            songs.ok = true;
+        }
+        else songs = Locate(rom);
         if (!songs.ok) return;
         romCopy = rom;
         this->rate = rate;
@@ -270,8 +441,10 @@ public:
         // was silent until it was recorded. Done once per game: `prefetched` in its folder.)
         std::error_code ec;
         if (!dir.empty() && !std::filesystem::exists(dir + "/prefetched", ec))
-            for (int id : BackgroundSongs(rom, songs))
+            for (int id : gbt ? std::vector<int>() : BackgroundSongs(rom, songs))
                 if (auto h = songs.headers.find(id); h != songs.headers.end()) background.push_back(h->second + 1);
+        if (gbt && !dir.empty() && !std::filesystem::exists(dir + "/prefetched", ec))
+            for (const auto& h : songs.headers) background.push_back(h.second + 1);
         backgroundFull = false;
         Log("background songs to record: %u", (unsigned)background.size());
         worker = std::thread([this] { Run(); });
@@ -292,6 +465,13 @@ public:
         asked.clear();
     }
     bool Supported() const { return songs.ok; }
+    // The song the game plays now, as a key (0: none): the m4a engine's, or a Game Boy game's channels'.
+    uint32_t Current(struct mCore* c) const
+    {
+        if (!gbt) return CurrentKey(c);
+        const uint32_t k = GbCurrentKey(c, *gbt);
+        return k && songs.ids.count(k - 1) ? k : 0;
+    }
     // Record this song soon (the one the game plays now goes first).
     void Request(uint32_t key)
     {
@@ -321,6 +501,7 @@ public:
 
 private:
     Songs songs;
+    const GbTables* gbt = nullptr; // (a Game Boy game)
     std::vector<uint8_t> romCopy;
     int rate = 48000;
     std::string dir;
@@ -348,7 +529,7 @@ private:
     std::string FileOf(uint32_t key) const
     {
         char b[32];
-        snprintf(b, sizeof b, "/%07x.ffm", (unsigned)(key - 1));
+        snprintf(b, sizeof b, "/%07x.ffm2", (unsigned)(key - 1));
         return dir + b;
     }
     bool LoadFile(uint32_t key)
@@ -452,7 +633,7 @@ private:
     std::unique_ptr<Core> Boot()
     {
         auto c = std::make_unique<Core>();
-        c->core = mCoreCreate(mPLATFORM_GBA);
+        c->core = mCoreCreate(gbt ? mPLATFORM_GB : mPLATFORM_GBA);
         if (!c->core || !c->core->init(c->core)) { c->core = nullptr; return nullptr; }
         mCoreInitConfig(c->core, nullptr);
         struct mCoreOptions opts{};
@@ -472,12 +653,13 @@ private:
         mAudioBufferInit(&c->out, 16384, 2);
         mAudioResamplerInit(&c->resampler, mINTERPOLATOR_SINC);
         // Boot past the logos until the title music plays (the engine is set up then), then park the main loop.
-        for (int i = 0; i < 1800 && !Stopping(); i++)
+        // (A Game Boy game: ten seconds, past the logos and the intro to the title screen.)
+        for (int i = 0; i < (gbt ? 600 : 1800) && !Stopping(); i++)
         {
             Frame(*c, nullptr);
-            if (i >= 300 && CurrentKey(c->core)) break;
+            if (!gbt && i >= 300 && CurrentKey(c->core)) break;
         }
-        c->parked = pk_lite_park(c->core, songs.idle) != 0;
+        c->parked = gbt ? pk_gb_park(c->core, (uint16_t)songs.idle) != 0 : pk_lite_park(c->core, songs.idle) != 0;
         return c->parked ? std::move(c) : nullptr;
     }
     bool Stopping()
@@ -490,7 +672,7 @@ private:
     {
         c.core->runFrame(c.core);
         struct mAudioBuffer* src = c.core->getAudioBuffer(c.core);
-        mAudioResamplerSetSource(&c.resampler, src, c.core->audioSampleRate(c.core), true);
+        mAudioResamplerSetSource(&c.resampler, src, c.core->audioSampleRate(c.core) / mCoreCalculateFramerateRatio(c.core, 60), true);
         mAudioResamplerSetDestination(&c.resampler, &c.out, rate);
         mAudioResamplerProcess(&c.resampler);
         int16_t tmp[4096];
@@ -500,6 +682,15 @@ private:
     }
     bool Force(Core& c, int number)
     {
+        if (gbt)
+        {
+            // (Crystal's PlayMusic restarts only the channels the new song has: PlayMusic(0) silences the rest first.)
+            const auto list = GbSongs(*gbt);
+            if (number < 0 || number >= (int)list.size()) return false;
+            if (gbt->crystal && !pk_gb_call(c.core, gbt->playMusic, 0, 0, gbt->spin)) return false;
+            const int bank = list[number].first, id = list[number].second;
+            return pk_gb_call(c.core, gbt->playMusic, (uint8_t)id, (uint8_t)(gbt->crystal ? id : bank), gbt->spin) != 0;
+        }
         const uint32_t args[4] = { (uint32_t)number, 0, 0, 0 };
         for (int i = 0; i < 60; i++)
         {
@@ -529,10 +720,10 @@ private:
                 return 0;
             }
             uint32_t now = 0;
-            for (int i = 0; i < 30 && !now; i++) { Frame(c, nullptr); now = CurrentKey(c.core); }
+            for (int i = 0; i < 30 && now != key; i++) { Frame(c, nullptr); now = Current(c.core); }
             if (now != key) { Log("song %u: playing %07x instead", it->second, now ? now - 1 : 0); return 0; }
             buf.clear();
-            LoopWatch loop(c.core);
+            LoopWatch loop(c.core, gbt);
             std::vector<size_t> starts;
             size_t stopAt = cap;
             bool spoiled = false;
@@ -541,17 +732,33 @@ private:
                 if (inBackground && (starts.size() & 63) == 0 && Asked()) return -1; // (a song the player hears now first)
                 starts.push_back(buf.size());
                 Frame(c, &buf);
-                if (const uint32_t k2 = CurrentKey(c.core); k2 != key)
+                if (const uint32_t k2 = Current(c.core); k2 != key)
                 {
                     Log("song %07x: after %u frames the copy plays %07x", key - 1, (unsigned)starts.size(), k2 ? k2 - 1 : 0);
                     spoiled = true;
                     break;
                 }
                 loop.OnFrame();
+                if (starts.size() == 120 && !gbt && getenv("GBAW_FFM_DEBUG"))
+                    if (const uint32_t p = BgmPlayer(c.core))
+                        Log("song %07x in the copy: tempo D %u U %u", key - 1, c.core->busRead16(c.core, p + 0x1C), c.core->busRead16(c.core, p + 0x1E));
+                if (loop.Ended()) { spoiled = true; break; }
                 if (loop.Found() && stopAt == cap) stopAt = std::min(cap, buf.size() + (size_t)rate * 2 * 3);
             }
             if (Stopping()) return 0;
-            if (spoiled && !CurrentKey(c.core)) return 0; // (it ended by itself: a fanfare, nothing to loop)
+            if (spoiled && (!Current(c.core) || loop.Ended()))
+            {
+                // (It ended by itself: kept to its end, then a second of silence over and over.)
+                if (buf.size() < (size_t)rate) return 0;
+                auto clip = std::make_shared<Clip>();
+                clip->intro.assign(buf.begin(), buf.end());
+                clip->loop.assign((size_t)rate * 2, 0);
+                Log("song %07x ends by itself: recorded %u frames of it", key - 1, (unsigned)(buf.size() / 2));
+                SaveFile(key, *clip);
+                std::lock_guard<std::mutex> l(m);
+                clips[key] = clip;
+                return 1;
+            } // (it ended by itself: a fanfare, nothing to loop)
             if (spoiled) continue;
             Log("recorded %u frames of sound, loop %u", (unsigned)(buf.size() / 2), loop.Found() ? 1u : 0u);
             auto clip = std::make_shared<Clip>();
@@ -679,6 +886,38 @@ struct Player
         key = k;
         at = from;
         fadeIn = 240;
+    }
+    // Where in the recording `tail` (n stereo frames, just heard, ending at `end` frames into the song by the count)
+    // really ends: `end` moved by up to 60 ms (at 48 kHz) to where the recording matches it best. `match`: how well
+    // (0..1). Worked on every 4th frame, then to the frame around the best.
+    static size_t Align(const Clip& c, const int16_t* tail, size_t n, size_t end, int rate, double& match)
+    {
+        match = 0;
+        const size_t intro = c.intro.size() / 2, loop = c.loop.size() / 2;
+        auto mono = [&](size_t at) -> float {
+            const int16_t* s = at < intro ? &c.intro[at * 2] : loop ? &c.loop[((at - intro) % loop) * 2] : nullptr;
+            return s ? (s[0] + s[1]) * 0.5f : 0.f;
+        };
+        const long reach = rate * 60 / 1000;
+        if (n < 2048 || end < n + (size_t)reach) return end;
+        std::vector<float> t(n);
+        double tt = 0;
+        for (size_t i = 0; i < n; i++) { t[i] = (tail[i * 2] + tail[i * 2 + 1]) * 0.5f; tt += (double)t[i] * t[i]; }
+        if (tt < 1e3 * n) return end; // (quiet: nothing to match)
+        auto score = [&](long d, int step) {
+            double xy = 0, yy = 0;
+            const size_t from = end - n + d;
+            for (size_t i = 0; i < n; i += step) { const float y = mono(from + i); xy += t[i] * y; yy += (double)y * y; }
+            return yy > 0 ? xy / std::sqrt(yy * tt / step) : 0.0;
+        };
+        long best = 0;
+        double bs = -2;
+        for (long d = -reach; d <= reach; d += 4) if (const double v = score(d, 4); v > bs) { bs = v; best = d; }
+        bs = score(best, 1);
+        const long coarse = best;
+        for (long d = coarse - 3; d <= coarse + 3; d++) if (const double v = score(d, 1); v > bs) { bs = v; best = d; }
+        match = bs;
+        return bs > 0.5 ? end + best : end;
     }
     // n stereo frames into out, at gain (0..256).
     void Fill(int16_t* out, int n, int gain)
