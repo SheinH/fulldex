@@ -135,7 +135,7 @@ if [ ! -f "$DEPS/$SDL_NAME/CMakeLists.txt" ]; then
     mkdir -p "$DEPS"
     curl -fsSL -o "$DEPS/$SDL_NAME.tar.gz" "$SDL_URL"
     if command -v sha256sum >/dev/null 2>&1; then
-        echo "$SDL_SHA256  $DEPS/$SDL_NAME.tar.gz" | sha256sum -c --quiet
+        [ "$(sha256sum "$DEPS/$SDL_NAME.tar.gz" | cut -d' ' -f1)" = "$SDL_SHA256" ]
     else
         [ "$(shasum -a 256 "$DEPS/$SDL_NAME.tar.gz" | cut -d' ' -f1)" = "$SDL_SHA256" ]
     fi ||
