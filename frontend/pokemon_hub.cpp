@@ -128,7 +128,12 @@ const TradeEvo* EvolutionFor(const pksm::PKX& pk, const pksm::Sav& to, int trade
 std::string GameNameOf(const pksm::Sav& s)
 {
     const GameVersion v = s.version();
-    if (v == GameVersion::RD || v == GameVersion::BU) return "Red / Blue";
+    if (v == GameVersion::RD || v == GameVersion::BU)
+    {
+        // (PKSM takes Red, Blue and Yellow as one; Yellow's own starter, Pikachu (0x54), as PKHeX tells it.)
+        const size_t at = s.language() == pksm::Language::JPN ? 0x29B9 : 0x29C3;
+        return s.getLength() > at && s.rawData()[at] == 0x54 ? "Yellow" : "Red / Blue";
+    }
     if (v == GameVersion::GN) return "Green";
     if (v == GameVersion::YW) return "Yellow";
     if (v == GameVersion::GD || v == GameVersion::SV) return "Gold / Silver";
@@ -4958,6 +4963,7 @@ std::string GbSelfTest(const std::string& path, const std::string& other)
     for (const Mon& m : Party(*s)) out += " " + std::to_string(m.species) + "/" + std::to_string(m.level) + "(" + m.speciesName + ")";
     int fb = -1, fs = -1;
     for (int b = 0; b < s->Boxes() && fb < 0; b++) { const auto v = s->Box(b); if (!v.empty()) { fb = b; fs = v[0].slot; } }
+    if (fb < 0 && Party(*s).size() > 1) { fb = PARTY; fs = 0; } // (the boxes empty: the party's first)
     if (other.empty() || fb < 0) return out;
     auto o = Save::Open(other, err);
     if (!o) return out + ", other: " + err;
@@ -4966,7 +4972,9 @@ std::string GbSelfTest(const std::string& path, const std::string& other)
     for (const auto& l : c.losses) out += " [" + l + "]";
     if (c.verdict == Verdict::Ok && getenv("SSR_GB_MOVE"))
     {
-        const int before = (int)o->Box(0).size();
+        int before = 0, eb = 0, es = 0;
+        for (int b = 0; b < o->Boxes(); b++) before += (int)o->Box(b).size();
+        o->FirstEmpty(eb, es);
         if (!Move(*s, fb, fs, *o, false, err) || !Commit(*s, *o, err)) return out + ", MOVE FAILED: " + err;
         auto o2 = Save::Open(other, err);
         auto s2 = Save::Open(path, err);
@@ -4974,7 +4982,11 @@ std::string GbSelfTest(const std::string& path, const std::string& other)
         if (o2) for (int b = 0; b < o2->Boxes(); b++) after += (int)o2->Box(b).size();
         int now = 0;
         if (s2) for (int b = 0; b < s2->Boxes(); b++) now += (int)s2->Box(b).size();
-        out += ", moved: this save " + std::to_string(total) + "->" + std::to_string(now) + ", other now " + std::to_string(after) + " (box 1 had " + std::to_string(before) + ")";
+        out += ", moved: this save boxes " + std::to_string(total) + "->" + std::to_string(now) + " party " + std::to_string(s2 ? Party(*s2).size() : 0) +
+               ", other boxes " + std::to_string(before) + "->" + std::to_string(after);
+        if (o2)
+            for (const Mon& m : o2->Box(eb)) if (m.slot == es)
+                out += " arrived " + std::to_string(m.species) + "/" + std::to_string(m.level) + " '" + m.nickname + "' OT '" + m.trainer + "' at box " + std::to_string(eb + 1) + " slot " + std::to_string(es + 1);
     }
     return out;
 }

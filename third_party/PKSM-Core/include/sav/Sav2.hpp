@@ -58,6 +58,9 @@ namespace pksm
         std::span<const int> tmItems2() const;
 
     public:
+        // (Fulldex: the Pokedex one species at a time, as the other generations give it.)
+        [[nodiscard]] bool dexSeenSpecies(Species species) const override { return u16(species) >= 1 && u16(species) <= u16(maxSpecies()) && getSeen(species); }
+        [[nodiscard]] bool dexCaughtSpecies(Species species) const override { return u16(species) >= 1 && u16(species) <= u16(maxSpecies()) && getCaught(species); }
         Sav2(const std::shared_ptr<u8[]>& data, u32 length,
             std::tuple<GameVersion, Language, bool> versionAndLanguage);
 

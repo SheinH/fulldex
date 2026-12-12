@@ -57,6 +57,9 @@ namespace pksm
         void setSeen(Species species, bool seen);
 
     public:
+        // (Fulldex: the Pokedex one species at a time, as the other generations give it.)
+        [[nodiscard]] bool dexSeenSpecies(Species species) const override { return u16(species) >= 1 && u16(species) <= u16(maxSpecies()) && getSeen(species); }
+        [[nodiscard]] bool dexCaughtSpecies(Species species) const override { return u16(species) >= 1 && u16(species) <= u16(maxSpecies()) && getCaught(species); }
         Sav1(const std::shared_ptr<u8[]>& data, u32 length);
 
         [[nodiscard]] static Game getVersion(const std::shared_ptr<u8[]>& dt);
