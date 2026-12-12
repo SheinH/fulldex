@@ -90,14 +90,10 @@ def compile_game(work, tree, pin, K, ndk, clang, game, jobs):
     wide = wide_kit(K)
     watch_key = ""
     if wide:
-        import hgss_watch
-        # FullDex's function watch for its layouts (hgss_watch.py): lines in the watched functions, a hook per overlay.
+        import gen4_watch
         watch_c = os.path.join(work, "fd_watch.c")
-        names, sections, missing = hgss_watch.patch(tree, watch_c)
-        hgss_watch.patch_playback(tree, watch_c)
-        print("function watch: %d entries%s" % (len(names), (", not in this tree: " + " ".join(missing)) if missing else ""),
-              flush=True)
-        watch_key = "\0".join(names) + hgss_watch.HOOK_H
+        names, sections = gen4_watch.patch(tree, watch_c)
+        watch_key = "\0".join(names) + gen4_watch.HOOK_H
     srcs = [l.strip() for l in open(os.path.join(HGSS_DATA, "hgss_sources_%s.txt" % game)) if l.strip()]
     fl = flags(tree, pin, K, game, ndk); log = os.path.join(work, "compile_android_%s.log" % game)
     key = hashlib.sha1(("\0".join(fl) + "\0" + watch_key + kit_inc_hash(K)).encode()).hexdigest()[:10]
@@ -106,7 +102,7 @@ def compile_game(work, tree, pin, K, ndk, clang, game, jobs):
         src = os.path.join(tree, rel); obj = os.path.join(out, rel.replace("/", "_") + ".o")
         if os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src):
             return rel, 0, b"", obj
-        extra = hgss_watch.watch_flags(work, names, sections, rel) if wide else []
+        extra = gen4_watch.watch_flags(work, names, sections, rel) if wide else []
         r = subprocess.run([clang] + fl + extra + ["-c", src, "-o", obj], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return rel, r.returncode, r.stdout, obj
     bad = []; objs = []

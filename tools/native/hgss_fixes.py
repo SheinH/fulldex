@@ -347,7 +347,7 @@ def apply_all(tree, kit_dir=None, fail=None, *, watch=True):
         patch_wm_buffers(tree, kit_dir, fail=fail)
     patch_bg_scr_guard(tree, fail=fail)
     patch_bg_char_guard(tree, fail=fail)
-    # The wide kit instruments its own indexed probes through hgss_watch.py.
+    # The wide kit instruments its own indexed probes through gen4_watch.py.
     if watch and patch_watch(tree, fail=fail):
         print("hgss fixes: the functions FullDex's single-screen layouts watch", flush=True)
 

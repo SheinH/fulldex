@@ -1,27 +1,18 @@
-#!/usr/bin/env python3
-"""hgss_watch.py -- the function watch of the native HeartGold and SoulSilver for FullDex's layouts.
+"""Stamp native Gen 4 functions for layout selection and Smart Fast.
 
-FullDex's emulated SoulSilver chooses each frame's layout from the game code that ran (main.cpp's pickScene: probes on
-named functions, the applications' start, frame and end functions, and which overlays ran). The native game is
-compiled from the decompilation instead, so this module puts the same questions to its source:
-
-  a named function (tools/focus_symbols.txt)   "Task_StartMenu"   a line at the top of its body
-  an application (gen/apps_table.cpp's names)  "app:Bag"          a line at the top of its init, exec and exit
-                                               "app-main:Bag"     ... and of its exec alone
-  an overlay (main.lsf's names)                "section:OVY_12"   every function of the overlay's files, by clang's
-                                                                  -finstrument-function-entry-bare and a hook in
-                                                                  the file (watch_flags)
-
-Each sets g_fdWatchLast[its id] to g_fdWatchFrame, the frame number the view (ntr_view.cpp) counts. The names, in id
-order, are g_fdWatchNames (fd_watch.c, written here); the applications with the overlay holding each one's code are
-g_fdWatchApps. Used by hgss_build_android.py: patch(tree) before compiling, then watch_flags(tree, rel) per file.
+Each watched function records the current frame in g_fdWatchLast. HeartGold
+and SoulSilver also track application callbacks and overlay entry points.
 """
-import os, re
+import os
+import re
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 MARK = "/* FULLDEX_WATCH */"
 STAMP = re.compile(r" \{ extern unsigned g_fdWatchLast\[\], g_fdWatchFrame; [^{}]*\} " + re.escape(MARK))
+
+PLAYBACK_STAMP = re.compile(r" \{ extern unsigned g_fdPlaybackEvents; g_fdPlaybackEvents \|= \d+; \}")
 
 # The emulated build's names (an older decompilation) for functions the native tree names otherwise.
 # (sub_0203D264 to sub_0203D304: the save chosen on the X menu, start_menu.c; ov27_0225C434: the YES / NO or list
@@ -49,11 +40,6 @@ def lsf_sections(tree):
         if m and section:
             out[m.group(1)] = section
     return out
-
-
-def section_of(tree, rel, sections=None):
-    sections = sections if sections is not None else lsf_sections(tree)
-    return sections.get(os.path.splitext(rel)[0])
 
 
 def c_files(tree, top="src"):
@@ -102,24 +88,70 @@ def focus_names():
     return names
 
 
-def find_definitions(tree, wanted):
-    """name -> (file, offset just after the body's opening brace), for the functions defined in the tree"""
+def platinum_names():
+    """Use the same function names as PtFuncs::Init and the native view."""
+    p = Path(REPO) / "frontend/platinum.h"
+    text = p.read_text(encoding="utf-8")
+    m = re.search(r"\bvoid Init\(const std::string& romPath, const FuncWatch& fw, std::vector<std::string>& names\)\s*\{",
+                  text)
+    if not m:
+        raise SystemExit("gen4_watch: no PtFuncs::Init in %s" % p)
+    # the body: up to the brace that closes it
+    depth, i = 1, m.end()
+    while depth and i < len(text):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    body = re.sub(r"//[^\n]*", "", text[m.end():i])
+    names = [name for name in re.findall(r'"([A-Za-z_]\w*)"', body) if name not in ("CPUE", "ADAE", "APAE")]
+    names.extend(["VisualCompetition_Main", "PoffinBerrySelection_RunPoffinCookingApp", "Mining_GameTask",
+                  "CapsuleMenu_Main", "SignatureApp_Main", "TrainerCard_Main"])
+    return list(dict.fromkeys(names))
+
+
+def instrument(tree, hits, platinum):
+    """Refresh both stamps together so a rebuild never stacks probes or keeps stale IDs."""
+    # FieldInput_Update runs only when the player can move. Text and command
+    # prompts take precedence if they run during the same game step.
+    probes = {"FieldInput_Update": 1, "Battle_Main" if platinum else "Battle_BattleMain": 1,
+              "BattleSystem_MenuInput" if platinum else "BattleInput_CheckTouch": 2,
+              "SysTask_RunTextPrinter" if platinum else "RunTextPrinter": 2,
+              "StartMenu_Main" if platinum else "Task_StartMenu": 2}
     found = {}
+    wanted = hits.keys() | probes.keys()
     names = "|".join(re.escape(n) for n in sorted(wanted, key=len, reverse=True))
     pat = re.compile(r"^(?!extern\b)[A-Za-z_][\w \t\*]*?\b(" + names + r")\s*\(([^;{}]*?)\)\s*\{", re.M)
     for rel in c_files(tree):
-        with open(os.path.join(tree, rel), encoding="utf-8", errors="replace", newline="") as f:
-            text = f.read()
+        path = Path(tree) / rel
+        with path.open(encoding="utf-8", errors="surrogateescape", newline="") as f:
+            before = f.read()
+        text = PLAYBACK_STAMP.sub("", STAMP.sub("", before))
+        spots = []
         for m in pat.finditer(text):
-            if m.group(1) not in found:
-                found[m.group(1)] = (rel, m.end())
+            fn = m.group(1)
+            if fn in found:
+                continue
+            found[fn] = rel
+            line = ""
+            if fn in probes:
+                line = " { extern unsigned g_fdPlaybackEvents; g_fdPlaybackEvents |= %d; }" % probes[fn]
+            if fn in hits:
+                writes = " ".join("g_fdWatchLast[%d] = g_fdWatchFrame;" % i for i in sorted(set(hits[fn])))
+                line += " { extern unsigned g_fdWatchLast[], g_fdWatchFrame; %s } %s" % (writes, MARK)
+            spots.append((m.end(), line))
+        for at, line in reversed(spots):
+            text = text[:at] + line + text[at:]
+        if text != before:
+            with path.open("w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+                f.write(text)
+    missing = probes.keys() - found.keys()
+    if missing:
+        raise SystemExit("Smart Fast probes missing: " + ", ".join(sorted(missing)))
     return found
 
 
-def patch(tree, out_c):
-    """put the watch's lines into the tree's functions and write fd_watch.c (the names, the applications); returns
-    the names in id order"""
-    sections = lsf_sections(tree)
+def patch(tree, out_c, platinum=False):
+    sections = {} if platinum else lsf_sections(tree)
+    apps = {} if platinum else templates(tree)
     ids, names = {}, []
 
     def idof(name):
@@ -129,13 +161,13 @@ def patch(tree, out_c):
         return ids[name]
 
     hits = {}  # function -> [ids]
-    for name in focus_names():
-        for fn in ALIASES.get(name, [name]):
+    aliases = {} if platinum else ALIASES
+    for name in (platinum_names() if platinum else focus_names()):
+        for fn in aliases.get(name, [name]):
             hits.setdefault(fn, []).append(idof(name))
     app_rows = []
-    for app, rows in sorted(templates(tree).items()):
+    for app, rows in sorted(apps.items()):
         any_id, main_id = idof("app:" + app), idof("app-main:" + app)
-        section = None
         for init, exec_, exit_, rel in rows:
             for fn in (init, exec_, exit_):
                 if fn and re.match(r"^\w+$", fn):
@@ -147,31 +179,18 @@ def patch(tree, out_c):
         if s != "main":
             idof("section:" + s)
 
-    found = find_definitions(tree, hits)
-    by_file = {}
-    for fn, (rel, at) in found.items():
-        by_file.setdefault(rel, []).append((at, fn))
-    for rel, spots in by_file.items():
-        p = os.path.join(tree, rel)
-        text = open(p, encoding="utf-8", errors="replace", newline="").read()
-        if MARK in text:
-            continue
-        for at, fn in sorted(spots, reverse=True):
-            line = " { extern unsigned g_fdWatchLast[], g_fdWatchFrame; %s } %s" % (
-                " ".join("g_fdWatchLast[%d] = g_fdWatchFrame;" % i for i in sorted(set(hits[fn]))), MARK)
-            text = text[:at] + line + text[at:]
-        open(p, "w", encoding="utf-8", newline="").write(text)
+    found = instrument(tree, hits, platinum)
     # The overlay holding each application's code: where its exec function is defined.
     for row in app_rows:
         for init, exec_, exit_, rel in row[2]:
             if exec_ in found:
-                row[1] = section_of(tree, found[exec_][0], sections)
+                row[1] = sections.get(os.path.splitext(found[exec_])[0])
                 break
         row[1] = row[1] or "main"
     missing = sorted(n for n in hits if n not in found)
 
     with open(out_c, "w", encoding="utf-8", newline="\n") as f:
-        f.write("/* fd_watch.c -- written by tools/android/native/hgss_watch.py: FullDex's function watch (see there). */\n")
+        f.write("/* fd_watch.c -- written by tools/android/native/gen4_watch.py: FullDex's function watch (see there). */\n")
         f.write("unsigned g_fdWatchFrame = 1;\nunsigned g_fdWatchLast[%d];\n" % max(1, len(names)))
         f.write("const unsigned g_fdWatchCount = %d;\n" % len(names))
         f.write("const char *const g_fdWatchNames[] = {\n%s\n    0\n};\n" % "\n".join('    "%s",' % n for n in names))
@@ -179,10 +198,19 @@ def patch(tree, out_c):
             '    "%s", "%s",' % (a, s) for a, s, _ in app_rows))
         f.write("const unsigned g_fdWatchAppCount = %d;\n" % len(app_rows))
         f.write("/* not found in this tree: %s */\n" % " ".join(missing))
-    return names, sections, missing
+        f.write("unsigned g_fdPlaybackEvents;\n")
+        if platinum:
+            f.write('const char g_fdWatchGame[] = "platinum";\n')
+    print("function watch: %d entries%s" % (len(names), (", not in this tree: " + " ".join(missing)) if missing else ""),
+          flush=True)
+    if not platinum:
+        hook = Path(out_c).with_name("fd_watch_hook.h")
+        if not hook.exists() or hook.read_text() != HOOK_H:
+            hook.write_text(HOOK_H)
+    return names, sections
 
 
-HOOK_H = """/* fd_watch_hook.h -- hgss_watch.py: every function of this file marks its overlay (FD_WATCH_SECTION) as run in
+HOOK_H = """/* fd_watch_hook.h -- gen4_watch.py: every function of this file marks its overlay (FD_WATCH_SECTION) as run in
    this frame, called by clang's -finstrument-function-entry-bare. */
 extern unsigned g_fdWatchLast[], g_fdWatchFrame;
 __attribute__((no_instrument_function, used)) static void __cyg_profile_func_enter_bare(void)
@@ -202,33 +230,4 @@ def watch_flags(work, names, sections, rel):
     except ValueError:
         return []
     hook = os.path.join(work, "fd_watch_hook.h")
-    if not os.path.exists(hook) or open(hook).read() != HOOK_H:
-        open(hook, "w").write(HOOK_H)
     return ["-finstrument-function-entry-bare", "-DFD_WATCH_SECTION=%d" % sid, "-include", hook]
-
-
-def patch_playback(tree, out_c, platinum=False):
-    """Stamp game steps independently of displayed pictures for Android Smart Fast."""
-    # FieldInput_Update runs only when the player can move. Text and command
-    # prompts take precedence if they run during the same game step.
-    probes = {"FieldInput_Update": 1, "Battle_Main" if platinum else "Battle_BattleMain": 1,
-              "BattleSystem_MenuInput" if platinum else "BattleInput_CheckTouch": 2,
-              "SysTask_RunTextPrinter" if platinum else "RunTextPrinter": 2,
-              "StartMenu_Main" if platinum else "Task_StartMenu": 2}
-    found = find_definitions(tree, probes)
-    missing = probes.keys() - found.keys()
-    if missing:
-        raise SystemExit("Smart Fast probes missing: " + ", ".join(sorted(missing)))
-    with open(out_c, "a", encoding="utf-8") as f:
-        f.write("unsigned g_fdPlaybackEvents;\n")
-    for name, (rel, at) in sorted(found.items(), key=lambda pair: -pair[1][1]):
-        path = os.path.join(tree, rel)
-        with open(path, encoding="utf-8", newline="") as f:
-            text = f.read()
-        line = " { extern unsigned g_fdPlaybackEvents; g_fdPlaybackEvents |= %d; }" % probes[name]
-        # plat_watch may have put its own stamp back ahead of this one.
-        watch = STAMP.match(text, at)
-        if text.startswith(line, watch.end() if watch else at):
-            continue
-        with open(path, "w", encoding="utf-8", newline="") as f:
-            f.write(text[:at] + line + text[at:])

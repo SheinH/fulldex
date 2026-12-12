@@ -222,16 +222,10 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
     step("compile")
     watch_key = ""
     if wide_kit(kit):
-        import hgss_watch
-        import plat_watch
-        # FullDex's function watch (plat_watch.py): a line at the top of each function the Platinum layouts watch, and
-        # fd_watch.c, which turns the kit's wide view on for this game (ntr_view.cpp, FD_ViewOn).
+        import gen4_watch
         watch_c = os.path.join(work, "fd_watch.c")
-        names, missing = plat_watch.patch(tree, watch_c)
-        hgss_watch.patch_playback(tree, watch_c, platinum=True)
-        print("function watch: %d entries%s" % (len(names), (", not in this tree: " + " ".join(missing)) if missing else ""),
-              flush=True)
-        watch_key = "\0" + plat_watch.key()
+        names, _ = gen4_watch.patch(tree, watch_c, platinum=True)
+        watch_key = "\0" + "\0".join(names) + gen4_watch.MARK
     clangxx = os.path.join(os.path.dirname(clang), "clang++" + EXE)
     if not os.path.exists(clangxx):
         clangxx = clang

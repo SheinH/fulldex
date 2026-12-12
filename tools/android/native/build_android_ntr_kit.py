@@ -1683,6 +1683,17 @@ G3_NORMAL = r'''void Normal(u32 data)
 '''
 
 
+def replace_span(text, path, start, end, replacement):
+    """Replace from a unique start up to the next end marker, keeping that marker."""
+    if text.count(start) != 1:
+        sys.exit(f"{path}: expected one occurrence of {start!r}")
+    i = text.index(start)
+    j = text.find(end, i + len(start))
+    if j < 0:
+        sys.exit(f"{path}: missing {end!r} after {start!r}")
+    return text[:i] + replacement + text[j:]
+
+
 def replace_function(s, path, head, body):
     i = s.find(head)
     if i < 0 or s.count(head) != 1:
@@ -2192,128 +2203,50 @@ static void DrawBGLine_Text(u32 line, u32 bgnum, u8 mosaic, u8 isSub);
 """,
         "FULLDEX_BGLINE_TEXT: what the loop below",
     )
-    patch_once(
-        p,
-        """      // Determine if we are inside/outside the window, and if the current bg
-      // should be drawn based on that
-      u8 win0Enabled = (dispcnt >> 13) & 1;
-      u8 win1Enabled = (dispcnt >> 14) & 1;
+    # Both colour depths load a tile before the loop and again at each tile boundary.
+    # Cache its eight pixels in one aligned row instead of reading VRAM per pixel.
+    text = rd(p)
+    if "FULLDEX_BGLINE_TILE" in text:
+        return
+    decl = "  u16 curtile;\n\n  u32 pixelsaddr;\n"
+    if text.count(decl) != 1:
+        sys.exit(f"{p}: expected one text tile declaration")
+    text = text.replace(decl, decl + """  /* FULLDEX_BGLINE_TILE: the tile row last read: eight 8-bit colours or eight 4-bit ones, from one load. */
+  u64 fdRow256 = 0;
+  u32 fdRow16 = 0;
+""")
+    for shift, row, size in [(3, "fdRow256", 8), (2, "fdRow16", 4)]:
+        for indent in ("      ", "        "):
+            address = "\n" + indent + f"    (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << {shift});\n"
+            if text.count(address) != 1:
+                sys.exit(f"{p}: expected one tile address matching {address!r}")
+            load = f"__builtin_memcpy(&{row}, &bgvram[pixelsaddr & bgvrammask], {size});\n"
+            text = text.replace(address, address + indent + load)
 
-      u16 win0H = isSub ? s_reg_G2S_DB_WIN0H : s_reg_G2_WIN0H;
-      u16 win1H = isSub ? s_reg_G2S_DB_WIN1H : s_reg_G2_WIN1H;
-
-      u16 win0V = isSub ? s_reg_G2S_DB_WIN0V : s_reg_G2_WIN0V;
-      u16 win1V = isSub ? s_reg_G2S_DB_WIN1V : s_reg_G2_WIN1V;
-
-      u16 winIn = isSub ? s_reg_G2S_DB_WININ : s_reg_G2_WININ;
-      u16 winOut = isSub ? s_reg_G2S_DB_WINOUT : s_reg_G2_WINOUT;
-
-      u8 windowPass = TRUE;
-
-      if (win0Enabled) {
-        u8 windowRight = win0H & 0b11111111;
-        u8 windowLeft = (win0H >> 8) & 0b11111111;
-        u8 windowBottom = win0V & 0b11111111;
-        u8 windowTop = (win0V >> 8) & 0b11111111;
-
-        if (i >= windowLeft && i < windowRight && line >= windowTop &&
-            line < windowBottom) {
-          // Inside window
-          windowPass = ((winIn >> bgnum) & 1);
-        } else {
-          windowPass = ((winOut >> bgnum) & 1);
-        }
-      }
-
-      if (windowPass) {
-        u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);
-        color = bgvram[(pixelsaddr + tilexoff) & bgvrammask];
-        if (color) {
-          u8 r;
-          u8 g;
-          u8 b;
-          SIM_u16ToRGB(curpal[color], &r, &g, &b);
-          G2SIM_PlotPixel(pixelBuf, r, g, b, i, line, isSub);
-        }
-      }
-
-      xoff++;
-    }
-""",
-        """      const u8 windowPass =
+    # Replace the two per-pixel window checks with the values computed above.
+    window = """      const u8 windowPass =
           !fdWin0On || (fdWinLineIn && i >= fdWinLeft && i < fdWinRight ? fdWinIn : fdWinOut);
 
-      if (windowPass) {
+"""
+    start = "      // Determine if we are inside/outside the window, and if the current bg"
+    tile = "      u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);"
+    end = "      xoff++;\n    }"
+    text = replace_span(text, p, tile + "\n      if (tilexoff & 0x1)", end,
+                        tile + "\n      color = (u8)(fdRow16 >> (4 * tilexoff)) & 0x0F;\n\n" + window + """      if (color && windowPass != 0) {
+        FdPlotColor(fdLine, i, curpal[color]); /* FULLDEX_BGLINE_TEXT_16 */
+      }
+
+""")
+    text = replace_span(text, p, start, end, window + """      if (windowPass) {
         u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);
-        color = bgvram[(pixelsaddr + tilexoff) & bgvrammask];
+        color = (u8)(fdRow256 >> (8 * tilexoff));
         if (color) {
           FdPlotColor(fdLine, i, curpal[color]); /* FULLDEX_BGLINE_TEXT_256 */
         }
       }
 
-      xoff++;
-    }
-""",
-        "FULLDEX_BGLINE_TEXT_256",
-    )
-    patch_once(
-        p,
-        """      // Determine if we are inside/outside the window, and if the current bg
-      // should be drawn based on that
-      u8 win0Enabled = (dispcnt >> 13) & 1;
-      u8 win1Enabled = (dispcnt >> 14) & 1;
-
-      u16 win0H = isSub ? s_reg_G2S_DB_WIN0H : s_reg_G2_WIN0H;
-      u16 win1H = isSub ? s_reg_G2S_DB_WIN1H : s_reg_G2_WIN1H;
-
-      u16 win0V = isSub ? s_reg_G2S_DB_WIN0V : s_reg_G2_WIN0V;
-      u16 win1V = isSub ? s_reg_G2S_DB_WIN1V : s_reg_G2_WIN1V;
-
-      u16 winIn = isSub ? s_reg_G2S_DB_WININ : s_reg_G2_WININ;
-      u16 winOut = isSub ? s_reg_G2S_DB_WINOUT : s_reg_G2_WINOUT;
-
-      u8 windowPass = TRUE;
-
-      if (win0Enabled) {
-        u8 windowRight = win0H & 0b11111111;
-        u8 windowLeft = (win0H >> 8) & 0b11111111;
-        u8 windowBottom = win0V & 0b11111111;
-        u8 windowTop = (win0V >> 8) & 0b11111111;
-
-        if (i >= windowLeft && i < windowRight && line >= windowTop &&
-            line < windowBottom) {
-          // Inside window
-          windowPass = ((winIn >> bgnum) & 1);
-        } else {
-          windowPass = ((winOut >> bgnum) & 1);
-        }
-      }
-
-      if (color) {
-        u8 r;
-        u8 g;
-        u8 b;
-        if (windowPass != 0) {
-          SIM_u16ToRGB(curpal[color], &r, &g, &b);
-          G2SIM_PlotPixel(pixelBuf, r, g, b, i, line, isSub);
-        }
-      }
-
-      xoff++;
-    }
-""",
-        """      const u8 windowPass =
-          !fdWin0On || (fdWinLineIn && i >= fdWinLeft && i < fdWinRight ? fdWinIn : fdWinOut);
-
-      if (color && windowPass != 0) {
-        FdPlotColor(fdLine, i, curpal[color]); /* FULLDEX_BGLINE_TEXT_16 */
-      }
-
-      xoff++;
-    }
-""",
-        "FULLDEX_BGLINE_TEXT_16",
-    )
+""")
+    wr(p, text)
 
 
 def patch_sim_crc32_slicing(libntr_dir):
@@ -2556,201 +2489,16 @@ void G2SIM_PlotPixel(""",
         "FULLDEX_OBJ_LINE_DRAW",
     )
     m = os.path.join(libntr_dir, "libraries", "sim", "src", "sim_main.cpp")
-    patch_once(
-        m,
-        """  for (int i = 0; i < SIM_NDS_SCREEN_HEIGHT; i++) {
-    for (int bgnum = 0x0C00; bgnum >= 0x0000; bgnum -= 0x0400) {
-      memset(OBJLine, 0, sizeof(OBJLine));
-      memset(OBJWindow, 0, sizeof(OBJWindow));
-      G2SIM_DrawOBJ(i, isSub, bgnum);
-      u8 *pixelBuf;
-      u8 *objWindowBuf = isSub ? objWindowsTex : objWindowTex;
-      switch (bgnum) {
-      case 0xC00:
-        pixelBuf = isSub ? oam3sTex : oam3Tex;
-        break;
-      case 0x800:
-        pixelBuf = isSub ? oam2sTex : oam2Tex;
-        break;
-      case 0x400:
-        pixelBuf = isSub ? oam1sTex : oam1Tex;
-        break;
-      case 0x000:
-        pixelBuf = isSub ? oam0sTex : oam0Tex;
-        break;
-      default:
-        // Invalid case
-        pixelBuf = NULL;
-        break;
-      }
-      u8 r;
-      u8 g;
-      u8 b;
-      u8 a;
-      for (int j = 0; j < 256; j++) {
-        if (OBJLine[isSub][j]) {
-          u8 colorIdx = OBJLine[isSub][j] & 0xFF;
-          if (colorIdx) {
-            u16 *objPltt =
-                isSub ? (u16 *)s_HW_DB_OBJ_PLTT : (u16 *)s_HW_OBJ_PLTT;
-            u16 color = objPltt[colorIdx];
-            SIM_u16ToRGB(color, &r, &g, &b);
-            G2SIM_PlotPixel(pixelBuf, r, g, b, j, i, isSub);
-          }
-        }
-        if (OBJWindow[isSub][j]) {
-          G2SIM_PlotPixel(objWindowBuf, 255, 255, 255, j, i, isSub);
-        }
-      }
-    }
-  }
-""",
-        """  G2SIM_OBJNewFrame(isSub); /* FULLDEX_OBJ_LINE: the frame's sprites by priority */
+    text = rd(m)
+    if "G2SIM_OBJNewFrame(isSub);" not in text:
+        start = """  for (int i = 0; i < SIM_NDS_SCREEN_HEIGHT; i++) {
+    for (int bgnum = 0x0C00; bgnum >= 0x0000; bgnum -= 0x0400) {"""
+        wr(m, replace_span(text, m, start, "  int drawnOAMs = 0;", """  G2SIM_OBJNewFrame(isSub); /* FULLDEX_OBJ_LINE: the frame's sprites by priority */
   for (int i = 0; i < SIM_NDS_SCREEN_HEIGHT; i++) {
     G2SIM_DrawOBJLine(i, isSub); /* FULLDEX_OBJ_LINE: each priority layer, only where its sprites are */
   }
-""",
-        "FULLDEX_OBJ_LINE: each priority layer",
-    )
 
-
-def patch_sim_g2_bgline_tile(libntr_dir):
-    """A text BG's tile row read once per tile, not a byte a pixel.
-
-    DrawBGLine_Text read each pixel's colour out of BG VRAM with its own address and mask, and for 16 colours chose the
-    nibble with a branch. The eight pixels of a tile row are one aligned load from the same place, so a pixel is a
-    shift of it now. The load is masked exactly as the bytes were.
-    """
-    p = os.path.join(libntr_dir, "libraries", "sim", "src", "sim_g2.cpp")
-    patch_once(
-        p,
-        """  u16 curtile;
-
-  u32 pixelsaddr;
-""",
-        """  u16 curtile;
-
-  u32 pixelsaddr;
-  /* FULLDEX_BGLINE_TILE: the tile row last read: eight 8-bit colours or eight 4-bit ones, from one load. */
-  u64 fdRow256 = 0;
-  u32 fdRow16 = 0;
-""",
-        "FULLDEX_BGLINE_TILE: the tile row last read",
-    )
-    patch_once(
-        p,
-        """      pixelsaddr =
-          tilesetaddr + ((curtile & 0x03FF) << 6) +
-          (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 3);
-    }
-
-    if (mosaic) {
-      lastxpos = xoff;
-    }
-
-    for (i = 0; i < 256; i++) {
-""",
-        """      pixelsaddr =
-          tilesetaddr + ((curtile & 0x03FF) << 6) +
-          (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 3);
-      __builtin_memcpy(&fdRow256, &bgvram[pixelsaddr & bgvrammask], 8);
-    }
-
-    if (mosaic) {
-      lastxpos = xoff;
-    }
-
-    for (i = 0; i < 256; i++) {
-""",
-        "FULLDEX_BGLINE_TILE: 256-colour preload",
-    )
-    patch_once(
-        p,
-        """        pixelsaddr =
-            tilesetaddr + ((curtile & 0x03FF) << 6) +
-            (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 3);
-
-        if (mosaic) {
-          lastxpos = xpos;
-        }
-""",
-        """        pixelsaddr =
-            tilesetaddr + ((curtile & 0x03FF) << 6) +
-            (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 3);
-        __builtin_memcpy(&fdRow256, &bgvram[pixelsaddr & bgvrammask], 8);
-
-        if (mosaic) {
-          lastxpos = xpos;
-        }
-""",
-        "FULLDEX_BGLINE_TILE: 256-colour tile",
-    )
-    patch_once(
-        p,
-        """        u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);
-        color = bgvram[(pixelsaddr + tilexoff) & bgvrammask];
-""",
-        """        u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);
-        color = (u8)(fdRow256 >> (8 * tilexoff));
-""",
-        "FULLDEX_BGLINE_TILE: 256-colour pixel",
-    )
-    patch_once(
-        p,
-        """      pixelsaddr =
-          tilesetaddr + ((curtile & 0x03FF) << 5) +
-          (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 2);
-    }
-
-    if (mosaic) {
-      lastxpos = xoff;
-    }
-""",
-        """      pixelsaddr =
-          tilesetaddr + ((curtile & 0x03FF) << 5) +
-          (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 2);
-      __builtin_memcpy(&fdRow16, &bgvram[pixelsaddr & bgvrammask], 4);
-    }
-
-    if (mosaic) {
-      lastxpos = xoff;
-    }
-""",
-        "FULLDEX_BGLINE_TILE: 16-colour preload",
-    )
-    patch_once(
-        p,
-        """        pixelsaddr =
-            tilesetaddr + ((curtile & 0x03FF) << 5) +
-            (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 2);
-        if (mosaic) {
-          lastxpos = xpos;
-        }
-""",
-        """        pixelsaddr =
-            tilesetaddr + ((curtile & 0x03FF) << 5) +
-            (((curtile & 0x0800) ? (7 - (yoff & 0x7)) : (yoff & 0x7)) << 2);
-        __builtin_memcpy(&fdRow16, &bgvram[pixelsaddr & bgvrammask], 4);
-        if (mosaic) {
-          lastxpos = xpos;
-        }
-""",
-        "FULLDEX_BGLINE_TILE: 16-colour tile",
-    )
-    patch_once(
-        p,
-        """      u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);
-      if (tilexoff & 0x1) {
-        color = bgvram[(pixelsaddr + (tilexoff >> 1)) & bgvrammask] >> 4;
-      } else {
-        color = bgvram[(pixelsaddr + (tilexoff >> 1)) & bgvrammask] & 0x0F;
-      }
-""",
-        """      u32 tilexoff = (curtile & 0x0400) ? (7 - (xpos & 0x7)) : (xpos & 0x7);
-      color = (u8)(fdRow16 >> (4 * tilexoff)) & 0x0F;
-""",
-        "FULLDEX_BGLINE_TILE: 16-colour pixel",
-    )
+"""))
 
 
 def patch_g2d_ncl_load_c(sub_root):
@@ -3641,7 +3389,6 @@ def main():
     patch_sim_g2_bgline_text(libntr_dir)
     patch_sim_crc32_slicing(libntr_dir)
     patch_sim_g2_objline(libntr_dir)
-    patch_sim_g2_bgline_tile(libntr_dir)
     patch_g2d_ncl_load_c(sub_root)
     patch_g2d_deferred_frees(sub_root)
     patch_meson_android(sub_root)
@@ -3680,6 +3427,8 @@ def main():
     run([ar, "rcs", fd_apple_a, fd_apple_o])
 
     # FullDex's single-screen view (ntr_view.cpp, fd_view.h): FullDex's own layouts and compositor from frontend/
+    run([sys.executable, os.path.join(REPO, "tools", "native", "make_scene_gen4_wide.py"),
+         os.path.join(work, "scene_gen4_wide.h")])
     fd_view_o = os.path.join(work, "ntr_view.o")
     fd_view_a = os.path.join(work, "libfdview.a")
     run([
@@ -3687,7 +3436,7 @@ def main():
         f"--target=aarch64-linux-android{API}",
         f"--sysroot={sysroot}",
         "-std=c++20", "-fPIC", "-O2", "-ffunction-sections", "-fdata-sections", "-c",
-        "-I" + os.path.join(HERE, "fdx_sdl"), "-I" + HERE,
+        "-I" + work, "-I" + os.path.join(HERE, "fdx_sdl"), "-I" + HERE,
         "-I" + os.path.join(REPO, "frontend"), "-I" + os.path.join(REPO, "melonDS", "src"), "-I" + REPO,
         os.path.join(HERE, "ntr_view.cpp"),
         "-o", fd_view_o,

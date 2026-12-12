@@ -1,8 +1,8 @@
 /*
- * host/fdx_sdl/SDL.h -- the part of SDL2's renderer that FullDex's GPU
+ * fdx_sdl/SDL.h -- the part of SDL2's renderer that FullDex's GPU
  * compositor (FullDex frontend/gpucompose.h) draws with, made with OpenGL,
  * for the native build, which has an OpenGL context and no SDL renderer.
- * host/fdx_view.cpp includes gpucompose.h with this folder first on the
+ * ntr_view.cpp includes gpucompose.h with this folder first on the
  * include path, so its #include <SDL.h> finds this.
  *
  * Textures hold ARGB8888 words (SDL's layout: bytes B G R A in memory),
@@ -13,20 +13,16 @@
  * up for its texture, so it samples like an uploaded one.  Everything is
  * drawn as quads with one small program.
  *
- * The OpenGL functions come from fdx_gl_proc (host/fdx_view.cpp: SDL's or
- * EGL's loader).  The caller saves and restores the context's state around
- * a frame's drawing (FdxSdl_Begin / FdxSdl_End).
+ * ntr_view.cpp loads OpenGL through SDL and uses FdxGlState to save and
+ * restore the context around each frame.
  */
 #pragma once
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <functional>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -293,44 +289,8 @@ inline void Rect(SDL_Renderer* r, bool target, float x, float y, float rw, float
         g.Uniform4f(r->uRect, x0, 1 - 2 * y / h, sx, -2 * rh / h);
 }
 
-// RECORDING (host/fdx_view.cpp's view thread): while a thread has a Rec set, the functions below
-// do not draw: they note what to do, with the state as it is then, and the thread whose OpenGL
-// context it is does it later (Replay), in order. A texture's own settings (blend, scale, colour)
-// are taken when it is drawn; its OpenGL objects are made and filled at the replay.
-struct Cmd { bool once; std::function<void()> fn; };
-struct Rec { std::vector<Cmd> cmds; };
-inline thread_local Rec* g_rec = nullptr;
-inline void Push(bool once, std::function<void()> fn) { g_rec->cmds.push_back({ once, std::move(fn) }); }
-// again: a list drawn once more (no newer one ready): only its drawing, not its uploads.
-inline void Replay(const Rec& rec, bool again)
+inline void DoCreate(SDL_Texture* t)
 {
-    for (const Cmd& c : rec.cmds)
-        if (!again || !c.once) c.fn();
-}
-
-// A texture as it is when a draw is asked for.
-struct TexSnap
-{
-    SDL_Texture* t;
-    fdxgl::GLuint tex; // (a wrapped texture's: its own may not be made yet)
-    int w, h;
-    bool own, swizzle, flipV, premul;
-    SDL_ScaleMode scale;
-    SDL_BlendMode blend;
-    Uint8 mod[3];
-};
-inline TexSnap Snap(SDL_Texture* t)
-{
-    TexSnap s;
-    s.t = t; s.tex = t->tex; s.w = t->w; s.h = t->h; s.own = t->own; s.swizzle = t->swizzle; s.flipV = t->flipV;
-    s.premul = t->premul; s.scale = t->scale; s.blend = t->blend;
-    s.mod[0] = t->mod[0]; s.mod[1] = t->mod[1]; s.mod[2] = t->mod[2];
-    return s;
-}
-
-inline void DoCreate(SDL_Renderer* r, SDL_Texture* t)
-{
-    if (!Setup(r) || t->tex) return;
     auto& g = fdxgl::gl();
     g.GenTextures(1, &t->tex);
     g.ActiveTexture(fdxgl::TEXTURE0);
@@ -424,11 +384,11 @@ inline void DoFill(SDL_Renderer* r, SDL_Texture* tgt, const Uint8 c[4], SDL_Blen
     }
 }
 
-inline void DoCopy(SDL_Renderer* r, SDL_Texture* tgt, const TexSnap& s, bool hasSrc, SDL_Rect src, bool hasDst,
+inline void DoCopy(SDL_Renderer* r, SDL_Texture* tgt, SDL_Texture& s, bool hasSrc, SDL_Rect src, bool hasDst,
     SDL_FRect dst, SDL_RendererFlip flip)
 {
     if (!Setup(r)) return;
-    const fdxgl::GLuint tex = s.own ? s.t->tex : s.tex;
+    const fdxgl::GLuint tex = s.tex;
     if (!tex) return;
     auto& g = fdxgl::gl();
     int w, h;
@@ -439,12 +399,12 @@ inline void DoCopy(SDL_Renderer* r, SDL_Texture* tgt, const TexSnap& s, bool has
     g.BindTexture(fdxgl::TEXTURE_2D, tex);
     g.BindSampler(0, 0);
     const int want = s.scale == SDL_ScaleModeNearest ? 0 : 1;
-    if (!s.own || s.t->filter != want)
+    if (!s.own || s.filter != want)
     {
         const fdxgl::GLint f = want ? fdxgl::LINEAR : fdxgl::NEAREST;
         g.TexParameteri(fdxgl::TEXTURE_2D, fdxgl::TEXTURE_MIN_FILTER, f);
         g.TexParameteri(fdxgl::TEXTURE_2D, fdxgl::TEXTURE_MAG_FILTER, f);
-        if (s.own) s.t->filter = want;
+        if (s.own) s.filter = want;
     }
     g.Uniform1i(r->uTex, 0);
     g.Uniform1i(r->uMode, s.swizzle ? 1 : 2);
@@ -481,7 +441,7 @@ inline SDL_BlendMode SDL_ComposeCustomBlendMode(SDL_BlendFactor srcColor, SDL_Bl
 inline SDL_Texture* SDL_CreateTexture(SDL_Renderer* r, Uint32, int access, int w, int h)
 {
     if (w <= 0 || h <= 0) return nullptr;
-    if (fdxsdl::g_rec ? r->failed : !fdxsdl::Setup(r)) return nullptr;
+    if (!fdxsdl::Setup(r)) return nullptr;
     SDL_Texture* t = new SDL_Texture();
     t->w = w;
     t->h = h;
@@ -491,8 +451,7 @@ inline SDL_Texture* SDL_CreateTexture(SDL_Renderer* r, Uint32, int access, int w
         t->isTarget = true;
         t->swizzle = false; // (drawn into by the program, which writes RGBA)
     }
-    if (fdxsdl::g_rec) fdxsdl::Push(true, [r, t] { fdxsdl::DoCreate(r, t); });
-    else fdxsdl::DoCreate(r, t);
+    fdxsdl::DoCreate(t);
     return t;
 }
 
@@ -514,23 +473,13 @@ inline SDL_Texture* FdxSdl_WrapTexture(SDL_Texture* reuse, unsigned glTexture, i
 inline void SDL_DestroyTexture(SDL_Texture* t)
 {
     if (!t) return;
-    if (fdxsdl::g_rec) fdxsdl::Push(true, [t] { fdxsdl::DoDestroy(t); });
-    else fdxsdl::DoDestroy(t);
+    fdxsdl::DoDestroy(t);
 }
 
 inline int SDL_UpdateTexture(SDL_Texture* t, const SDL_Rect* rect, const void* pixels, int pitch)
 {
     if (!t || !pixels || !t->own) return -1;
     const int x = rect ? rect->x : 0, y = rect ? rect->y : 0, w = rect ? rect->w : t->w, h = rect ? rect->h : t->h;
-    if (fdxsdl::g_rec)
-    {
-        // (The pixels copied: the caller's buffer is used again straight away.)
-        auto px = std::make_shared<std::vector<uint32_t>>((size_t)w * h);
-        for (int row = 0; row < h; row++)
-            memcpy(px->data() + (size_t)row * w, (const uint8_t*)pixels + (size_t)row * pitch, (size_t)w * 4);
-        fdxsdl::Push(true, [t, x, y, w, h, px] { fdxsdl::DoUpdate(t, x, y, w, h, px->data(), w * 4); });
-        return 0;
-    }
     fdxsdl::DoUpdate(t, x, y, w, h, pixels, pitch);
     return 0;
 }
@@ -573,13 +522,6 @@ inline int SDL_SetRenderDrawBlendMode(SDL_Renderer* r, SDL_BlendMode m) { r->dra
 inline int SDL_RenderClear(SDL_Renderer* r)
 {
     if (r->failed) return -1;
-    if (fdxsdl::g_rec)
-    {
-        SDL_Texture* tgt = r->target;
-        const std::array<Uint8, 4> c = { r->color[0], r->color[1], r->color[2], r->color[3] };
-        fdxsdl::Push(false, [r, tgt, c] { fdxsdl::DoClear(r, tgt, c.data()); });
-        return 0;
-    }
     fdxsdl::DoClear(r, r->target, r->color);
     return r->failed ? -1 : 0;
 }
@@ -587,15 +529,6 @@ inline int SDL_RenderClear(SDL_Renderer* r)
 inline int SDL_RenderFillRectsF(SDL_Renderer* r, const SDL_FRect* rects, int n)
 {
     if (r->failed) return -1;
-    if (fdxsdl::g_rec)
-    {
-        SDL_Texture* tgt = r->target;
-        const std::array<Uint8, 4> c = { r->color[0], r->color[1], r->color[2], r->color[3] };
-        const SDL_BlendMode m = r->drawBlend;
-        auto v = std::make_shared<std::vector<SDL_FRect>>(rects, rects + n);
-        fdxsdl::Push(false, [r, tgt, c, m, v] { fdxsdl::DoFill(r, tgt, c.data(), m, v->data(), (int)v->size()); });
-        return 0;
-    }
     fdxsdl::DoFill(r, r->target, r->color, r->drawBlend, rects, n);
     return r->failed ? -1 : 0;
 }
@@ -651,20 +584,15 @@ inline int SDL_RenderCopyExF(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* sr
     const SDL_Point*, SDL_RendererFlip flip)
 {
     if (!t || r->failed) return -1;
-    const fdxsdl::TexSnap s = fdxsdl::Snap(t);
-    const SDL_Rect sr = src ? *src : SDL_Rect { 0, 0, 0, 0 };
-    const SDL_FRect dr = dst ? *dst : SDL_FRect { 0, 0, 0, 0 };
+    SDL_Rect sr = src ? *src : SDL_Rect{};
+    SDL_FRect dr = dst ? *dst : SDL_FRect{};
     bool hasSrc = src != nullptr, hasDst = dst != nullptr;
-    SDL_Rect sr2 = sr; SDL_FRect dr2 = dr;
-    if (r->clipOn && !fdxsdl::Clip(r, t, hasSrc, sr2, hasDst, dr2)) return 0;
-    if (r->clipOn) { hasSrc = hasDst = true; }
-    SDL_Texture* tgt = r->target;
-    if (fdxsdl::g_rec)
+    if (r->clipOn)
     {
-        fdxsdl::Push(false, [r, tgt, s, hasSrc, sr2, hasDst, dr2, flip] { fdxsdl::DoCopy(r, tgt, s, hasSrc, sr2, hasDst, dr2, flip); });
-        return 0;
+        if (!fdxsdl::Clip(r, t, hasSrc, sr, hasDst, dr)) return 0;
+        hasSrc = hasDst = true;
     }
-    fdxsdl::DoCopy(r, tgt, s, hasSrc, sr2, hasDst, dr2, flip);
+    fdxsdl::DoCopy(r, r->target, *t, hasSrc, sr, hasDst, dr, flip);
     return r->failed ? -1 : 0;
 }
 inline int SDL_RenderCopyF(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* src, const SDL_FRect* dst)

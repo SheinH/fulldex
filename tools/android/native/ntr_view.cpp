@@ -3,7 +3,7 @@
  * Android kit, built by build_android_ntr_kit.py; libsim calls it through fd_view.h).
  *
  * The layouts are FullDex's own code, as in upstream's native Black and White (eidos host/fdx_view.cpp):
- * frontend/scene_gen4_wide.h (main.cpp's pickScene for SoulSilver and HeartGold, written by tools/native/make_scene_gen4_wide.py),
+ * scene_gen4_wide.h (main.cpp's pickScene for SoulSilver and HeartGold, written by tools/native/make_scene_gen4_wide.py),
  * merged.h (the picture made from the pieces), gpucompose.h (drawn by the graphics chip) and battlewide.h (the battle
  * drawn out to the view's edges from the engine's own layers). What main.cpp reads from
  * melonDS comes from libsim instead:
@@ -12,10 +12,10 @@
  *   - the widescreen world: libsim's 3D framebuffer, widened by g_fdWideScale (build_android_ntr_kit.py), as a texture
  *     for the compositor and a 1x copy read back for the top screen's 3D pixels and the layouts;
  *   - which game functions, applications and overlays ran: g_fdWatchLast, stamped by the game
- *     (tools/android/native/hgss_watch.py).
+ *     (tools/android/native/gen4_watch.py).
  */
 #define FULLDEX_NO_MELONDS
-#include "SDL.h" // fdx_sdl/, first on the include path: the part of SDL's renderer gpucompose.h draws with
+#include "SDL.h" // fdx_sdl/: the part of SDL's renderer gpucompose.h draws with
 #include "scene_gen4_wide.h"
 #include "scene_gen5.h" // FULLDEX_RPV_VIEW: main.cpp's Platinum layouts (pickSceneBw2 with PtFuncs)
 #include "gpucompose.h"
@@ -38,13 +38,13 @@
 #include <vector>
 
 extern "C" {
-// The game's function watch (fd_watch.c, written by hgss_watch.py): absent from games without it (Platinum).
+// The game's function watch (fd_watch.c, written by gen4_watch.py): optional in older builds.
 extern unsigned g_fdWatchFrame __attribute__((weak));
 extern unsigned g_fdWatchLast[] __attribute__((weak));
 extern const unsigned g_fdWatchCount __attribute__((weak));
 extern const char* const g_fdWatchNames[] __attribute__((weak));
 extern const char* const g_fdWatchApps[] __attribute__((weak));
-// FULLDEX_RPV_VIEW: "platinum" in Platinum's watch (plat_watch.py), absent from SoulSilver's and HeartGold's.
+// FULLDEX_RPV_VIEW: "platinum" in Platinum's watch, absent from SoulSilver's and HeartGold's.
 extern const char g_fdWatchGame[] __attribute__((weak));
 void* SDL_GL_GetProcAddress(const char* proc);
 
