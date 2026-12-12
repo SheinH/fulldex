@@ -12,8 +12,13 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#ifndef FULLDEX_NO_MELONDS
 #include "NDS.h"
 #include "GPU2D_Soft.h"
+#else
+// (A program with no melonDS, the native game on Android: its own 2D engine's state goes to GrabEngine.)
+namespace melonDS { class NDS; }
+#endif
 #include "GPU3D_Wide.h"
 #include "merged.h"
 
@@ -56,24 +61,55 @@ public:
         melonDS::u16 lineScrollCopy[192][4][2];
         melonDS::u16 lineBlendCopy[192][3];
         melonDS::u8 palCopy[0x400], oamCopy[0x400];
+        // (GrabEngine: the engine's VRAM where it is, each a power of two in size)
+        const uint8_t* bgDirect = nullptr;
+        const uint8_t* objDirect = nullptr;
+        melonDS::u32 bgDirectSize = 0, objDirectSize = 0;
 
         melonDS::u16 Bg16(melonDS::u32 a) const
         {
+#ifndef FULLDEX_NO_MELONDS
             if (nds) return unitNum == 0 ? nds->GPU.ReadVRAM_ABG<melonDS::u16>(a) : nds->GPU.ReadVRAM_BBG<melonDS::u16>(a);
+#endif
             melonDS::u16 v;
-            memcpy(&v, &bgVram[a & (bgVram.size() - 1) & ~1u], 2);
+            if (bgDirect) memcpy(&v, &bgDirect[a & (bgDirectSize - 1) & ~1u], 2);
+            else memcpy(&v, &bgVram[a & (bgVram.size() - 1) & ~1u], 2);
             return v;
         }
         melonDS::u8 Bg8(melonDS::u32 a) const
         {
+#ifndef FULLDEX_NO_MELONDS
             if (nds) return unitNum == 0 ? nds->GPU.ReadVRAM_ABG<melonDS::u8>(a) : nds->GPU.ReadVRAM_BBG<melonDS::u8>(a);
+#endif
+            if (bgDirect) return bgDirect[a & (bgDirectSize - 1)];
             return bgVram[a & (bgVram.size() - 1)];
         }
         melonDS::u8 Obj8(melonDS::u32 a) const
         {
+#ifndef FULLDEX_NO_MELONDS
             if (nds) return nds->GPU.ReadVRAM_OBJ<melonDS::u8>(a);
+#endif
+            if (objDirect) return objDirect[a & (objDirectSize - 1)];
             return objVram[a & (objVram.size() - 1)];
         }
+    };
+
+    // A 2D engine's frame as a program with no melonDS has it (GrabEngine): its registers, its
+    // memory, and what each of its lines was drawn with. All of it stays put until Render.
+    struct Engine
+    {
+        unsigned frame = 0;
+        melonDS::u32 dispcnt = 0;
+        melonDS::u16 bgcnt[4] = {};
+        melonDS::u8 winOut = 0;             // WINOUT's outside byte
+        const uint8_t* bgVram = nullptr;    // the background VRAM as the engine sees it (512 or 128 KB)
+        const uint8_t* objVram = nullptr;   // and the sprites' (256 or 128 KB)
+        melonDS::u32 bgVramSize = 0, objVramSize = 0;
+        const melonDS::u8* objPrio = nullptr;
+        const melonDS::u16 (*lineScroll)[4][2] = nullptr;
+        const melonDS::u16 (*lineBlend)[3] = nullptr;
+        const melonDS::u8* pal = nullptr;   // BG at 0, sprites at 0x200
+        const melonDS::u8* oam = nullptr;
     };
 
     // Builds the picture for a view `extend` base pixels wider than the screen on each side.
@@ -82,6 +118,7 @@ public:
     // sweeping past as a battle opens, a Pokémon or trainer crossing the edge). Returns
     // false (and the battle is drawn as before) if the top screen is not built the way
     // described above.
+#ifndef FULLDEX_NO_MELONDS
     bool Build(melonDS::NDS& nds, const ScreenImage& top, int extend, const WideImage* world, float viewWidth, WideImage& out, int unitNum)
     {
         if (!Grab(nds, top, extend, world, viewWidth, unitNum, false)) return false;
@@ -98,126 +135,10 @@ public:
         GrabFrame.store(nds.NumFrames, std::memory_order_relaxed);
         if (extend <= 0 || !top.flags) return false;
         const GPU2D::Unit& unit = unitNum == 0 ? nds.GPU.GPU2D_A : nds.GPU.GPU2D_B;
-        const u32 dispcnt = unit.DispCnt;
-        if ((dispcnt & 7) != 0 || ((dispcnt >> 16) & 3) != 1) return false; // all text layers, normal display
-
-        if ((dispcnt & (1u << 30))) return false;                   // extended palettes: not handled
-
-        // Every layer that is 512 pixels wide is drawn beyond the screen (the main background,
-        // and in the opening of a battle the grass sweeping past); a narrower one would only
-        // repeat itself. Front to back, as the 2D engine stacks them.
-        // With windows on, the area beside the screen is outside them all, and shows only what
-        // the game lets through there (a move's effect is shown through a window shaped like
-        // the Pokémon, with its background hidden elsewhere).
-        const u8 shown = (dispcnt & 0xE000) ? unit.WinCnt[2] : 0x3F;
-        Layer* layers = C.layers;
-        int nLayers = 0;
-        for (int prio = 0; prio < 4; prio++)
-            for (int b = 0; b < 4; b++)
-            {
-                const u16 cnt = unit.BGCnt[b];
-                if (!(dispcnt & (0x100 << b)) || !(shown & (1 << b)) || (b == 0 && (dispcnt & 8)) || (cnt & 3) != prio || !(cnt & 0x4000)) continue;
-                Layer& l = layers[nLayers++];
-                l.num = b;
-                l.prio = prio;
-                l.c256 = cnt & 0x80;
-                l.mapH = (cnt & 0x8000) ? 512 : 256;
-                l.charBase = ((cnt >> 2) & 0xF) * 0x4000;
-                l.mapBase = ((cnt >> 8) & 0x1F) * 0x800;
-                if (unitNum == 0)
-                {
-                    l.charBase += ((dispcnt >> 24) & 7) * 0x10000;
-                    l.mapBase += ((dispcnt >> 27) & 7) * 0x10000;
-                }
-            }
-        // Windows (the stats shown after a level up): a background whose pixels on the screen
-        // fill the rectangle they are in, away from both edges of the screen, whatever the
-        // size of its map; or against one edge, if it is not most of the screen wide (an
-        // Ability's banner, which slides in from the left). They are not continued beyond the
-        // screen and are not moved with the wild Pokémon's side (which would cut one in two at
-        // the bottom of its rows); one at or by an edge of the screen is moved out to that edge
-        // of the view, as the HP boxes are (see Render). The sprites on one (an icon) count
-        // towards its rectangle.
-        uint8_t windowLayers = 0;
-        {
-            // One pass over the screen for all four backgrounds.
-            int n[4] = {}, x0[4] = { 256, 256, 256, 256 }, x1[4] = { -1, -1, -1, -1 };
-            int y0[4] = { 192, 192, 192, 192 }, y1[4] = { -1, -1, -1, -1 };
-            static const int8_t single[16] = { -1, 0, 1, -1, 2, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1 };
-            for (int y = 0; y < 192; y++)
-                for (int x = 0; x < 256; x++)
-                {
-                    const uint8_t c = LayerClass(top.flags[y * 256 + x]);
-                    if (c > 0x0F) continue;
-                    const int b = single[c];
-                    if (b < 0) continue;
-                    n[b]++;
-                    x0[b] = std::min(x0[b], x); x1[b] = std::max(x1[b], x);
-                    y0[b] = std::min(y0[b], y); y1[b] = std::max(y1[b], y);
-                }
-            for (int b = 0; b < 4; b++)
-            {
-                if (n[b] < 256) continue;
-                const bool left = x0[b] == 0, right = x1[b] == 255;
-                if (left && right) continue;
-                const int area = (x1[b] - x0[b] + 1) * (y1[b] - y0[b] + 1);
-                int filled = n[b];
-                if (left || right)
-                {
-                    if (x1[b] - x0[b] + 1 > 160) continue;
-                    for (int y = y0[b]; y <= y1[b]; y++)
-                        for (int x = x0[b]; x <= x1[b]; x++)
-                            filled += LayerClass(top.flags[y * 256 + x]) == LAYER_OBJ;
-                }
-                if (filled * 10 >= area * 9) windowLayers |= 1 << b;
-            }
-        }
-        {
-            int kept = 0;
-            for (int i = 0; i < nLayers; i++)
-                if (!(windowLayers & (1 << layers[i].num))) layers[kept++] = layers[i];
-            nLayers = kept;
-        }
-        // (A map's two halves, each 32 tiles wide, over the rows the screen shows: one entry
-        // throughout in one, several in the other.)
-        for (int i = 0; i < nLayers; i++)
-        {
-            Layer& l = layers[i];
-            u16 first[2] = {};
-            bool one[2] = { true, true };
-            int kinds[2] = {};
-            u16 seen[2][8] = {};
-            const int rows = l.mapH == 512 ? 64 : 32;
-            for (int half = 0; half < 2; half++)
-                for (int ty = 0; ty < rows; ty++)
-                    for (int tx = 0; tx < 32; tx++)
-                    {
-                        const u32 a = l.mapBase + (half + ((ty >> 5) << 1)) * 0x800 + ((ty & 31) * 32 + tx) * 2;
-                        const u16 e = unitNum == 0 ? nds.GPU.ReadVRAM_ABG<u16>(a) : nds.GPU.ReadVRAM_BBG<u16>(a);
-                        if (ty == 0 && tx == 0) first[half] = e;
-                        else if (e != first[half]) one[half] = false;
-                        bool known = false;
-                        for (int k = 0; k < kinds[half] && !known; k++) known = seen[half][k] == e;
-                        if (!known && kinds[half] < 8) seen[half][kinds[half]++] = e;
-                    }
-            // (Set either way: the layers are kept from one Grab to the next, and a half found
-            // empty during a move's effect stayed so for every battle after it, their upper
-            // rows left in place with the wild Pokémon moved out past its platform.)
-            l.emptyHalf = one[0] != one[1] && kinds[one[0] ? 1 : 0] >= 8 ? (one[0] ? 0 : 1) : -1;
-        }
-        uint8_t layerMask = 0;
-        for (int i = 0; i < nLayers; i++) layerMask |= 1 << layers[i].num;
-        if (!nLayers) return false;                                 // nothing more to show beside the screen
-
-        C.unitNum = unitNum;
-        C.extend = extend;
-        C.viewWidth = viewWidth;
-        C.dispcnt = dispcnt;
-        for (int b = 0; b < 4; b++) C.bgcnt[b] = unit.BGCnt[b];
-        C.shown = shown;
-        C.nLayers = nLayers;
-        C.windowLayers = windowLayers;
-        C.layerMask = layerMask;
+        C.bgDirect = C.objDirect = nullptr;
+        if (!FindLayers(unit.DispCnt, unit.BGCnt, unit.WinCnt[2], top, extend, viewWidth, unitNum,
+                        [&](u32 a) { return unitNum == 0 ? nds.GPU.ReadVRAM_ABG<u16>(a) : nds.GPU.ReadVRAM_BBG<u16>(a); }))
+            return false;
         // The palettes, the scroll, the blending and the sprites the frame was drawn with
         // (the game changes them for the next one before this runs; with the current ones the
         // sides of the view would be a frame ahead of the screen in a fade).
@@ -261,9 +182,9 @@ public:
         C.bgVram.resize(bgSize);
         C.objVram.resize(objSize);
         bool page[32] = {};
-        for (int i = 0; i < nLayers; i++)
+        for (int i = 0; i < C.nLayers; i++)
         {
-            const Layer& l = layers[i];
+            const Layer& l = C.layers[i];
             auto mark = [&](u32 from, u32 len) {
                 for (u32 a = from & ~0x3FFFu; a < from + len; a += 0x4000) page[(a & (bgSize - 1)) >> 14] = true;
             };
@@ -277,6 +198,35 @@ public:
         for (u32 p = 0; p < objSize >> 14; p++)
             CopyPage(&C.objVram[p << 14], unitNum == 0 ? nds.GPU.VRAMPtr_AOBJ[p] : nds.GPU.VRAMPtr_BOBJ[p],
                 [&](u32 a) { return nds.GPU.ReadVRAM_OBJ<u32>(objBase + a); }, p << 14);
+        return true;
+    }
+
+#endif // FULLDEX_NO_MELONDS
+
+    // Grab for a program with no melonDS: the engine's frame as it drew it (no copies: Render
+    // must run before the engine draws again).
+    bool GrabEngine(const Engine& e, const ScreenImage& top, int extend, const WideImage* world, float viewWidth, int unitNum)
+    {
+        Capture& C = Cap;
+        GrabFrame.store(e.frame, std::memory_order_relaxed);
+        if (extend <= 0 || !top.flags || !e.bgVram || !e.objVram || !e.objPrio || !e.lineScroll || !e.lineBlend || !e.pal || !e.oam)
+            return false;
+        C.nds = nullptr;
+        C.bgDirect = e.bgVram;
+        C.bgDirectSize = e.bgVramSize;
+        C.objDirect = e.objVram;
+        C.objDirectSize = e.objVramSize;
+        if (!FindLayers(e.dispcnt, e.bgcnt, e.winOut, top, extend, viewWidth, unitNum, [&](melonDS::u32 a) { return C.Bg16(a); }))
+            return false;
+        C.wideEntry = false;   // (no 3D drawn wider for the opening: see GPU3D_Wide.h's BattleEntryWidth)
+        C.world = world ? *world : WideImage();
+        C.pixels = top.pixels;
+        C.flags = top.flags;
+        C.objPrio = e.objPrio;
+        C.lineScroll = e.lineScroll;
+        C.lineBlend = e.lineBlend;
+        C.pal = e.pal;
+        C.oam = e.oam;
         return true;
     }
 
@@ -1221,6 +1171,136 @@ public:
     }
 
 private:
+    // The layers beside the screen (Grab, GrabEngine): false if the top screen is not a battle's.
+    // `bg16` reads the engine's background VRAM.
+    template <typename ReadBg16>
+    bool FindLayers(melonDS::u32 dispcnt, const melonDS::u16* bgcnt, melonDS::u8 winOut, const ScreenImage& top, int extend,
+                    float viewWidth, int unitNum, ReadBg16 bg16)
+    {
+        using namespace melonDS;
+        Capture& C = Cap;
+        if ((dispcnt & 7) != 0 || ((dispcnt >> 16) & 3) != 1) return false; // all text layers, normal display
+
+        if ((dispcnt & (1u << 30))) return false;                   // extended palettes: not handled
+
+        // Every layer that is 512 pixels wide is drawn beyond the screen (the main background,
+        // and in the opening of a battle the grass sweeping past); a narrower one would only
+        // repeat itself. Front to back, as the 2D engine stacks them.
+        // With windows on, the area beside the screen is outside them all, and shows only what
+        // the game lets through there (a move's effect is shown through a window shaped like
+        // the Pokémon, with its background hidden elsewhere).
+        const u8 shown = (dispcnt & 0xE000) ? winOut : 0x3F;
+        Layer* layers = C.layers;
+        int nLayers = 0;
+        for (int prio = 0; prio < 4; prio++)
+            for (int b = 0; b < 4; b++)
+            {
+                const u16 cnt = bgcnt[b];
+                if (!(dispcnt & (0x100 << b)) || !(shown & (1 << b)) || (b == 0 && (dispcnt & 8)) || (cnt & 3) != prio || !(cnt & 0x4000)) continue;
+                Layer& l = layers[nLayers++];
+                l.num = b;
+                l.prio = prio;
+                l.c256 = cnt & 0x80;
+                l.mapH = (cnt & 0x8000) ? 512 : 256;
+                l.charBase = ((cnt >> 2) & 0xF) * 0x4000;
+                l.mapBase = ((cnt >> 8) & 0x1F) * 0x800;
+                if (unitNum == 0)
+                {
+                    l.charBase += ((dispcnt >> 24) & 7) * 0x10000;
+                    l.mapBase += ((dispcnt >> 27) & 7) * 0x10000;
+                }
+            }
+        // Windows (the stats shown after a level up): a background whose pixels on the screen
+        // fill the rectangle they are in, away from both edges of the screen, whatever the
+        // size of its map; or against one edge, if it is not most of the screen wide (an
+        // Ability's banner, which slides in from the left). They are not continued beyond the
+        // screen and are not moved with the wild Pokémon's side (which would cut one in two at
+        // the bottom of its rows); one at or by an edge of the screen is moved out to that edge
+        // of the view, as the HP boxes are (see Render). The sprites on one (an icon) count
+        // towards its rectangle.
+        uint8_t windowLayers = 0;
+        {
+            // One pass over the screen for all four backgrounds.
+            int n[4] = {}, x0[4] = { 256, 256, 256, 256 }, x1[4] = { -1, -1, -1, -1 };
+            int y0[4] = { 192, 192, 192, 192 }, y1[4] = { -1, -1, -1, -1 };
+            static const int8_t single[16] = { -1, 0, 1, -1, 2, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1 };
+            for (int y = 0; y < 192; y++)
+                for (int x = 0; x < 256; x++)
+                {
+                    const uint8_t c = LayerClass(top.flags[y * 256 + x]);
+                    if (c > 0x0F) continue;
+                    const int b = single[c];
+                    if (b < 0) continue;
+                    n[b]++;
+                    x0[b] = std::min(x0[b], x); x1[b] = std::max(x1[b], x);
+                    y0[b] = std::min(y0[b], y); y1[b] = std::max(y1[b], y);
+                }
+            for (int b = 0; b < 4; b++)
+            {
+                if (n[b] < 256) continue;
+                const bool left = x0[b] == 0, right = x1[b] == 255;
+                if (left && right) continue;
+                const int area = (x1[b] - x0[b] + 1) * (y1[b] - y0[b] + 1);
+                int filled = n[b];
+                if (left || right)
+                {
+                    if (x1[b] - x0[b] + 1 > 160) continue;
+                    for (int y = y0[b]; y <= y1[b]; y++)
+                        for (int x = x0[b]; x <= x1[b]; x++)
+                            filled += LayerClass(top.flags[y * 256 + x]) == LAYER_OBJ;
+                }
+                if (filled * 10 >= area * 9) windowLayers |= 1 << b;
+            }
+        }
+        {
+            int kept = 0;
+            for (int i = 0; i < nLayers; i++)
+                if (!(windowLayers & (1 << layers[i].num))) layers[kept++] = layers[i];
+            nLayers = kept;
+        }
+        // (A map's two halves, each 32 tiles wide, over the rows the screen shows: one entry
+        // throughout in one, several in the other.)
+        for (int i = 0; i < nLayers; i++)
+        {
+            Layer& l = layers[i];
+            u16 first[2] = {};
+            bool one[2] = { true, true };
+            int kinds[2] = {};
+            u16 seen[2][8] = {};
+            const int rows = l.mapH == 512 ? 64 : 32;
+            for (int half = 0; half < 2; half++)
+                for (int ty = 0; ty < rows; ty++)
+                    for (int tx = 0; tx < 32; tx++)
+                    {
+                        const u32 a = l.mapBase + (half + ((ty >> 5) << 1)) * 0x800 + ((ty & 31) * 32 + tx) * 2;
+                        const u16 e = bg16(a);
+                        if (ty == 0 && tx == 0) first[half] = e;
+                        else if (e != first[half]) one[half] = false;
+                        bool known = false;
+                        for (int k = 0; k < kinds[half] && !known; k++) known = seen[half][k] == e;
+                        if (!known && kinds[half] < 8) seen[half][kinds[half]++] = e;
+                    }
+            // (Set either way: the layers are kept from one Grab to the next, and a half found
+            // empty during a move's effect stayed so for every battle after it, their upper
+            // rows left in place with the wild Pokémon moved out past its platform.)
+            l.emptyHalf = one[0] != one[1] && kinds[one[0] ? 1 : 0] >= 8 ? (one[0] ? 0 : 1) : -1;
+        }
+        uint8_t layerMask = 0;
+        for (int i = 0; i < nLayers; i++) layerMask |= 1 << layers[i].num;
+        if (!nLayers) return false;                                 // nothing more to show beside the screen
+
+        C.unitNum = unitNum;
+        C.extend = extend;
+        C.viewWidth = viewWidth;
+        C.dispcnt = dispcnt;
+        for (int b = 0; b < 4; b++) C.bgcnt[b] = bgcnt[b];
+        C.shown = shown;
+        C.nLayers = nLayers;
+        C.windowLayers = windowLayers;
+        C.layerMask = layerMask;
+        return true;
+    }
+
     bool SweepAcrossOpponent(const ScreenImage& top)
     {
         Comp.assign(256 * 192, 0);
