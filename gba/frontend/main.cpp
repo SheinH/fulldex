@@ -8014,6 +8014,7 @@ struct App
                 {
                     set.values[l.arg.substr(0, eq)] = l.arg.substr(eq + 1);
                     set.Refresh();
+                    if (l.arg.substr(0, eq) == "fast_lock") fastToggle = set.Get("fast_lock") == "1";
                 }
                 l.done = 2;
             }
