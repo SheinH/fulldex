@@ -143,6 +143,12 @@ static int callRaw(struct mCore* core, uint32_t fn, const uint32_t args[4], uint
     gba->idleDetectionFailures = idleFailures;
     memcpy(gba->cachedRegisters, cached, sizeof(cached));
     cpu->halted = halted;
+    // (An interrupt that came due during the call, with interrupts masked for it, was dropped: mGBA's IRQ event
+    // ran, found them masked and is not scheduled again. A game halted in VBlankIntrWait as the frame ended then
+    // stayed halted until the next interrupt and lost a VBlank: Ruby and Sapphire's m4aSoundVSync skipped a frame
+    // each time REPEL PROMPT asked for the Repel's steps (every 4 frames), and their PCM DMA ran past its buffer,
+    // a burst of noise on the left about 6 times a second. Due again now, as the game would have taken it.)
+    GBATestIRQ(gba, 0);
     return ok;
 }
 
