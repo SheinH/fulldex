@@ -8850,8 +8850,13 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
             }
             const std::string none = !SearchText().empty() ? "No Games Match \"" + SearchText() + "\""
                                    : !any ? std::string("No Games Yet: Add Your ROMs On The ROMs Page")
+#ifdef SSR_PHONE
+                                   : tab >= TABS ? std::string("Add Games To This Tab From A Game's Menu (Tap A Game)")
+                                   : tab == TAB_HOME ? "Add Games To Home From A Game's Menu (Tap A Game)"
+#else
                                    : tab >= TABS ? std::string("Add Games To This Tab From A Game's Menu (A On A Game)")
                                    : tab == TAB_HOME ? "Add Games To Home From A Game's Menu (A On A Game)"
+#endif
                                    : tab == TAB_HACKS ? "No Romhacks Yet" : "No " + std::string(TabLabel(tab)) + " Games Yet";
             {
                 const int nx = (TilesHome() ? grid.gx : sp.tabsX) + (grid.cols * grid.colStep - GW(none, 16 * u, true)) / 2;

@@ -984,3 +984,5 @@ NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NENHUMA DAS SUAS ROMS É O
 Patch: {}	PATCH: {}
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Escolha suas ROMs (.nds, .gba, .gb ou .zip) em Arquivos, iCloud Drive ou outro app, ou abra uma com o FullDex. Elas também podem ir no app Arquivos: No meu iPhone (ou iPad) > Pokemon Fulldex > roms.
 Choose ROMs	Escolher ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Adicione jogos a esta aba pelo menu de um jogo (toque em um jogo)
+Add Games To Home From A Game's Menu (Tap A Game)	Adicione jogos ao Início pelo menu de um jogo (toque em um jogo)
