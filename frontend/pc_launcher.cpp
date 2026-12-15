@@ -122,6 +122,7 @@ std::vector<std::string> g_args;
 std::vector<char*> g_argv;
 bool g_canChange = false, g_change = false, g_direct = false; // (g_direct: started for one game, #196)
 std::string g_name;
+bool g_back = false; // (iOS: QUIT GAME, the list again: BackToList)
 
 bool Exists(const std::string& path)
 {
@@ -5855,15 +5856,24 @@ bool Start(int& argc, char**& argv)
 bool CanChangeGame() { return g_canChange; }
 const char* GameName() { return g_name.c_str(); }
 void ChangeGame() { g_change = true; }
+bool BackToList() { const bool b = g_back; g_back = false; return b; }
 
 void Finish()
 {
     DiscordPresence::Stop();
 #ifdef SSR_IOS
     // iOS lets no app start a program (execl fails), and SDL keeps the app open with nothing on
-    // the screen when main ends: that was the black screen after QUIT. The app closes instead,
-    // and opens on the list the next time it is tapped.
+    // the screen when main ends: that was the black screen after QUIT. QUIT GAME now goes back to
+    // the list in this same app: main runs again (BackToList, main.cpp), as Android's activity
+    // starts again. A game started directly (a shortcut, #196) still closes the app with it.
     fflush(stderr);
+    if (g_change && !g_direct)
+    {
+        g_back = true;
+        g_args.clear(); g_argv.clear(); g_name.clear();
+        g_change = g_canChange = false;
+        return;
+    }
     exit(0);
 #endif
     if (!g_change || g_direct) return; // (#196: a game started directly: the program ends with it)
