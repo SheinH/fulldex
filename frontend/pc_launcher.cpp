@@ -1892,6 +1892,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (kind == "saves" ? OwnSavesFolder(fo) : !Launcher::ConfigValue(fo.cfg, cfgKey.c_str()).empty())
             {
                 SetConfigValues(fo.cfg, { { cfgKey, "" } });
+#ifdef SSR_IOS
+                IosForgetFolder(kind.c_str());
+#endif
                 ResolveFolders(fo, false);
                 Launcher::LoadTabs(fo.settings);
                 Launcher::BuildRomList(games, fo.settings);
@@ -1905,6 +1908,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #elif defined(SSR_IOS)
             shown = "SET " + cfgKey + "= IN SETTINGS.CFG";
 #else
+#ifdef SSR_IOS
+            // (iOS's Files picker answers later: IosPickEvent)
+            IosPick(kind == "states" ? IOS_PICK_STATES_FOLDER : kind == "cheats" ? IOS_PICK_CHEATS_FOLDER : IOS_PICK_SETTINGS_FOLDER);
+            return;
+#endif
             const std::string dir = PickAnyFolder(window, kind);
             shown = dir.empty() ? "NO FOLDER CHOSEN (NO PICKER? SET " + cfgKey + "= IN SETTINGS.CFG)" : UseOwnFolder(fo, kind, dir, games);
 #endif
@@ -3456,6 +3464,13 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             {
                 const std::string picked = (const char*)e.user.data1;
                 SDL_free(e.user.data1);
+                if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SETTINGS_FOLDER)
+                {
+                    // (a folder of the player's own: used at once, as Android's)
+                    note = UseOwnFolder(fo, e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats" : "settings", picked, games);
+                    any = SDL_PollEvent(&e);
+                    continue;
+                }
                 if (e.user.code == IOS_PICK_THEME) Launcher::ThemeImport(picked);
                 else if (e.user.code == IOS_PICK_LOOK) { if (!Launcher::LookAddPicture(picked)) note = "COULD NOT USE THAT PICTURE"; }
                 else if (e.user.code == IOS_PICK_GAME_ART && !iosArtRom.empty()) importPicture(iosArtRom, picked);
@@ -5556,6 +5571,15 @@ bool Start(int& argc, char**& argv)
     if (getenv("SSR_TEST_CRASH")) { fflush(stderr); *(volatile int*)nullptr = 1; } // (tests: crash.txt written)
     fprintf(stderr, "[launcher] folder %s\n", fo.dir.c_str());
     if (fo.saves != fo.dir + "/saves") fprintf(stderr, "[launcher] saves folder %s\n", fo.saves.c_str()); // (SAVES FOLDER, or the phone's ROM folder)
+#ifdef SSR_IOS
+    {
+        // (folders of the player's own, chosen before: usable again, and where they are now)
+        std::vector<std::pair<std::string, std::string>> own;
+        IosRestoreFolders(own);
+        for (const auto& k : own)
+            if (Launcher::ConfigValue(fo.cfg, (k.first + "_folder").c_str()) != k.second) SetConfigValues(fo.cfg, { { k.first + "_folder", k.second } });
+    }
+#endif
     ResolveFolders(fo, true);
 
 #ifdef SSR_GBA
