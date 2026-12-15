@@ -2345,7 +2345,13 @@ inline void DrawBackgroundTasks(Canvas& c)
     if (others > 0) text += "  +" + std::to_string(others);
     const float fp = 13 * u;
     const int tw = GW(text, fp, false), ph = (int)(30 * u), pw = tw + (int)(54 * u);
-    const int x = (c.w - pw) / 2, y = c.h - ph - (int)(56 * u);
+#ifdef SSR_PHONE
+    // (A phone held upright has its tabs along the bottom: the strip sits above them, not over their names.)
+    const int lift = c.h > c.w ? (int)(140 * u) : (int)(56 * u);
+#else
+    const int lift = (int)(56 * u);
+#endif
+    const int x = (c.w - pw) / 2, y = c.h - ph - lift;
     Glass::Round(c, x, y, pw, ph, ph * 0.5f, 0xE6101418u, 0x3DFFFFFFu, 1.0f * u);
     // (The sweep: a short bright piece going across the strip's foot, once a second and a half.)
     const int bw = pw - (int)(30 * u), bx = x + (int)(15 * u), by = y + ph - (int)(6 * u), bh = std::max(2, (int)(2 * u));
