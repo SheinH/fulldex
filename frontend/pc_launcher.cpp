@@ -3487,7 +3487,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         const std::string want = e.drop.file + 15;
                         SDL_free(e.drop.file);
                         for (size_t gi = 0; gi < games.size(); gi++)
-                            if (games[gi].code == want && !games[gi].comingSoon) { selected = (int)gi; onSettings = onTabs = false; Launcher::Focus() = Launcher::GlassFocus{}; choose(); break; }
+                            if (games[gi].code == want && !games[gi].comingSoon) { selected = (int)gi; onSettings = onTabs = false; Launcher::Focus() = Launcher::GlassFocus{}; launchSelected(); break; }
                         break;
                     }
 #endif
