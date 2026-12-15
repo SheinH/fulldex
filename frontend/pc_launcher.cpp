@@ -480,6 +480,12 @@ bool ImportFile(const Folders& fo, const std::string& path)
     const std::string base = from.substr(from.find_last_of("/\\") + 1);
     if (base.empty() || base[0] == '.') return false;
     std::string destDir;
+    if (EndsWithCi(base, ".zip"))
+    {
+        // (A FullDex theme, opened with FullDex or chosen in Add ROMs: to the themes, not the ROMs.)
+        std::map<std::string, std::vector<unsigned char>> files;
+        if (ThemePack::ZipRead(from, files, 48u << 20, "theme.txt") && files.count("theme.txt")) return Launcher::ThemeImport(from);
+    }
     if (Launcher::EndsWithNds(base) || IsGbaRomName(base) || EndsWithCi(base, ".zip")) destDir = fo.roms; // (a zip: the list unpacks its ROMs)
     else if (EndsWithCi(base, ".sav")) destDir = fo.saves;
     else return false;
@@ -1007,6 +1013,9 @@ struct LauncherPressFilterScope
     }
     ~LauncherPressFilterScope() { SDL_SetEventFilter(was, wasData); }
 };
+#endif
+#ifdef SSR_IOS
+static std::string iosArtRom; // (the game a picture from Photos is for: IOS_PICK_GAME_ART)
 #endif
 int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool& fullscreen, int winW, int winH)
 {
@@ -2107,11 +2116,17 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef _WIN32
                     if (ld == 4) { const std::string zip = PickZipFile(window); if (!zip.empty()) Launcher::ThemeImport(zip); }
 #endif
+#ifdef SSR_IOS
+                    if (ld == 4) IosPick(IOS_PICK_THEME); // (iOS's Files picker: ios_import.mm)
+#endif
                     if (ld == 3)
                     {
 #ifdef _WIN32
                         const std::string path = PickPictureFile(window);
                         if (!path.empty() && !Launcher::LookAddPicture(path)) note = "COULD NOT USE THAT PICTURE";
+#endif
+#ifdef SSR_IOS
+                        IosPick(IOS_PICK_LOOK); // (Photos: ios_import.mm)
 #endif
                     }
                     return;
@@ -2952,6 +2967,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 const std::string path = PickPictureFile(window);
                 if (path.empty()) return;
                 importPicture(rom, path);
+#elif defined(SSR_IOS)
+                iosArtRom = rom; // (Photos: the picture comes back as an IosPickEvent)
+                if (!IosPick(IOS_PICK_GAME_ART)) { pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms; pictureRom = rom; pictureFirst = 0; showPictureFolder(); }
 #else
                 pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms;
                 pictureRom = rom; pictureFirst = 0; showPictureFolder();
@@ -3422,6 +3440,21 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 else if (pad && fullscreen && !pointerHidden) { SDL_ShowCursor(SDL_DISABLE); pointerHidden = true; }
                 else if (!fullscreen && pointerHidden) { SDL_ShowCursor(SDL_ENABLE); pointerHidden = false; }
             }
+#ifdef SSR_IOS
+            // (Back from iOS's pickers: a theme, Your Picture, a game's picture. ROMs come as dropped files.)
+            if (e.type == IosPickEvent() && e.user.data1)
+            {
+                const std::string picked = (const char*)e.user.data1;
+                SDL_free(e.user.data1);
+                if (e.user.code == IOS_PICK_THEME) Launcher::ThemeImport(picked);
+                else if (e.user.code == IOS_PICK_LOOK) { if (!Launcher::LookAddPicture(picked)) note = "COULD NOT USE THAT PICTURE"; }
+                else if (e.user.code == IOS_PICK_GAME_ART && !iosArtRom.empty()) importPicture(iosArtRom, picked);
+                std::error_code rmEc;
+                if (e.user.code != IOS_PICK_THEME) std::filesystem::remove(std::filesystem::u8path(picked), rmEc); // (copied in by then)
+                any = SDL_PollEvent(&e); // (this loop's own next event, as the others here)
+                continue;
+            }
+#endif
             switch (e.type)
             {
             case SDL_QUIT:
@@ -3767,6 +3800,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         const int lt = Launcher::LookTap(mx, my);
 #ifdef _WIN32
                         if (lt == 3) { const std::string path = PickPictureFile(window); if (!path.empty() && !Launcher::LookAddPicture(path)) note = "COULD NOT USE THAT PICTURE"; }
+#endif
+#ifdef SSR_IOS
+                        if (lt == 3) IosPick(IOS_PICK_LOOK); // (Photos)
 #endif
                         if (lt) break;
                     }
