@@ -4296,8 +4296,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         }
         {
             // (The safe area, in the drawable's pixels.)
-            static bool filterOn = false;
-            if (!filterOn) { SDL_SetEventFilter(SafeAreaFilter, nullptr); IosIgnoreControllerPresses(); filterOn = true; }
+            // (Set again after a game: its SDL_Quit took every event filter away, and taps on the list
+            // came in without the safe area's shift, so the left rail opened the game under it.)
+            SDL_EventFilter filterNow = nullptr; void* filterData = nullptr;
+            if (!SDL_GetEventFilter(&filterNow, &filterData) || !filterNow) { SDL_SetEventFilter(SafeAreaFilter, nullptr); IosIgnoreControllerPresses(); }
             int pointsW = 1, pointsH = 1;
             SDL_GetWindowSize(window, &pointsW, &pointsH);
             {
