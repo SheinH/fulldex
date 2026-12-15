@@ -32,6 +32,28 @@ static void Hand(int kind, const char* path)
     fprintf(stderr, "[import] chosen (%d): %s\n", kind, path);
 }
 
+
+// (A folder of the player's own: its kind's name, and where its bookmark is kept.)
+static const char* FolderKind(int kind)
+{
+    return kind == IOS_PICK_STATES_FOLDER ? "states" : kind == IOS_PICK_CHEATS_FOLDER ? "cheats" : kind == IOS_PICK_SETTINGS_FOLDER ? "settings" : nullptr;
+}
+static NSString* BookmarkPath(const char* kind)
+{
+    NSString* docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    return [docs stringByAppendingPathComponent:[NSString stringWithFormat:@".fulldex-%s-folder.bookmark", kind]];
+}
+static void KeepFolder(int kind, NSURL* url)
+{
+    // (used until FullDex closes; the bookmark makes it usable again at the next start)
+    if (![url startAccessingSecurityScopedResource]) fprintf(stderr, "[import] the folder gave no access (it may still work)\n");
+    NSError* error = nil;
+    NSData* mark = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:&error];
+    if (mark) [mark writeToFile:BookmarkPath(FolderKind(kind)) atomically:YES];
+    else fprintf(stderr, "[import] the folder could not be kept: %s\n", error.localizedDescription.UTF8String ?: "?");
+    Hand(kind, url.fileSystemRepresentation);
+}
+
 @interface FdPickerDelegate : NSObject <UIDocumentPickerDelegate, PHPickerViewControllerDelegate>
 @property(nonatomic) int kind;
 @end
@@ -39,6 +61,11 @@ static void Hand(int kind, const char* path)
 @implementation FdPickerDelegate
 - (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls
 {
+    if (FolderKind(self.kind))
+    {
+        if (urls.count) KeepFolder(self.kind, urls.firstObject);
+        return;
+    }
     for (NSURL* url in urls)
     {
         // (asCopy: iOS has copied each into this app's own storage already)
@@ -115,6 +142,14 @@ bool IosPick(int kind)
     }
     // (ROMs: any file, as iOS knows .nds, .gba and .gb by their extensions only and a type filter would hide them; the
     // list takes ROMs, zips of them, patches, saves and themes, and says FILE NOT IMPORTED for anything else.)
+    if (FolderKind(kind))
+    {
+        UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeFolder ]];
+        picker.delegate = delegate;
+        picker.modalPresentationStyle = UIModalPresentationFormSheet;
+        [top presentViewController:picker animated:YES completion:nil];
+        return true;
+    }
     NSArray<UTType*>* types = kind == IOS_PICK_THEME ? @[ UTTypeZIP ] : @[ UTTypeItem ];
     UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
     picker.allowsMultipleSelection = kind == IOS_PICK_ROMS;
@@ -125,3 +160,29 @@ bool IosPick(int kind)
 }
 
 bool IosPickRoms() { return IosPick(IOS_PICK_ROMS); }
+
+void IosRestoreFolders(std::vector<std::pair<std::string, std::string>>& out)
+{
+    for (int kind = IOS_PICK_STATES_FOLDER; kind <= IOS_PICK_SETTINGS_FOLDER; kind++)
+    {
+        NSData* mark = [NSData dataWithContentsOfFile:BookmarkPath(FolderKind(kind))];
+        if (!mark) continue;
+        BOOL stale = NO;
+        NSError* error = nil;
+        NSURL* url = [NSURL URLByResolvingBookmarkData:mark options:0 relativeToURL:nil bookmarkDataIsStale:&stale error:&error];
+        if (!url) { fprintf(stderr, "[import] %s folder no longer there: %s\n", FolderKind(kind), error.localizedDescription.UTF8String ?: "?"); continue; }
+        [url startAccessingSecurityScopedResource];
+        if (stale)
+        {
+            NSData* again = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
+            if (again) [again writeToFile:BookmarkPath(FolderKind(kind)) atomically:YES];
+        }
+        out.emplace_back(FolderKind(kind), url.fileSystemRepresentation);
+        fprintf(stderr, "[import] %s folder: %s\n", FolderKind(kind), url.fileSystemRepresentation);
+    }
+}
+
+void IosForgetFolder(const char* kind)
+{
+    [NSFileManager.defaultManager removeItemAtPath:BookmarkPath(kind) error:nil];
+}
