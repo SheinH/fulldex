@@ -11,6 +11,9 @@
 #include <SDL.h>
 #include "ui.h"
 #include "touchlayout.h"
+#ifdef SSR_IOS
+#include "ios_orient.h" // (IosTapBuzz)
+#endif
 
 struct TouchPad
 {
@@ -129,6 +132,10 @@ struct TouchPad
         return saved;
     }
 
+#ifdef SSR_IOS
+    // An iPhone's own tap under the finger (UIImpactFeedbackGenerator: ios_orient.mm).
+    static void TapBuzz() { IosTapBuzz(); }
+#endif
 #ifdef __ANDROID__
     // The phone's own vibrator (SDL lists it as a haptic device where the app may use it): a tick.
     static void TapBuzz()
@@ -174,7 +181,7 @@ struct TouchPad
         lastUse = SDL_GetTicks();
         int on = visible ? HitButton(x, y) : NONE;
         if (on == NONE) on = SCREEN;
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
         if (buzz && on != SCREEN) TapBuzz();
 #endif
         // Android reuses finger ids: a new touch is not the release of the last one.

@@ -10426,7 +10426,7 @@ int main(int argc, char** argv)
             toggle(M_TOUCHFADE, "FADE WHEN IDLE", Glass::I_LAYOUT, Menu::P_NONE, cfg.touchFade,
                    "The on-screen buttons fade to faint after a few seconds without a press, so more of the game shows.",
                    "Any press brings them back at once.");
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
             toggle(M_TOUCHBUZZ, "TOUCH VIBRATION", Glass::I_PAD, Menu::P_NONE, cfg.touchBuzz,
                    "A short buzz as your finger lands on an on-screen button.", "Uses the phone's own vibration; off when it is turned off on the phone.");
 #endif
@@ -14475,7 +14475,7 @@ int main(int argc, char** argv)
             case M_TOUCHLOOK: cfg.touchLook = (cfg.touchLook + (dir < 0 ? 2 : 1)) % 3; touchPad.look = cfg.touchLook; cfg.Save(opt.config); break;
             case M_TOUCHFADE: cfg.touchFade = !cfg.touchFade; touchPad.fadeIdle = cfg.touchFade; touchPad.lastUse = SDL_GetTicks(); cfg.Save(opt.config); break;
             case M_TOUCHBUZZ: cfg.touchBuzz = !cfg.touchBuzz; touchPad.buzz = cfg.touchBuzz; cfg.Save(opt.config);
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
                 if (cfg.touchBuzz) TouchPad::TapBuzz();
 #endif
                 break;
@@ -17511,7 +17511,7 @@ int main(int argc, char** argv)
         // (their top row ends at 12% of the height).
         int cornerY = touchPadUsed && touchPad.visible ? outH * 13 / 100 : 0;
         int cornerInset = 0;
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
         // Full-screen phones may have rounded corners or a camera cutout on either side.
         cornerInset = std::max(4, outW / 20);
         cornerY = std::max(cornerY, outH / 20);

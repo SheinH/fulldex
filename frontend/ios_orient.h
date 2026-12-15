@@ -27,3 +27,5 @@ bool IosHardwareKeyboard();
 // its own volume. SDL sets its own audio session each time it opens a sound device (the Ambient
 // one, from its hint, which the silent switch mutes), so call this after SDL_OpenAudioDevice.
 void IosAudioPlaysWhenSilent();
+// TOUCH VIBRATION: a light tap from the Taptic Engine as a finger lands on an on-screen button.
+void IosTapBuzz();
