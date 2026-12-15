@@ -7149,6 +7149,8 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             if (pics && (e != 5 || lk.backdrop == "picture")) para(BestPicture(e), text, 12 * u);
 #ifdef __SWITCH__
             para(std::string("Up and down choose a row, left and right change it.") + (pics ? " Pictures: put PNG or JPG files in /switch/pokemon-ds-wide/launcher-pictures/." : "") + " A or B: done.", hint, 12 * u);
+#elif defined(SSR_PHONE)
+            para(std::string("Tap a row to change it, or drag its slider.") + (pics ? " Tap Picture to choose one of your photos." : ""), hint, 12 * u);
 #else
             para(std::string("Arrows choose and change, or click.") + (pics ? " On Picture, Enter or a click picks a file." : "") + " Esc: done.", hint, 12 * u);
 #endif

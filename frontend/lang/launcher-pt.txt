@@ -988,3 +988,5 @@ Add Games To This Tab From A Game's Menu (Tap A Game)	Adicione jogos a esta aba 
 Add Games To Home From A Game's Menu (Tap A Game)	Adicione jogos ao Início pelo menu de um jogo (toque em um jogo)
 A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Um link que inicia este jogo foi copiado. No app Atalhos, crie um atalho novo com a ação Abrir URLs, cole o link e escolha Adicionar à Tela de Início no menu do atalho.
 Open Shortcuts	Abrir Atalhos
+Tap a row to change it, or drag its slider.	Toque numa linha para mudá-la ou arraste o controle deslizante.
+Tap Picture to choose one of your photos.	Toque em Imagem para escolher uma das suas fotos.
