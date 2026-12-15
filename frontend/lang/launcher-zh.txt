@@ -1001,3 +1001,5 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	选择 ROM
 Add Games To This Tab From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到此标签页(轻点游戏)
 Add Games To Home From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到主页(轻点游戏)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	已复制启动这个游戏的链接。在“快捷指令”应用中用“打开 URL”操作新建快捷指令,粘贴链接,然后在快捷指令的菜单中选择“添加到主屏幕”。
+Open Shortcuts	打开快捷指令

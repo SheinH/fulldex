@@ -338,7 +338,7 @@ inline GlassFocus& Focus() { static GlassFocus f; return f; }
 inline std::function<std::string(const Game&)>& PlatformEntryLabel() { static std::function<std::string(const Game&)> f; return f; }
 // Whether the launcher itself is in Steam ("IN STEAM") or not, for the settings row.
 inline std::function<std::string()>& PlatformLauncherState() { static std::function<std::string()> f; return f; }
-#if defined(__ANDROID__) || (!defined(SSR_PHONE) && !defined(__SWITCH__))
+#if defined(__ANDROID__) || defined(SSR_IOS) || (!defined(SSR_PHONE) && !defined(__SWITCH__))
 inline int PopupBase() { return 8; } // (Android's phone home, or the desktop's Steam/Desktop entry)
 #else
 inline int PopupBase() { return 7; }
@@ -3280,6 +3280,7 @@ inline int SetupPick(const std::string& pick)
     const std::string cfg = Setup().cfg;
     const size_t bar = pick.find('|');
     const int next = bar == std::string::npos ? -1 : atoi(pick.c_str() + bar + 1);
+    if (pick == "#shortcuts") { Focus().dialog = 0; SDL_OpenURL("shortcuts://"); return 1; } // (Add To Phone Home Screen, iOS)
     if (pick == "#done" || pick == "#close" || pick.empty()) { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 1; }
     if (pick == "#roms") { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 2; }
     if (!pick.compare(0, 4, "#go|")) { OpenSetup(next); return 0; }
@@ -3289,6 +3290,21 @@ inline int SetupPick(const std::string& pick)
     OpenSetup(next);
     return 0;
 }
+#ifdef SSR_IOS
+// Add To Phone Home Screen on an iPhone: iOS lets no app put an icon on the Home Screen, so the game's link
+// (fulldex://game/<code>, pc_launcher.cpp) is copied and the Shortcuts app makes the icon. A FIRST START dialog (30)
+// for its two answers: #shortcuts opens the Shortcuts app.
+inline void OpenHomeScreenHelp()
+{
+    GlassFocus& F = Focus();
+    F.dialog = 30;
+    F.drow = 0;
+    F.dTitle = "Add To Phone Home Screen";
+    F.dMsg = LauncherText::Tr("A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.");
+    F.dItems = { "Open Shortcuts", "Done" };
+    F.dPaths = { "#shortcuts", "#done" };
+}
+#endif
 inline void OpenTabMenu(int t)
 {
     GlassFocus& F = Focus();

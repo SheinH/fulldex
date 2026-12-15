@@ -1001,3 +1001,5 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	Elegir ROMs
 Add Games To This Tab From A Game's Menu (Tap A Game)	Añade juegos a esta pestaña desde el menú de un juego (toca un juego)
 Add Games To Home From A Game's Menu (Tap A Game)	Añade juegos al inicio desde el menú de un juego (toca un juego)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Se ha copiado un enlace que abre este juego. En la app Atajos, crea un atajo nuevo con la acción Abrir URL, pega el enlace y elige Añadir a pantalla de inicio en el menú del atajo.
+Open Shortcuts	Abrir Atajos

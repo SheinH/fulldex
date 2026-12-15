@@ -234,6 +234,7 @@ cat > "$APP/Info.plist" <<PLIST
 <key>UIStatusBarHidden</key><true/>
 <key>UIViewControllerBasedStatusBarAppearance</key><true/>
 <key>UILaunchScreen</key><dict/>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>io.github.mamesj.pokemonds.game</string><key>CFBundleURLSchemes</key><array><string>fulldex</string></array></dict></array>
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>UIApplicationSupportsIndirectInputEvents</key><true/>

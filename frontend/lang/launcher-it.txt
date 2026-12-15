@@ -1001,3 +1001,5 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	Scegli ROM
 Add Games To This Tab From A Game's Menu (Tap A Game)	Aggiungi giochi a questa scheda dal menu di un gioco (tocca un gioco)
 Add Games To Home From A Game's Menu (Tap A Game)	Aggiungi giochi alla Home dal menu di un gioco (tocca un gioco)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	È stato copiato un link che avvia questo gioco. Nell'app Comandi crea un nuovo comando con l'azione Apri URL, incolla il link, poi scegli Aggiungi a schermata Home dal menu del comando.
+Open Shortcuts	Apri Comandi
