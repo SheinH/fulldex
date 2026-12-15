@@ -2453,7 +2453,25 @@ static void ApplyWfcSetting(const Settings& s)
 #endif
 }
 
+#if defined(SSR_IOS) && defined(SSR_PC_LAUNCHER)
+// iOS: QUIT GAME goes back to the list in this same app (PcLauncher::BackToList): FullDex's main runs again,
+// with no arguments, everything it started having been ended by then.
+static int FullDexMain(int argc, char** argv);
 int main(int argc, char** argv)
+{
+    int r = 0;
+    for (;;)
+    {
+        r = FullDexMain(argc, argv);
+        if (!PcLauncher::BackToList()) return r;
+        argc = 1; // (the list, not the game it was started with)
+        fprintf(stderr, "[launcher] back to the list\n");
+    }
+}
+static int FullDexMain(int argc, char** argv)
+#else
+int main(int argc, char** argv)
+#endif
 {
 #if defined(__linux__) && !defined(__ANDROID__)
     // (#250: Linux at 120 Hz or more holds each picture for 2 or 4 refreshes (the swap interval); on a
