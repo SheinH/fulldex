@@ -999,3 +999,5 @@ NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	이 패치를 만든 원�
 Patch: {}	패치: {}
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	파일, iCloud Drive 또는 다른 앱에서 ROM(.nds, .gba, .gb 또는 .zip)을 고르거나 FullDex로 여세요. 파일 앱의 나의 iPhone(또는 iPad) > Pokemon Fulldex > roms에 넣어도 돼요.
 Choose ROMs	ROM 고르기
+Add Games To This Tab From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 이 탭에 게임을 추가하세요
+Add Games To Home From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 홈에 게임을 추가하세요

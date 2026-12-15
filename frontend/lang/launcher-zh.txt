@@ -999,3 +999,5 @@ NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	你的 ROM 中没有此补
 Patch: {}	补丁: {}
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	从“文件”、iCloud 云盘或其他应用中选择你的 ROM(.nds、.gba、.gb 或 .zip),或用 FullDex 打开。也可以放进“文件”应用: 我的 iPhone(或 iPad)> Pokemon Fulldex > roms。
 Choose ROMs	选择 ROM
+Add Games To This Tab From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到此标签页(轻点游戏)
+Add Games To Home From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到主页(轻点游戏)
