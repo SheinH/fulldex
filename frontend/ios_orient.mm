@@ -171,3 +171,12 @@ void IosAudioPlaysWhenSilent()
                       options:AVAudioSessionCategoryOptionMixWithOthers error:&err])
         fprintf(stderr, "[ios] audio session: %s\n", err ? err.localizedDescription.UTF8String : "refused");
 }
+
+// TOUCH VIBRATION (touchpad.h): a light impact, prepared once so the first tap is felt at once.
+void IosTapBuzz()
+{
+    static UIImpactFeedbackGenerator* g = nil;
+    if (!g) { g = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight]; [g prepare]; }
+    [g impactOccurred];
+    [g prepare];
+}

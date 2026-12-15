@@ -3256,7 +3256,11 @@ inline void OpenSetup(int step)
     case 4:
         F.dTitle = "How You Play";
         F.dMsg = "What will you mostly play with? With a controller, the right stick can move a cursor on the touch screen.";
+#ifdef SSR_IOS
+        F.dItems = { "Touch Screen", "Controller" }; F.dPaths = { "pad_touch=0|5", "pad_touch=1|5" }; // (an iPhone: a touch screen or a controller)
+#else
         F.dItems = { "Touch Screen", "Controller", "Keyboard And Mouse" }; F.dPaths = { "pad_touch=0|5", "pad_touch=1|5", "pad_touch=0|5" };
+#endif
         break;
     default:
         F.dTitle = "Add Your Games";
@@ -5621,7 +5625,7 @@ inline std::string HubStatus(const CloudSaves::Result* r, bool on, uint32_t& col
 // A QR code (support_qr.h) on white, with the quiet edge round it that phones need.
 inline void DrawQr(Canvas& c, const char* const* rows, int n, int x, int y, int size)
 {
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
     (void)c; (void)rows; (void)n; (void)x; (void)y; (void)size;
     return; // (no QR codes on Android)
 #endif
@@ -5645,7 +5649,7 @@ inline void OpenBeer()
     F.drow = 0;
     F.dTitle = "Enjoying Fulldex?";
     F.dMsg = "You've played for over 20 hours. Fulldex is free, made by one dude in his spare time: if it's given you some good hours, consider buying me a beer. "
-#ifndef __ANDROID__
+#ifndef SSR_PHONE
         "Scan the code with your phone. "
 #endif
         "Cheers, James";
@@ -7328,7 +7332,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             para("Join the Fulldex Discord: find someone to trade with, get help with a game, report a bug and see what's coming next.", text, 14 * u);
             GT(c, ix, y + 10 * u, "discord.gg/ce6gqRrjWq", 16 * u, 0xFF8CC8FFu, true);
             y += (int)(34 * u);
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
             const int qs = 0; // (no QR codes on Android: the links are there to choose)
 #else
             const int qs = std::max((int)(90 * u), std::min(iw - (int)(80 * u), bottom - y - (int)(70 * u)));
@@ -7339,7 +7343,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             para("Scan the code with your phone's camera.", hint, 13 * u);
 #else
             para(
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
                  "Choose it to open Discord in your browser."
 #else
                  "Choose it to open Discord in your browser, or scan the code with your phone."
@@ -7887,7 +7891,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         para("Hi, I'm James, AKA Mamesj, the mind behind Fulldex. I'm just a dude who wanted to play some Pok\xC3\xA9mon and got a bit carried away.");
         para("Fulldex is free and always will be. If it's given you some good hours, a coffee or a beer is always appreciated, never expected.");
         const int gap = (int)(16 * u), cw = (pw - 2 * ip - gap) / 2, ch = (int)(64 * u);
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
         const int qs = 0; // (no QR codes on Android: the links are there to choose)
 #else
         // (No room for them under the cards, as on a 4:3 screen: the codes left out, the links stay. #144)
@@ -7912,7 +7916,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         GT(c, px + ip, y + 8 * u, "Scan a code with your phone's camera.", 13 * u, hint, true);
 #else
         { int hy2 = y + (int)(8 * u); for (const std::string& hl : WrapLines(
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
             "Choose Support to open Buy Me A Coffee or PayPal."
 #else
             (qs > 0 ? "Choose Support to open Buy Me A Coffee, or scan a code with your phone." : "Choose Support to open Buy Me A Coffee or PayPal.")
@@ -9233,7 +9237,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
         if (F.dialog == 10)
         {
             // (The beer message: its code, to scan with a phone.)
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
             const int qs = 0; // (no QR codes on Android: the links are there to choose)
 #else
             const int qs = (int)(200 * u);
@@ -10073,7 +10077,7 @@ struct SettingsPage
     void Draw(Canvas& c, const std::string& hint, const Theme& th = Theme())
     {
         const int s = std::max(1, std::min(c.w, c.h) / 240);
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
         // Phone settings use readable touch targets in either orientation.
         const int ts = std::max(2, s);
 #else
