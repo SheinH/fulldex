@@ -23,6 +23,7 @@ typedef int SDL_GLattr;
 // EGL 1.5 and ANGLE's platform extension (Khronos's egl.h, eglext.h; ANGLE's eglext_angle.h)
 typedef void *EGLDisplay, *EGLConfig, *EGLSurface, *EGLContext;
 typedef int EGLint;
+typedef long EGLAttrib;   // (intptr_t: eglGetPlatformDisplay's list is EGLAttrib, not EGLint)
 typedef unsigned int EGLBoolean, EGLenum;
 #define EGL_NONE 0x3038
 #define EGL_RED_SIZE 0x3024
@@ -48,11 +49,17 @@ extern void *SDL_Metal_GetLayer(SDL_MetalView view);
 extern void SDL_Metal_GetDrawableSize(SDL_Window *window, int *w, int *h);
 extern int SDL_SetError(const char *fmt, ...);
 extern char *SDL_GetBasePath(void);
+static void *thread_id(void)   // (pthread_self, found at run time: the kit's link stub has no entry for it)
+{
+    static void *(*f)(void);
+    if (!f) f = (void *(*)(void))dlsym(RTLD_DEFAULT, "pthread_self");
+    return f ? f() : NULL;
+}
 extern void SDL_free(void *mem);
 
 static int mode;   // 0 not chosen yet, 1 iOS's OpenGL ES (FullDex's SDL), 2 ANGLE
 static void *(*egl_proc)(const char *);
-static EGLDisplay (*egl_platform_display)(EGLenum, void *, const EGLint *);
+static EGLDisplay (*egl_platform_display)(EGLenum, void *, const EGLAttrib *);
 static EGLBoolean (*egl_initialize)(EGLDisplay, EGLint *, EGLint *);
 static EGLBoolean (*egl_choose_config)(EGLDisplay, const EGLint *, EGLConfig *, EGLint, EGLint *);
 static EGLSurface (*egl_window_surface)(EGLDisplay, EGLConfig, void *, const EGLint *);
@@ -154,7 +161,7 @@ SDL_GLContext SDL_GL_CreateContext(SDL_Window *window)
         return f ? f(window) : NULL;
     }
     if (!dpy) {
-        const EGLint pa[] = { EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE, EGL_NONE };
+        const EGLAttrib pa[] = { EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE, EGL_NONE };
         dpy = egl_platform_display(EGL_PLATFORM_ANGLE_ANGLE, NULL, pa);
         EGLint maj = 0, min = 0;
         if (!dpy || !egl_initialize(dpy, &maj, &min)) { note("eglInitialize failed", NULL); SDL_SetError("ANGLE: no display (0x%x)", egl_error()); return NULL; }
@@ -168,6 +175,27 @@ SDL_GLContext SDL_GL_CreateContext(SDL_Window *window)
         SDL_MetalView view = SDL_Metal_CreateView(window);
         void *layer = view ? SDL_Metal_GetLayer(view) : NULL;
         if (!layer) { note("no Metal layer for the window", NULL); SDL_SetError("ANGLE: no Metal layer"); return NULL; }
+        {   // (where the Metal view went: frame, superview, window, hidden; the layer's drawable size)
+            void *(*sel)(const char *) = (void *(*)(const char *))dlsym(RTLD_DEFAULT, "sel_registerName");
+            void *send = dlsym(RTLD_DEFAULT, "objc_msgSend");
+            typedef struct { double x, y, w, h; } rect;
+            typedef struct { double w, h; } size;
+            if (sel && send) {
+                rect fr = ((rect (*)(void *, void *))send)(view, sel("frame"));
+                void *sup = ((void *(*)(void *, void *))send)(view, sel("superview"));
+                void *win = ((void *(*)(void *, void *))send)(view, sel("window"));
+                int hid = (int)((signed char (*)(void *, void *))send)(view, sel("isHidden"));
+                size ds = ((size (*)(void *, void *))send)(layer, sel("drawableSize"));
+                double sc = ((double (*)(void *, void *))send)(layer, sel("contentsScale"));
+                void *subs = sup ? ((void *(*)(void *, void *))send)(sup, sel("subviews")) : NULL;
+                unsigned long nsub = subs ? ((unsigned long (*)(void *, void *))send)(subs, sel("count")) : 0;
+                void *last = nsub ? ((void *(*)(void *, void *, unsigned long))send)(subs, sel("objectAtIndex:"), nsub - 1) : NULL;
+                char line[320];
+                snprintf(line, sizeof line, "metal view %p frame %.0f,%.0f %.0fx%.0f super %p window %p hidden %d drawable %.0fx%.0f scale %.1f; super has %lu subviews, top %p%s",
+                         view, fr.x, fr.y, fr.w, fr.h, sup, win, hid, ds.w, ds.h, sc, nsub, last, last == view ? " (ours)" : "");
+                note(line, NULL);
+            }
+        }
         surf = egl_window_surface(dpy, cfg, layer, NULL);
         if (!surf) { note("eglCreateWindowSurface failed", NULL); SDL_SetError("ANGLE: no surface (0x%x)", egl_error()); return NULL; }
         surf_window = window;
@@ -193,6 +221,9 @@ int SDL_GL_MakeCurrent(SDL_Window *window, SDL_GLContext context)
     (void)window;
     const int ok = context ? egl_make_current(dpy, surf, surf, (EGLContext)context) : egl_make_current(dpy, NULL, NULL, NULL);
     current = context && ok;
+#ifdef FD_ANGLE_QA
+    { char line[96]; snprintf(line, sizeof line, "make current %p on thread %p: %s", context, thread_id(), ok ? "ok" : "failed"); note(line, NULL); }
+#endif
     return ok ? 0 : -1;
 }
 
@@ -218,14 +249,52 @@ void SDL_GL_DeleteContext(SDL_GLContext context)
     if (context == ctx) { ctx = NULL; current = 0; }
 }
 
+// (FullDex's single-screen layouts, fdx-scenes, take their #version line from libntr's desktop shaders, which libntr
+// itself turns into OpenGL ES 3.00 when it compiles them; theirs it doesn't. Every shader given to OpenGL ES with a
+// desktop #version line gets OpenGL ES 3.00's here, with the precisions, as libntr's own get.)
+typedef void (*shader_source_fn)(unsigned int, int, const char *const *, const int *);
+static shader_source_fn real_shader_source;
+static void fd_shader_source(unsigned int shader, int count, const char *const *strs, const int *lens)
+{
+    size_t total = 0;
+    for (int i = 0; i < count; i++) total += lens && lens[i] >= 0 ? (size_t)lens[i] : strlen(strs[i]);
+    char *src = (char *)malloc(total + 1);
+    if (!src) { real_shader_source(shader, count, strs, lens); return; }
+    size_t at = 0;
+    for (int i = 0; i < count; i++) {
+        size_t n = lens && lens[i] >= 0 ? (size_t)lens[i] : strlen(strs[i]);
+        memcpy(src + at, strs[i], n); at += n;
+    }
+    src[at] = 0;
+    char *v = strstr(src, "#version");
+    char *eol = v ? strchr(v, '\n') : NULL;
+    int es = 0;
+    if (v) for (char *c = v; *c && *c != '\n'; c++) if (c[0] == ' ' && c[1] == 'e' && c[2] == 's') es = 1;
+    if (!v || es) { const char *one = src; real_shader_source(shader, 1, &one, NULL); free(src); return; }
+    static const char head[] = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
+    const char *rest = eol ? eol + 1 : "";
+    char *out = (char *)malloc(sizeof head + strlen(rest) + 1);
+    if (!out) { const char *one = src; real_shader_source(shader, 1, &one, NULL); free(src); return; }
+    memcpy(out, head, sizeof head - 1); strcpy(out + sizeof head - 1, rest);
+    const char *one = out;
+    real_shader_source(shader, 1, &one, NULL);
+    free(out); free(src);
+}
+
+static void *wrap_proc(const char *proc, void *p)
+{
+    if (p && !strcmp(proc, "glShaderSource")) { real_shader_source = (shader_source_fn)p; return (void *)fd_shader_source; }
+    return p;
+}
+
 void *SDL_GL_GetProcAddress(const char *proc)
 {
     if (choose() == 1) {
         static void *(*f)(const char *);
         if (!f) f = (void *(*)(const char *))sdl("SDL_GL_GetProcAddress");
-        return f ? f(proc) : NULL;
+        return f ? wrap_proc(proc, f(proc)) : NULL;
     }
-    return egl_proc(proc);
+    return wrap_proc(proc, egl_proc(proc));
 }
 
 void SDL_GL_SwapWindow(SDL_Window *window)
@@ -236,7 +305,38 @@ void SDL_GL_SwapWindow(SDL_Window *window)
         if (f) f(window);
         return;
     }
-    egl_swap(dpy, surf);
+    // (QA diagnostics, FULLDEX_GLES_DEBUG or the first frames: what is presented)
+    static unsigned long swaps;
+    static void (*get_iv)(unsigned int, int *);
+    static unsigned int (*fb_status)(unsigned int);
+    static unsigned int (*gl_err)(void);
+    static void (*clear_col)(float, float, float, float);
+    static void (*clear)(unsigned int);
+    static void (*bind_fb)(unsigned int, unsigned int);
+    if (!get_iv) {
+        get_iv = (void (*)(unsigned int, int *))egl_proc("glGetIntegerv");
+        fb_status = (unsigned int (*)(unsigned int))egl_proc("glCheckFramebufferStatus");
+        gl_err = (unsigned int (*)(void))egl_proc("glGetError");
+        clear_col = (void (*)(float, float, float, float))egl_proc("glClearColor");
+        clear = (void (*)(unsigned int))egl_proc("glClear");
+        bind_fb = (void (*)(unsigned int, unsigned int))egl_proc("glBindFramebuffer");
+    }
+    swaps++;
+#ifdef FD_ANGLE_QA
+    if (swaps <= 3 || swaps % 600 == 0) {
+        int fb = -1, vp[4] = { 0 }; int w = 0, h = 0;
+        if (get_iv) { get_iv(0x8CA6 /* GL_FRAMEBUFFER_BINDING */, &fb); get_iv(0x0BA2 /* GL_VIEWPORT */, vp); }
+        SDL_Metal_GetDrawableSize(window, &w, &h);
+        char line[256];
+        snprintf(line, sizeof line, "swap %lu: thread %p fb %d status 0x%x err 0x%x viewport %d,%d %dx%d drawable %dx%d egl 0x%x",
+                 swaps, thread_id(), fb, fb_status ? fb_status(0x8D40) : 0, gl_err ? gl_err() : 0, vp[0], vp[1], vp[2], vp[3], w, h, egl_error());
+        note(line, NULL);
+    }
+    if (swaps <= 1800 && bind_fb && clear_col && clear) {   // (QA builds only: magenta for the first 30 s)
+        bind_fb(0x8D40, 0); clear_col(1.f, 0.f, 1.f, 1.f); clear(0x4000);
+    }
+#endif
+    if (!egl_swap(dpy, surf) && swaps <= 3) note("eglSwapBuffers failed", NULL);
 }
 
 int SDL_GL_SetSwapInterval(int iv)

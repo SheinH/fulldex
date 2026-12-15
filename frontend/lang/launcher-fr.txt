@@ -831,7 +831,6 @@ Add Your Games	Ajoutez vos jeux
 Done	Terminé
 Add ROMs	Ajouter des ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Mettez vos ROMs (fichiers .nds, .gba et .3ds) dans un dossier de cet appareil, puis choisissez ce dossier. Elles apparaissent ici toutes seules.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Mettez vos ROMs dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon DS Widescreen > roms. Elles apparaissent ici toutes seules.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Mettez vos ROMs dans le dossier roms à côté de FullDex sur votre carte SD. Elles apparaissent ici toutes seules.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Mettez vos ROMs (fichiers .nds, .gba et .3ds) dans votre dossier de ROMs, ou choisissez-en un autre. Elles apparaissent ici toutes seules.
 SET UP AGAIN	RECONFIGURER
@@ -998,3 +997,5 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	LE PATCH EST TROP VOLUMINEUX
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	AUCUNE DE VOS ROMS N'EST LE DUMP POUR LEQUEL CE PATCH A ÉTÉ CRÉÉ
 Patch: {}	PATCH : {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Choisissez vos ROMs (.nds, .gba, .gb ou .zip) dans Fichiers, iCloud Drive ou une autre app, ou ouvrez-en une avec FullDex. Elles peuvent aussi aller dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Choisir des ROMs
