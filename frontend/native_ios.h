@@ -24,6 +24,10 @@
 #include <dlfcn.h>
 #include <unistd.h>
 #endif
+#if defined(SSR_IOS_NATIVE_DS)
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
 
 #include "launcher.h"
 #include "native_firmware.h"
@@ -157,6 +161,22 @@ inline std::string Lib(const std::string& appDir, const Launcher::Game& g)
     return "";
 }
 
+#if defined(SSR_IOS_NATIVE_DS)
+// Whether this iPhone or iPad can make the OpenGL ES 3.0 context the native games draw with (an EAGLContext made and
+// let go, no window). Not every iOS can (a virtual iPhone with no OpenGL ES): there the game would start with no
+// context and stop at its first drawing call, so the emulator plays it instead.
+inline bool EsContextAvailable()
+{
+    Class cls = objc_getClass("EAGLContext");
+    if (!cls) return false;
+    id o = ((id (*)(Class, SEL))objc_msgSend)(cls, sel_registerName("alloc"));
+    if (o) o = ((id (*)(id, SEL, unsigned long))objc_msgSend)(o, sel_registerName("initWithAPI:"), 3ul);   // (kEAGLRenderingAPIOpenGLES3)
+    if (!o) return false;
+    ((void (*)(id, SEL))objc_msgSend)(o, sel_registerName("release"));
+    return true;
+}
+#endif
+
 #if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS)
 // An iPhone's (or an Android's) Platinum, HeartGold or SoulSilver: the framework loaded into this program and its ntr_main called, in
 // the game's folder (dir: the files beside the framework copied in, its log native.log) with FullDex's ROM, save and
@@ -211,6 +231,14 @@ inline bool Play(const std::string& appDir, const std::string& lib, const Launch
     const std::string dir = appDir + "/ds/native/" + Folder(g.code);
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
+#if defined(SSR_IOS_NATIVE_DS)
+    // (the native games here draw with OpenGL ES: Platinum, HeartGold, SoulSilver, Black and White)
+    if (!EsContextAvailable())
+    {
+        fprintf(stderr, "[native] %s: no OpenGL ES 3.0 on this device: the emulator plays it\n", g.name.c_str());
+        return false;
+    }
+#endif
 #if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS)
     if (Ntr(g.code)) return PlayNtr(dir, lib, g, save, lang);
 #endif
