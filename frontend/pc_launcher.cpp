@@ -2392,6 +2392,16 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     return;
                 }
 #endif
+#ifdef SSR_IOS
+                // ADD TO PHONE HOME SCREEN on an iPhone: the game's link copied, the Shortcuts app makes the icon.
+                if (item == 7 && valid)
+                {
+                    const std::string link = "fulldex://game/" + games[selected].code;
+                    SDL_SetClipboardText(link.c_str());
+                    Launcher::OpenHomeScreenHelp();
+                    return;
+                }
+#endif
 #ifdef __ANDROID__
                 // ADD TO PHONE HOME SCREEN: a shortcut that starts this game (GameActivity.pinShortcut),
                 // with the list's picture of it as the icon.
@@ -3469,6 +3479,17 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     // (an HD texture pack, a folder or a zip, for the 3DS game being put on a Switch or a
                     // phone: Put On My Switch's dialog takes it, n3ds_texpacks.h)
                     if (Launcher::Focus().dialog == 21 && N3ds::SetupDrop(e.drop.file)) { SDL_free(e.drop.file); break; }
+#endif
+#ifdef SSR_IOS
+                    // (fulldex://game/<code>: a Home Screen shortcut made with Add To Phone Home Screen: that game starts)
+                    if (!strncmp(e.drop.file, "fulldex://game/", 15))
+                    {
+                        const std::string want = e.drop.file + 15;
+                        SDL_free(e.drop.file);
+                        for (size_t gi = 0; gi < games.size(); gi++)
+                            if (games[gi].code == want && !games[gi].comingSoon) { selected = (int)gi; onSettings = onTabs = false; Launcher::Focus() = Launcher::GlassFocus{}; choose(); break; }
+                        break;
+                    }
 #endif
                     if (!ImportFile(fo, e.drop.file)) note = "FILE NOT IMPORTED";
                     SDL_free(e.drop.file);

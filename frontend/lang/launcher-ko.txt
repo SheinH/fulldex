@@ -1001,3 +1001,5 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	ROM 고르기
 Add Games To This Tab From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 이 탭에 게임을 추가하세요
 Add Games To Home From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 홈에 게임을 추가하세요
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	이 게임을 시작하는 링크를 복사했어요. 단축어 앱에서 URL 열기 동작으로 새 단축어를 만들고 링크를 붙여 넣은 다음, 단축어 메뉴에서 홈 화면에 추가를 고르세요.
+Open Shortcuts	단축어 열기
