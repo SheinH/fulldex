@@ -1005,3 +1005,4 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Abrir Atajos
 Tap a row to change it, or drag its slider.	Toca una fila para cambiarla o arrastra su control deslizante.
 Tap Picture to choose one of your photos.	Toca Imagen para elegir una de tus fotos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	El código está copiado y la página de Google está abierta: pega el código allí, permite Fulldex y vuelve.

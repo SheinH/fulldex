@@ -7710,6 +7710,17 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             y += (int)(40 * u);
             if (busy == 1 && !code.empty())
             {
+#ifdef SSR_PHONE
+                // (A phone signs in on itself: the code is copied and Google's page opened, once per code.)
+                static std::string openedFor;
+                if (openedFor != code)
+                {
+                    openedFor = code;
+                    SDL_SetClipboardText(code.c_str());
+                    SDL_OpenURL(url.empty() ? "https://www.google.com/device" : url.c_str());
+                }
+                para("The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.", text, 14 * u);
+#endif
                 para("On your phone or computer, go to", hint, 14 * u);
                 GT(c, ix, y + 8 * u, fit(url.empty() ? std::string("google.com/device") : url, 16 * u, true, iw), 16 * u, text, true);
                 y += (int)(30 * u);

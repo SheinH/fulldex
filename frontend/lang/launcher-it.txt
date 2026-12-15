@@ -1005,3 +1005,4 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Apri Comandi
 Tap a row to change it, or drag its slider.	Tocca una riga per cambiarla, o trascina il suo cursore.
 Tap Picture to choose one of your photos.	Tocca Immagine per scegliere una delle tue foto.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Il codice è copiato e la pagina di Google è aperta: incolla lì il codice, consenti Fulldex, poi torna qui.
