@@ -1882,7 +1882,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         // FOLDERS of the player's own: SAVE STATES, CHEATS, SETTINGS (and SAVES on a phone): chosen, or
         // chosen again to go back to FullDex's own.
         if (key && (!strcmp(key, "!states_folder") || !strcmp(key, "!cheats_folder") || !strcmp(key, "!settings_folder")
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(SSR_IOS)
                     || !strcmp(key, "!saves_folder")
 #endif
                    ))
@@ -1910,7 +1910,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #else
 #ifdef SSR_IOS
             // (iOS's Files picker answers later: IosPickEvent)
-            IosPick(kind == "states" ? IOS_PICK_STATES_FOLDER : kind == "cheats" ? IOS_PICK_CHEATS_FOLDER : IOS_PICK_SETTINGS_FOLDER);
+            IosPick(kind == "states" ? IOS_PICK_STATES_FOLDER : kind == "cheats" ? IOS_PICK_CHEATS_FOLDER : kind == "saves" ? IOS_PICK_SAVES_FOLDER : IOS_PICK_SETTINGS_FOLDER);
             return;
 #endif
             const std::string dir = PickAnyFolder(window, kind);
@@ -3464,10 +3464,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             {
                 const std::string picked = (const char*)e.user.data1;
                 SDL_free(e.user.data1);
-                if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SETTINGS_FOLDER)
+                if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SAVES_FOLDER)
                 {
-                    // (a folder of the player's own: used at once, as Android's)
-                    note = UseOwnFolder(fo, e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats" : "settings", picked, games);
+                    // (a folder of the player's own: used at once, as Android's; saves from the next start)
+                    note = UseOwnFolder(fo, e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
+                                          : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings", picked, games);
                     any = SDL_PollEvent(&e);
                     continue;
                 }
@@ -5536,6 +5537,15 @@ bool Start(int& argc, char**& argv)
             a = b + 1;
         }
     }
+#ifdef SSR_IOS
+    {
+        // (folders of the player's own, chosen before in the Files picker: usable again, and where they are now)
+        std::vector<std::pair<std::string, std::string>> own;
+        IosRestoreFolders(own);
+        for (const auto& k : own)
+            if (Launcher::ConfigValue(fo.cfg, (k.first + "_folder").c_str()) != k.second) SetConfigValues(fo.cfg, { { k.first + "_folder", k.second } });
+    }
+#endif
     // SAVES FOLDER (the settings): a folder of the player's own, when it is there.
     if (const std::string sf = Launcher::ConfigValue(fo.cfg, "saves_folder"); !sf.empty())
     {
@@ -5571,15 +5581,6 @@ bool Start(int& argc, char**& argv)
     if (getenv("SSR_TEST_CRASH")) { fflush(stderr); *(volatile int*)nullptr = 1; } // (tests: crash.txt written)
     fprintf(stderr, "[launcher] folder %s\n", fo.dir.c_str());
     if (fo.saves != fo.dir + "/saves") fprintf(stderr, "[launcher] saves folder %s\n", fo.saves.c_str()); // (SAVES FOLDER, or the phone's ROM folder)
-#ifdef SSR_IOS
-    {
-        // (folders of the player's own, chosen before: usable again, and where they are now)
-        std::vector<std::pair<std::string, std::string>> own;
-        IosRestoreFolders(own);
-        for (const auto& k : own)
-            if (Launcher::ConfigValue(fo.cfg, (k.first + "_folder").c_str()) != k.second) SetConfigValues(fo.cfg, { { k.first + "_folder", k.second } });
-    }
-#endif
     ResolveFolders(fo, true);
 
 #ifdef SSR_GBA

@@ -36,7 +36,7 @@ static void Hand(int kind, const char* path)
 // (A folder of the player's own: its kind's name, and where its bookmark is kept.)
 static const char* FolderKind(int kind)
 {
-    return kind == IOS_PICK_STATES_FOLDER ? "states" : kind == IOS_PICK_CHEATS_FOLDER ? "cheats" : kind == IOS_PICK_SETTINGS_FOLDER ? "settings" : nullptr;
+    return kind == IOS_PICK_STATES_FOLDER ? "states" : kind == IOS_PICK_CHEATS_FOLDER ? "cheats" : kind == IOS_PICK_SETTINGS_FOLDER ? "settings" : kind == IOS_PICK_SAVES_FOLDER ? "saves" : nullptr;
 }
 static NSString* BookmarkPath(const char* kind)
 {
@@ -163,7 +163,7 @@ bool IosPickRoms() { return IosPick(IOS_PICK_ROMS); }
 
 void IosRestoreFolders(std::vector<std::pair<std::string, std::string>>& out)
 {
-    for (int kind = IOS_PICK_STATES_FOLDER; kind <= IOS_PICK_SETTINGS_FOLDER; kind++)
+    for (int kind = IOS_PICK_STATES_FOLDER; kind <= IOS_PICK_SAVES_FOLDER; kind++)
     {
         NSData* mark = [NSData dataWithContentsOfFile:BookmarkPath(FolderKind(kind))];
         if (!mark) continue;
