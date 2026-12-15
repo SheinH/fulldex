@@ -66,6 +66,7 @@
 #include "ssr_os.h"
 #ifdef SSR_IOS
 #include "ios_orient.h"
+#include "ios_import.h"
 #endif
 #include "mobile_orientation.h"
 #ifdef SSR_IOS
@@ -478,7 +479,7 @@ bool ImportFile(const Folders& fo, const std::string& path)
     const std::string base = from.substr(from.find_last_of("/\\") + 1);
     if (base.empty() || base[0] == '.') return false;
     std::string destDir;
-    if (Launcher::EndsWithNds(base) || IsGbaRomName(base)) destDir = fo.roms;
+    if (Launcher::EndsWithNds(base) || IsGbaRomName(base) || EndsWithCi(base, ".zip")) destDir = fo.roms; // (a zip: the list unpacks its ROMs)
     else if (EndsWithCi(base, ".sav")) destDir = fo.saves;
     else return false;
     MakeDir(destDir);
@@ -2053,7 +2054,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 F.dialog = 3; F.drow = 0; StartListKeyboard();
                 return;
             }
+#ifdef SSR_IOS
+            if (onTabs && !F.onSort && Launcher::AddRomsShown() && std::none_of(games.begin(), games.end(), [](const Launcher::Game& g) { return !g.comingSoon; })) { if (!IosPickRoms()) Launcher::OpenSetup(5); return; }
+#else
             if (onTabs && !F.onSort && Launcher::AddRomsShown() && std::none_of(games.begin(), games.end(), [](const Launcher::Game& g) { return !g.comingSoon; })) { Launcher::OpenSetup(5); return; }
+#endif
             if (onTabs && !F.onSort) { Launcher::OpenTabMenu(tab); return; } // (a tab: move, hide; one of your own also rename, delete)
             if (onTabs && F.onSort)
             {
@@ -2886,6 +2891,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             const std::string pick = F.drow >= 0 && F.drow < (int)F.dPaths.size() ? F.dPaths[F.drow] : std::string("#done");
             const int r = Launcher::SetupPick(pick);
             if (r == 2 && Launcher::CanChooseRomFolder()) pickRomFolder();
+#ifdef SSR_IOS
+            if (r == 2) IosPickRoms(); // (Choose ROMs: iOS's file picker)
+#endif
 #ifdef __ANDROID__
             if (r == 3) JavaVoidStringArg("setSecondScreenModeText", "2");
 #endif
@@ -3775,7 +3783,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         }
                         break;
                     }
+#ifdef SSR_IOS
+                    if (Launcher::AddRomsAt(mx, my)) { if (!IosPickRoms()) Launcher::OpenSetup(5); break; } // (iOS's file picker)
+#else
                     if (Launcher::AddRomsAt(mx, my)) { Launcher::OpenSetup(5); break; }
+#endif
                     if (const int tl = Launcher::ToolAt(mx, my)) { Launcher::Focus().side = -1; onSettings = false; onTabs = true; Launcher::Focus().onSort = true; Launcher::Focus().tool = tl; choose(); break; }
                     if (Launcher::GameOptionsAt(canvas, mx, my) && Launcher::ContinueGame(games, selected, tab) >= 0) { Launcher::Focus().side = -1; onSettings = onTabs = false; Launcher::Focus().banner = 2; choose(); break; }
                     if (Launcher::ContinueAt(canvas, mx, my))

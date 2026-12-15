@@ -3212,7 +3212,7 @@ inline std::string AddRomsWhere()
 #if defined(__ANDROID__)
     return LauncherText::Tr("Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.");
 #elif defined(SSR_IOS)
-    return LauncherText::Tr("Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.");
+    return LauncherText::Tr("Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.");
 #elif defined(__SWITCH__)
     return LauncherText::Tr("Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.");
 #else
@@ -3261,8 +3261,12 @@ inline void OpenSetup(int step)
     default:
         F.dTitle = "Add Your Games";
         F.dMsg = AddRomsWhere();
+#ifdef SSR_IOS
+        F.dItems = { "Choose ROMs", "Done" }; F.dPaths = { "#roms", "#done" }; // (iOS's file picker: ios_import.mm)
+#else
         if (CanChooseRomFolder()) { F.dItems = { "Choose ROMs Folder", "Done" }; F.dPaths = { "#roms", "#done" }; }
         else { F.dItems = { "Done" }; F.dPaths = { "#done" }; }
+#endif
         break;
     }
 }
