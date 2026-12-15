@@ -175,6 +175,19 @@ inline bool EsContextAvailable()
     ((void (*)(id, SEL))objc_msgSend)(o, sel_registerName("release"));
     return true;
 }
+
+// ANGLE (OpenGL ES on Metal) in this app's Frameworks: the native games' frameworks draw through it when iOS's own
+// OpenGL ES can't make a context (fd_angle.c in the game's framework)
+inline bool AngleInApp()
+{
+    char* base = SDL_GetBasePath();
+    if (!base) return false;
+    std::error_code ec;
+    const bool ok = std::filesystem::is_regular_file(std::string(base) + "Frameworks/libGLESv2.framework/libGLESv2", ec)
+                 && std::filesystem::is_regular_file(std::string(base) + "Frameworks/libEGL.framework/libEGL", ec);
+    SDL_free(base);
+    return ok;
+}
 #endif
 
 #if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS)
@@ -233,7 +246,7 @@ inline bool Play(const std::string& appDir, const std::string& lib, const Launch
     std::filesystem::create_directories(dir, ec);
 #if defined(SSR_IOS_NATIVE_DS)
     // (the native games here draw with OpenGL ES: Platinum, HeartGold, SoulSilver, Black and White)
-    if (!EsContextAvailable())
+    if (!EsContextAvailable() && !(Ntr(g.code) && AngleInApp()))
     {
         fprintf(stderr, "[native] %s: no OpenGL ES 3.0 on this device: the emulator plays it\n", g.name.c_str());
         return false;
