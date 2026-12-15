@@ -166,6 +166,19 @@ def ld64(work, lld):
     fail("could not make ld64.lld from %s" % lld)
 
 
+def angle_obj(work, clang, ios_kit):
+    """fd_angle.c (beside this builder, or in ../plat for the HeartGold/SoulSilver one): the game's OpenGL ES through
+    ANGLE when iOS's own can't make a context. [] when it isn't there (an older kit)."""
+    for d in (HERE, os.path.join(os.path.dirname(HERE), "plat")):
+        src = os.path.join(d, "fd_angle.c")
+        if os.path.isfile(src):
+            obj = os.path.join(work, "fd_angle.o")
+            c, _ = headers(clang, ios_kit)
+            run([clang, TARGET, "-O2", "-g0"] + c + ["-c", src, "-o", obj], os.path.join(work, "fd_angle.log"))
+            return [obj]
+    return []
+
+
 def link(work, tree, groups, ai, kit, ios_kit, clang, lld, loader):
     step("link")
     if not os.path.isfile(loader):
@@ -184,7 +197,7 @@ def link(work, tree, groups, ai, kit, ios_kit, clang, lld, loader):
     # (a .tbd for the program: GitHub's check, which has no FullDex for iPhone, links against its names only)
     ldr = [loader] if loader.endswith(".tbd") else ["-Wl,-bundle_loader," + loader]
     run_env([clang, TARGET, "-fuse-ld=lld", "-nostdlib", "-bundle", "-Wl,-dead_strip", "-o", made,
-             os.path.join(kit, "obj", "ntr_crt0.o"), "@" + rsp, ai] + libs +
+             os.path.join(kit, "obj", "ntr_crt0.o"), "@" + rsp, ai] + angle_obj(work, clang, ios_kit) + libs +
             [os.path.join(kit, "lib", "libenet.a"), os.path.join(ios_kit, "libSystem.tbd"), os.path.join(ios_kit, "libc++.tbd")] + ldr,
             log, env)
     strip = os.path.join(os.path.dirname(clang), "llvm-strip" + EXE)
