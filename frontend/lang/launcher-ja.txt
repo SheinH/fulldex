@@ -1005,3 +1005,4 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	ショートカットを開く
 Tap a row to change it, or drag its slider.	行をタップして変更するか、スライダーをドラッグします。
 Tap Picture to choose one of your photos.	「画像」をタップして写真を選びます。
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	コードをコピーし、Googleのページを開きました。そこにコードを貼り付けてFulldexを許可し、戻ってきてください。

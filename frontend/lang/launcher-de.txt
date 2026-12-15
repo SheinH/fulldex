@@ -1005,3 +1005,4 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Kurzbefehle öffnen
 Tap a row to change it, or drag its slider.	Tippe auf eine Zeile, um sie zu ändern, oder ziehe ihren Regler.
 Tap Picture to choose one of your photos.	Tippe auf Bild, um eines deiner Fotos zu wählen.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Der Code ist kopiert und Googles Seite ist offen: füge den Code dort ein, erlaube Fulldex und komm dann zurück.
