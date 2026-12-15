@@ -1003,3 +1003,5 @@ Add Games To This Tab From A Game's Menu (Tap A Game)	ゲームのメニュー�
 Add Games To Home From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、ホームにゲームを追加できます
 A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	このゲームを始めるリンクをコピーしました。ショートカットAppで「URLを開く」アクションの新しいショートカットを作り、リンクを貼り付けて、ショートカットのメニューから「ホーム画面に追加」を選んでください。
 Open Shortcuts	ショートカットを開く
+Tap a row to change it, or drag its slider.	行をタップして変更するか、スライダーをドラッグします。
+Tap Picture to choose one of your photos.	「画像」をタップして写真を選びます。

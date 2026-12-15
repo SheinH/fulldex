@@ -1003,3 +1003,5 @@ Add Games To This Tab From A Game's Menu (Tap A Game)	Füge Spiele über das Spi
 Add Games To Home From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu Start hinzu (auf ein Spiel tippen)
 A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Ein Link, der dieses Spiel startet, ist kopiert. Erstelle in der Kurzbefehle-App einen neuen Kurzbefehl mit der Aktion „URLs öffnen“, füge den Link ein und wähle dann im Menü des Kurzbefehls „Zum Home-Bildschirm“.
 Open Shortcuts	Kurzbefehle öffnen
+Tap a row to change it, or drag its slider.	Tippe auf eine Zeile, um sie zu ändern, oder ziehe ihren Regler.
+Tap Picture to choose one of your photos.	Tippe auf Bild, um eines deiner Fotos zu wählen.
