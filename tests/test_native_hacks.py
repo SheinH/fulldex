@@ -2,6 +2,7 @@
 """Unit tests for native Gen 4 ROM hack ports, shared 64-bit HGSS fixes, and Android --hack helpers."""
 import importlib.util
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -52,6 +53,40 @@ class TestHgssFixes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.hf = _load_module("test_hgss_fixes", os.path.join(REPO, "tools", "native", "hgss_fixes.py"))
+
+    def test_choice_cursor_views(self):
+        with tempfile.TemporaryDirectory() as tree:
+            folder = os.path.join(tree, "gensrc", "asm_data")
+            os.makedirs(folder)
+            path = os.path.join(folder, "touchscreen_menu_data_raw.c")
+            labels = {
+                "YesNoCursorX": [128, 0],
+                "YesNoCursorY": [72, 0, 128, 0, 120, 0],
+                "ListCursorX": [0],
+                "ListCursorY": [1],
+                "ListCursorAnim": list(range(2, 168)),
+            }
+            with open(path, "w") as f:
+                for name, data in labels.items():
+                    body = ", ".join(f"0x{v:02X}" for v in data)
+                    f.write(f"const unsigned char gTouchscreenChoiceMenu{name}[{len(data)}] = {{{body}}};\n")
+            self.hf.patch_choice_cursors(tree)
+            patched = _rd(path)
+            self.hf.patch_choice_cursors(tree)
+            self.assertEqual(_rd(path), patched)
+
+            def view(name):
+                body = patched.split(name + "[")[1].split("}")[0]
+                return bytes(int(v, 16) for v in re.findall(r"0x[0-9A-F]{2}", body))
+
+            self.assertEqual(view("YesNoCursorX")[::4], bytes([128, 128]))
+            self.assertEqual(view("YesNoCursorY")[::4], bytes([72, 120]))
+            for offset, column in enumerate(("X", "Y", "Anim")):
+                data = view("ListCursor" + column)
+                for count in range(2, 9):
+                    for selection in range(count):
+                        index = (count - 2) * 24 + selection * 3
+                        self.assertEqual(data[index], index + offset)
 
     def _make_tree(self, root, wm_native_size=0x1E00):
         for rel, content in [
