@@ -76,6 +76,10 @@ inline void ModernText(Canvas& c, int x, int y, const std::string& text, int sca
 enum Platform { DS, GBA, N3DS, PLATFORMS };
 inline const char* PlatformName(int p) { return p == DS ? "DS" : p == GBA ? "GBA" : "3DS"; }
 // The tag a game's card shows: a Game Boy game (Red, Blue, Yellow) plays in the GBA player but says Game Boy.
+// Why a game can't be played, where the list says so: the short form for a tile or row, the long one where there is room
+// (#338: a DS dump with its secure area still encrypted). Anything else: Not Playable.
+struct Game;
+inline std::string NotPlayableWhy(const Game& g, bool full = false);
 inline const char* PlatformName(int p, const std::string& code) { return p == GBA && code.rfind("GB-", 0) == 0 ? "Game Boy" : PlatformName(p); }
 // The tabs along the top: ALL (every section, each under its console's heading), then one per
 // console.
@@ -924,9 +928,14 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
             g.hasSave = true;
         }
     }
-    // (Listed with its own save and name, but Not Playable: choosing it says why.)
+    // (Listed with its own save and name, but Not Playable: the list says why, NotPlayableWhy.)
     if (g.encryptedDump) g.known = false;
     return true;
+}
+inline std::string NotPlayableWhy(const Game& g, bool full)
+{
+    if (g.encryptedDump) return full ? "Encrypted Dump: Decrypt It First" : "Encrypted Dump";
+    return "Not Playable";
 }
 
 // A JPEG or PNG picture, scaled to Art x Art (each pixel the average of the ones it covers).
@@ -6157,7 +6166,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         const int rowH = (int)(46 * u), rg = (int)(6 * u);
         auto status = [&](const Game& g, uint32_t& col) -> std::string {
             if (g.hidden) { col = 0xFFAEB7C4u; return "Hidden"; }
-            if (!g.known) { col = 0xFFF2A08Au; return "Not Playable"; }
+            if (!g.known) { col = 0xFFF2A08Au; return NotPlayableWhy(g); }
             if (IsHack(g)) { col = 0xFFC9B6FFu; return "Romhack"; }
             col = 0xFF8FE3A2u; return "Ready";
         };
@@ -8238,7 +8247,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
             DrawCover(c, g, tx0, ty0, t, t, 8 * u);
             if (g.comingSoon) Glass::Round(c, tx0, ty0, t, t, 8 * u, 0x99000000u);
             const int nx = tx0 + t + (int)(14 * u);
-            const std::string sub = g.comingSoon ? std::string(g.addRom ? "Add ROM" : "Coming Soon") : !g.known ? std::string("Not Playable") : g.platform == N3DS ? std::string(g.built ? "3DS Beta \xC2\xB7 Built" : "3DS Beta") : std::string(PlatformName(g.platform, g.code));
+            const std::string sub = g.comingSoon ? std::string(g.addRom ? "Add ROM" : "Coming Soon") : !g.known ? NotPlayableWhy(g) : g.platform == N3DS ? std::string(g.built ? "3DS Beta \xC2\xB7 Built" : "3DS Beta") : std::string(PlatformName(g.platform, g.code));
             const int sw = GW(sub, 13 * u, true);
             GTFit(c, nx, y + rh * 0.5f, ShortName(g), 17 * u, x + grid.cw - nx - sw - (int)(30 * u), text, true);
             GT(c, x + grid.cw - (int)(16 * u) - sw, y + rh * 0.5f, sub, 13 * u, !g.known && !g.comingSoon ? 0xFFF2A08Au : hint, true);
@@ -8271,7 +8280,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
                 if (GW(name, npx, true) > iw - GW(tag, 13 * u, true) - (int)(14 * u)) tag = tags[i];
         }
         // (Room for what is drawn at the right: Not Playable is wider than the tag, and a long name ran into it.)
-        const std::string sub = !g.known && !g.comingSoon ? "Not Playable" : tag;
+        const std::string sub = !g.known && !g.comingSoon ? NotPlayableWhy(g) : tag;
         const int room = iw - GW(sub, 13 * u, true) - (int)(14 * u);
         while (npx > 10 * u && GW(name, npx, true) > room) npx -= u;
         while (name.size() > 4 && GW(name, npx, true) > room) name = name.substr(0, name.size() - 3) + "..";
@@ -8350,7 +8359,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
             if (on && !up)
             {
                 const std::string nm = ShortName(g);
-                const std::string st = g.comingSoon ? std::string(g.addRom ? "Add ROM" : "Coming Soon") : !g.known ? std::string("Not Playable") : std::string("Ready To Play");
+                const std::string st = g.comingSoon ? std::string(g.addRom ? "Add ROM" : "Coming Soon") : !g.known ? NotPlayableWhy(g, true) : std::string("Ready To Play");
                 const int nx = x + (int)(10 * u), nw = std::min(GW(nm, 22 * u, true), (int)(260 * u));
                 GTFit(c, nx, y0 + sz * 0.40f, nm, 22 * u, nw, text, true);
                 GT(c, nx, y0 + sz * 0.64f, st, 14 * u, !g.known && !g.comingSoon ? 0xFFF2A08Au : hint, true);
@@ -8383,7 +8392,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
                 px += pw + (int)(10 * u);
             };
             if (g.comingSoon) pill(g.addRom ? "Add ROM" : "Coming Soon", 0);
-            else if (!g.known) pill("Not Playable", 0xFFF2A08Au);
+            else if (!g.known) pill(NotPlayableWhy(g, true), 0xFFF2A08Au);
             else
             {
                 pill(plat, 0);
@@ -8571,7 +8580,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
         // (Its console and save, when it was played last, then its trainer, how many caught and the hours played.)
         std::vector<std::string> meta;
         if (g.comingSoon) meta.push_back(g.addRom ? "Add ROM" : "Coming Soon");
-        else if (!g.known) meta.push_back("Not Playable");
+        else if (!g.known) meta.push_back(NotPlayableWhy(g, true));
         else
         {
             meta = { std::string(PlatformName(g.platform)), saveS };
@@ -8733,12 +8742,12 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
         DrawCover(c, g, ax, ay, aw, ah, 12 * u);
         const int tx = phP ? ax : ax + aw + (int)(24 * u);
         const bool played = !ContinueRom().empty() && g.rom == ContinueRom();
-        const std::string meta = std::string(played ? "Continue Playing" : "Ready To Play") + "   \xC2\xB7   " + PlatformName(g.platform)
+        const std::string meta = (!g.known ? NotPlayableWhy(g, true) : std::string(played ? "Continue Playing" : "Ready To Play")) + "   \xC2\xB7   " + PlatformName(g.platform)
                                + "   \xC2\xB7   " + (g.needsSetup ? std::string("Needs A One-Time Setup") : HubCloudOf(g) == 2 ? "Cloud Save: Changed On Both" : HubCloudOf(g) ? "Cloud Save" : g.hasSave ? "Save Found" : "New Game");
         if (phP)
         {
             const std::string sv = g.needsSetup ? std::string("Needs A One-Time Setup") : HubCloudOf(g) == 2 ? "Cloud Save: Changed On Both" : HubCloudOf(g) ? "Cloud Save" : g.hasSave ? "Save Found" : "New Game";
-            GT(c, tx, ay + ah + 18 * u, played ? "Continue Playing" : "Ready To Play", 13 * u, hint, true);
+            GT(c, tx, ay + ah + 18 * u, !g.known ? NotPlayableWhy(g, true) : played ? "Continue Playing" : "Ready To Play", 13 * u, hint, true);
             GTFit(c, tx, ay + ah + 46 * u, ShortName(g), 28 * u, sp.contX - tx - (int)(10 * u), text, true);
             GT(c, tx, ay + ah + 74 * u, std::string(PlatformName(g.platform)) + "   \xC2\xB7   " + sv, 13 * u, hint, true);
         }
@@ -9484,7 +9493,7 @@ inline void DrawClassic(Canvas& c, const std::vector<Game>& games, int tab, int 
         while ((g.hack || !g.problem.empty()) && name.size() > 4 && Canvas::TextWidth(name, ns) > tile) name = name.substr(0, name.size() - 3) + "..";
         c.Text(x + (tile - Canvas::TextWidth(name, ns)) / 2, y + tile + 3 * s, name, ns, sel ? th.nameSel : th.name);
         if (sel && th.selBar) c.Fill(x + tile / 4, y + tile + (UiLang::Tall() ? 31 : 19) * s, tile / 2, s, th.selBar);
-        std::string sub = g.comingSoon ? (g.addRom ? "ADD ROM" : "COMING SOON") : !g.problem.empty() ? "PATCH PROBLEM" : !g.known ? "NOT PLAYABLE"
+        std::string sub = g.comingSoon ? (g.addRom ? "ADD ROM" : "COMING SOON") : !g.problem.empty() ? "PATCH PROBLEM" : g.encryptedDump ? "ENCRYPTED DUMP" : !g.known ? "NOT PLAYABLE"
                         : g.hack ? (g.hasSave ? "HACK: SAVE FOUND" : "HACK: NEW GAME") : g.hasSave ? "SAVE FOUND" : "NEW GAME";
         if (!g.where.empty() && g.known) sub = (g.hasSave ? "SAVE " : "NEW ") + g.where; // e.g. SAVE IN BLACK2
         if(g.favourite)c.Text(x+tile-24*s,y+4*s,"FAV",s,th.nameSel);

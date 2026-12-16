@@ -130,6 +130,8 @@ Launcher	ランチャー
 About	情報
 Hidden	非表示
 Not Playable	プレイ不可
+Encrypted Dump	暗号化ダンプ
+Encrypted Dump: Decrypt It First	暗号化ダンプ: 先に復号してください
 Ready	準備完了
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	ROMが見つかりません。Fulldexの横のromsフォルダにROMを入れてください。
 Size	サイズ

@@ -133,6 +133,8 @@ Launcher	Launcher
 About	Info
 Hidden	Ausgeblendet
 Not Playable	Nicht spielbar
+Encrypted Dump	Verschlüsselter Dump
+Encrypted Dump: Decrypt It First	Verschlüsselter Dump: zuerst entschlüsseln
 Ready	Bereit
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Noch keine ROMs gefunden. Lege deine ROMs in den Ordner roms neben Fulldex.
 Size	Größe
@@ -1129,6 +1131,8 @@ Launcher	Launcher
 About	Acerca de
 Hidden	Oculto
 Not Playable	No jugable
+Encrypted Dump	Volcado cifrado
+Encrypted Dump: Decrypt It First	Volcado cifrado: descífralo primero
 Ready	Listo
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Aún no se han encontrado ROM. Pon tus ROM en la carpeta roms junto a Fulldex.
 Size	Tamaño
@@ -2125,6 +2129,8 @@ Launcher	Lanceur
 About	À propos
 Hidden	Masqués
 Not Playable	Non jouables
+Encrypted Dump	Dump chiffré
+Encrypted Dump: Decrypt It First	Dump chiffré : déchiffrez-le d'abord
 Ready	Prêt
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Aucune ROM trouvée. Mettez vos ROM dans le dossier roms à côté de Fulldex.
 Size	Taille
@@ -3121,6 +3127,8 @@ Launcher	Launcher
 About	Info
 Hidden	Nascosti
 Not Playable	Non giocabili
+Encrypted Dump	Dump criptato
+Encrypted Dump: Decrypt It First	Dump criptato: decriptalo prima
 Ready	Pronto
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Nessuna ROM trovata. Metti le tue ROM nella cartella roms accanto a Fulldex.
 Size	Dimensione
@@ -4117,6 +4125,8 @@ Launcher	ランチャー
 About	情報
 Hidden	非表示
 Not Playable	プレイ不可
+Encrypted Dump	暗号化ダンプ
+Encrypted Dump: Decrypt It First	暗号化ダンプ: 先に復号してください
 Ready	準備完了
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	ROMが見つかりません。Fulldexの横のromsフォルダにROMを入れてください。
 Size	サイズ
@@ -5113,6 +5123,8 @@ Launcher	런처
 About	정보
 Hidden	숨김
 Not Playable	플레이 불가
+Encrypted Dump	암호화된 덤프
+Encrypted Dump: Decrypt It First	암호화된 덤프: 먼저 복호화하세요
 Ready	준비됨
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	ROM을 찾지 못했습니다. Fulldex 옆의 roms 폴더에 ROM을 넣으세요.
 Size	크기
@@ -6109,6 +6121,8 @@ Launcher	Launcher
 About	Sobre
 Hidden	Oculto
 Not Playable	Não jogável
+Encrypted Dump	Dump criptografado
+Encrypted Dump: Decrypt It First	Dump criptografado: descriptografe primeiro
 Ready	Pronto
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Nenhuma ROM encontrada ainda. Coloque suas ROMs na pasta roms ao lado do Fulldex.
 Size	Tamanho
@@ -7090,6 +7104,8 @@ Launcher	启动器
 About	关于
 Hidden	已隐藏
 Not Playable	无法游玩
+Encrypted Dump	加密转储
+Encrypted Dump: Decrypt It First	加密转储: 请先解密
 Ready	就绪
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	还没有找到 ROM。请把你的 ROM 放到 Fulldex 旁边的 ROMS 文件夹中。
 Size	大小

@@ -130,6 +130,8 @@ Launcher	Launcher
 About	Info
 Hidden	Nascosti
 Not Playable	Non giocabili
+Encrypted Dump	Dump criptato
+Encrypted Dump: Decrypt It First	Dump criptato: decriptalo prima
 Ready	Pronto
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Nessuna ROM trovata. Metti le tue ROM nella cartella roms accanto a Fulldex.
 Size	Dimensione
