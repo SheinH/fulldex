@@ -109,18 +109,38 @@ void BgOrder(const FdEngineLayers& e, int prio[4], int order[4])
     }
 }
 
-inline uint32_t WindowMask(const FdEngineLayers& e, int x, int y, size_t o)
+// libsim renders once per picture. Keep the VBlank copy, never game heap pointers.
+struct WipeRows
+{
+    bool active;
+    uint16_t h[192];
+};
+WipeRows wipeRows[2][2] = {};
+
+extern "C" void FD_WipeRows(int engine, int window, const int16_t* left, const int16_t* right)
+{
+    if ((unsigned)engine >= 2 || (unsigned)window >= 2) return;
+    auto& rows = wipeRows[engine][window];
+    rows.active = left && right;
+    if (rows.active)
+        for (int y = 0; y < 192; ++y)
+            rows.h[y] = (uint8_t(left[y]) << 8) | uint8_t(right[y]);
+}
+
+inline uint32_t WindowMask(const FdEngineLayers& e, int engine, int x, int y, size_t o)
 {
     const uint32_t dispcnt = e.dispcnt;
     const bool win0 = dispcnt & 0x2000, win1 = dispcnt & 0x4000, winObj = (dispcnt & 0x8000) && e.objWin;
     if (!win0 && !win1 && !winObj) return 0x3F;
-    auto inside = [x, y](uint16_t h, uint16_t v) {
+    auto inside = [x, y, engine](int window, uint16_t h, uint16_t v) {
+        const auto& rows = wipeRows[engine][window];
+        if (rows.active) { h = rows.h[y]; v = 192; }
         const int x1 = h >> 8, x2 = h & 0xFF, y1 = v >> 8, y2 = v & 0xFF;
         return (x1 <= x2 ? x >= x1 && x < x2 : x >= x1 || x < x2) &&
                (y1 <= y2 ? y >= y1 && y < y2 : y >= y1 || y < y2);
     };
-    if (win0 && inside(e.win0h, e.win0v)) return e.winin & 0x3F;
-    if (win1 && inside(e.win1h, e.win1v)) return (e.winin >> 8) & 0x3F;
+    if (win0 && inside(0, e.win0h, e.win0v)) return e.winin & 0x3F;
+    if (win1 && inside(1, e.win1h, e.win1v)) return (e.winin >> 8) & 0x3F;
     if (winObj && e.objWin[o + 3] > 25) return (e.winout >> 8) & 0x3F;
     return e.winout & 0x3F;
 }
@@ -202,7 +222,7 @@ void Compose(const FdEngineLayers& e, bool mainEngine, const uint32_t* w3d, uint
         {
             const int row = e.topScreen ? 383 - y : 191 - y;
             if constexpr (kWin)
-                for (int x = 0; x < 256; x++) lineMask[x] = (uint8_t)WindowMask(e, x, y, ((size_t)row * 256 + x) * 4);
+                for (int x = 0; x < 256; x++) lineMask[x] = (uint8_t)WindowMask(e, !mainEngine, x, y, ((size_t)row * 256 + x) * 4);
             const size_t rowo = (size_t)row * 1024, outo = (size_t)y * 256;
             const uint32_t* wrow = w3d ? w3d + outo : nullptr;
             for (int x = 0; x < 256; x++)
@@ -560,6 +580,32 @@ struct View
             memset(mask + y * 256 + minX, 0, (size_t)(maxX - minX + 1));
     }
 
+    std::vector<uint32_t> presentation;
+    std::vector<uint8_t> presentationFlags;
+
+    // HGSS uses 0..255 for a full-width vertical shutter (e.g. evolution).
+    // Its exclusive last column would stretch the outside layer across the
+    // entire right margin. Continue the interior only in the wide view.
+    void ContinueShutter(const FdEngineLayers& a, ScreenImage& top)
+    {
+        if ((!scene.wide && !scene.edgeFill) || !a.topScreen || (a.dispcnt & 0xE000) != 0x2000 ||
+            wipeRows[0][0].active || a.win0h != 255 || (a.winin & 31) != 31 ||
+            (a.winout & 31) == 31) return;
+        const int first = a.win0v >> 8, end = std::min<int>(192, a.win0v & 255);
+        if (first >= end) return;
+        presentation = px[0];
+        presentationFlags = fl[0];
+        for (int y = first; y < end; ++y)
+        {
+            const int i = y * 256 + 255;
+            if (LayerClass(fl[0][i]) == LAYER_OBJ || LayerClass(fl[0][i - 1]) == LAYER_OBJ) continue;
+            presentation[i] = px[0][i - 1];
+            presentationFlags[i] = fl[0][i - 1];
+        }
+        top.pixels = presentation.data();
+        top.flags = presentationFlags.data();
+    }
+
     void PickScene(const MergedView& view, ScreenImage* screens)
     {
         const FdEngineLayers& a = eng[0];
@@ -567,6 +613,7 @@ struct View
         ntrView.g4.engA.MasterBrightness = eng[0].masterBright;
         ntrView.g4.engB.MasterBrightness = eng[1].masterBright;
         scene = ntrView.Frame(view.width, screens, eng[0].topScreen != 0, manualFlip);
+        ContinueShutter(a, screens[0]);
         MergedPrepareEdgeWindows(scene, screens);
         const uint32_t mode = a.dispcnt & 7;
         const bool bg2Bitmap = (a.dispcnt & (1 << 10)) && ((mode == 5 && (a.bgcnt[2] & 0x80)) || mode == 6);
@@ -700,7 +747,17 @@ struct View
             if (dispModeA == 2 && InLcdc(a, n) && BankCurrent(n, (const uint16_t*)(a.lcdcVram + n * 0x20000))) shownBank = n;
             if (dispModeA == 1) for (int b = 2; b < 4; b++) bgBank[b] = BgShowsBank(a, b);
         }
-        const bool capWideNow = shownBank >= 0 || bgBank[2] >= 0 || bgBank[3] >= 0;
+        // The live world normally replaces backdrop pixels. During a wipe those
+        // pixels hide the world. Use the same placed image as display captures
+        // so that both the center and the sides respect the window masks.
+        const bool wipe = extend && show3D && grabbed &&
+            (((a.dispcnt & 0x2000) && wipeRows[0][0].active) ||
+             ((a.dispcnt & 0x4000) && wipeRows[0][1].active));
+        // The exclusive 255 boundary is still used by the raw DS image.
+        auto fullWipeRow = [&](int y) {
+            return wipe && (a.dispcnt & 0xE000) == 0x2000 && wipeRows[0][0].h[y] == 255;
+        };
+        const bool capWideNow = wipe || shownBank >= 0 || bgBank[2] >= 0 || bgBank[3] >= 0;
         if (extend && (capWideNow || capture))
         {
             if (grabbed) w3dSide.resize((size_t)192 * sw2);
@@ -717,8 +774,9 @@ struct View
             {
                 const uint8_t* src = grabbed ? world.rgba.data() + (size_t)(191 - y) * ww * 4 : nullptr;
                 const int row = a.topScreen ? 383 - y : 191 - y;
-                const uint32_t maskL = WindowMask(a, 0, y, ((size_t)row * 256) * 4);
-                const uint32_t maskR = WindowMask(a, 255, y, ((size_t)row * 256 + 255) * 4);
+                const uint32_t maskL = WindowMask(a, 0, 0, y, ((size_t)row * 256) * 4);
+                const int right = fullWipeRow(y) ? 254 : 255;
+                const uint32_t maskR = WindowMask(a, 0, right, y, ((size_t)row * 256 + right) * 4);
                 for (int k = 0; k < sw2; k++)
                 {
                     const size_t i = (size_t)y * sw2 + k;
@@ -818,6 +876,8 @@ struct View
                 std::copy(side, side + extend, row);
                 for (int x = 0; x < 256; x++) row[extend + x] = 0xFF000000u | px[0][y * 256 + x];
                 std::copy(side + extend, side + sw2, row + extend + 256);
+                if (fullWipeRow(y))
+                    row[extend + 255] = side[extend];
             }
             capImage = WideImage();
             capImage.pixels = capWide.data();

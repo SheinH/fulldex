@@ -373,6 +373,17 @@ def patch_fs_file_c(libntr_dir):
 # ---------------------------------------------------------------------------
 # Widescreen single layout + 3D projection/culling + G3 shader fog/alpha fix
 # ---------------------------------------------------------------------------
+def patch_g3_clip_w(path):
+    # Before truncation, reject only primitives wholly behind the eye. Masking
+    # negative W to 24 bits projects a miniature map during the encounter zoom.
+    insert_before(path, "    for(int i=0; i < numVerts; i++) {", """    bool behindEye = true;
+    for (int i = 0; i < numVerts; ++i)
+        if ((s32)mPolygonVerts[i].w > 0) behindEye = false;
+    if (behindEye) return;
+
+""", "bool behindEye")
+
+
 def patch_widescreen_single(libntr_dir):
     sch = os.path.join(libntr_dir, "include", "simulator", "config", "sim_config.h")
     patch_once(sch, "    SIM_CONFIG_SCREEN_LAYOUT_LARGE /* One large screen and one small screen next to it */\n} SIM_config_screen_layout_type;",
@@ -394,6 +405,7 @@ def patch_widescreen_single(libntr_dir):
                "                float denom = max(1e-6, fogDepthBoundary[foundIdx] - fogDepthBoundary[foundIdx-1]);\n"
                "                fogFactor = mix(fogDensity[foundIdx - 1], fogDensity[foundIdx], clamp((coords.z - fogDepthBoundary[foundIdx-1]) / denom, 0.0, 1.0));",
                "float denom = max(1e-6")
+    patch_g3_clip_w(os.path.join(libntr_dir, "libraries/sim/src/sim_g3_GlobalState.cpp"))
     for rel, old, new, mark in (
         ("libraries/sim/src/sim_g3_GlobalState.cpp",
          "        glVerts[i].x = screenX;\n        glVerts[i].y = screenY;",
