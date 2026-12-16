@@ -1,15 +1,5 @@
 #pragma once
 #include "bg_tasks.h"
-#if defined(SSR_PHONE) || defined(SSR_IOS)
-// (A phone's links and copied text: Add To Phone Home Screen, Sign In With Google.)
-#if __has_include(<SDL_misc.h>)
-#include <SDL_misc.h>
-#include <SDL_clipboard.h>
-#elif __has_include(<SDL2/SDL_misc.h>)
-#include <SDL2/SDL_misc.h>
-#include <SDL2/SDL_clipboard.h>
-#endif
-#endif
 #include "version.h"
 #include <pthread.h>
 #include <functional>
@@ -45,6 +35,16 @@
 #include <thread>
 #include <dirent.h>
 #include "ssr_os.h"
+#if defined(SSR_PHONE) || defined(SSR_IOS)
+// (A phone's links and copied text: Add To Phone Home Screen, Sign In With Google.)
+#if __has_include(<SDL_misc.h>)
+#include <SDL_misc.h>
+#include <SDL_clipboard.h>
+#elif __has_include(<SDL2/SDL_misc.h>)
+#include <SDL2/SDL_misc.h>
+#include <SDL2/SDL_clipboard.h>
+#endif
+#endif
 #include "gamecode.h"
 #include "romhacks.h"
 #include <sys/stat.h>

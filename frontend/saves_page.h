@@ -262,7 +262,7 @@ inline int SavesRows() { return (int)SavesRowIds().size(); }
 inline int SavesRowId(int row) { const std::vector<int> r = SavesRowIds(); return row >= 0 && row < (int)r.size() ? r[row] : -1; }
 inline bool SavesCanPick()
 {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(SSR_IOS)
     return true;
 #else
     return false;

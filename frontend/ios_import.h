@@ -5,7 +5,9 @@ enum
     IOS_PICK_ROMS = 0,     // Add ROMs: any number of files, each back as an SDL_DROPFILE (imported as a ROM opened with FullDex is)
     IOS_PICK_THEME = 1,    // Import A Theme: a .zip
     IOS_PICK_LOOK = 2,     // the launcher's Your Picture: from Photos
-    IOS_PICK_GAME_ART = 3, IOS_PICK_STATES_FOLDER = 4, IOS_PICK_CHEATS_FOLDER = 5, IOS_PICK_SETTINGS_FOLDER = 6, IOS_PICK_SAVES_FOLDER = 7, // a game's Change Picture > Import A Picture: from Photos
+    IOS_PICK_GAME_ART = 3, // a game's Change Picture > Import A Picture: from Photos
+    IOS_PICK_STATES_FOLDER = 4, IOS_PICK_CHEATS_FOLDER = 5, IOS_PICK_SETTINGS_FOLDER = 6, IOS_PICK_SAVES_FOLDER = 7, // Settings > Game List: a folder of one's own
+    IOS_PICK_SAVE_FILE = 8, // Manage Saves > Import Save > Choose A File...
 };
 // Shows the picker; false when it can't be shown. What is chosen comes back later, in the event loop.
 bool IosPick(int kind);

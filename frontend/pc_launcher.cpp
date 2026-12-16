@@ -2887,6 +2887,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 const std::string path = PickSaveFile(window);
                 if (!path.empty()) Launcher::SavesPick("#import:" + path);
 #endif
+#ifdef SSR_IOS
+                IosPick(IOS_PICK_SAVE_FILE); // (the save comes back as an IosPickEvent)
+#endif
             }
             else Launcher::SavesPick(pick);
             savesRequest();
@@ -3469,6 +3472,16 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     // (a folder of the player's own: used at once, as Android's; saves from the next start)
                     note = UseOwnFolder(fo, e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
                                           : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings", picked, games);
+                    any = SDL_PollEvent(&e);
+                    continue;
+                }
+                if (e.user.code == IOS_PICK_SAVE_FILE)
+                {
+                    // (Manage Saves > Import Save: the chosen file brought in for the game on that page; backed up first)
+                    Launcher::SavesPick("#import:" + picked);
+                    savesRequest();
+                    std::error_code rmSaveEc;
+                    std::filesystem::remove(std::filesystem::u8path(picked), rmSaveEc);
                     any = SDL_PollEvent(&e);
                     continue;
                 }
