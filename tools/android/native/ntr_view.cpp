@@ -606,6 +606,26 @@ struct View
         top.flags = presentationFlags.data();
     }
 
+    // After a skipped VBlank the battle's full-width sprite shutter can
+    // precede scene detection. The field renderer would remove pieces of
+    // its edge as stray sprites. Only extend a completely row-flat image.
+    bool SpriteShutter() const
+    {
+        bool covered = false;
+        for (int y = 0; y < 192; ++y)
+        {
+            const int i = y * 256;
+            if (px[0][i] != px[0][i + 255]) return false;
+            if (LayerClass(fl[0][i]) == LAYER_OBJ || LayerClass(fl[0][i + 255]) == LAYER_OBJ)
+                covered = true;
+        }
+        if (!covered) return false;
+        for (int i = 0; i < 256 * 192; i += 256)
+            for (int x = 1; x < 255; ++x)
+                if (px[0][i + x] != px[0][i]) return false;
+        return true;
+    }
+
     void PickScene(const MergedView& view, ScreenImage* screens)
     {
         const FdEngineLayers& a = eng[0];
@@ -865,13 +885,19 @@ struct View
         else if (strcmp(scene.name, "battle-submenu") && strcmp(scene.name, "summary") && strcmp(scene.name, "naming"))
             battleWide.Reset();
 
-        if (capWideNow && !battle && scene.wide && !scene.items.empty() && scene.items[0].screen == 0)
+        const bool shutter = !battle && !capWideNow && extend && haveWorld && scene.wide && SpriteShutter();
+        if ((capWideNow || shutter) && !battle && scene.wide && !scene.items.empty() && scene.items[0].screen == 0)
         {
             const int w = 256 + sw2;
             capWide.resize((size_t)w * 192);
             for (int y = 0; y < 192; y++)
             {
                 uint32_t* row = capWide.data() + (size_t)y * w;
+                if (shutter)
+                {
+                    std::fill_n(row, w, 0xFF000000u | px[0][y * 256]);
+                    continue;
+                }
                 const uint32_t* side = capSides.data() + (size_t)y * sw2;
                 std::copy(side, side + extend, row);
                 for (int x = 0; x < 256; x++) row[extend + x] = 0xFF000000u | px[0][y * 256 + x];
@@ -901,7 +927,7 @@ struct View
         saved.Load();
         haveLast = true;
         lastHaveWorld = haveWorld;
-        lastCapWideNow = capWideNow;
+        lastCapWideNow = capWideNow || shutter;
     }
 
     bool Touch(int x, int y, int winW, int winH, int& tx, int& ty)

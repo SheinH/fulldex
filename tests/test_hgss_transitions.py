@@ -102,6 +102,20 @@ int main() {
     v.ContinueShutter(e,top);
     assert(!top.pixels);
 
+    // The first presentation after skipped VBlanks can already contain
+    // the battle shutter while the scene picker still sees the field.
+    v.scene = {true,false};
+    std::fill(v.px[0].begin(), v.px[0].end(), 0);
+    std::fill_n(v.px[0].begin(), 183*256, 0x282838);
+    assert(!v.SpriteShutter()); // no sprite at either edge
+    v.fl[0][140*256+255] = LAYER_OBJ; // only the right edge is a sprite
+    assert(v.SpriteShutter());
+    v.px[0][140*256+128] = 1;
+    assert(!v.SpriteShutter()); // a real picture between matching edges
+    v.px[0][140*256+128] = 0x282838;
+    v.px[0][140*256+255] = 0;
+    assert(!v.SpriteShutter());
+
     Vertex verts[] = {{0xffffffff}, {0xfffffffe}, {0}, {1}};
     submit(verts,3);
     assert(!submitted && verts[0].w == 0xffffffff);
