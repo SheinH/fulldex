@@ -64,6 +64,44 @@ def _fail(msg):
     sys.exit(1)
 
 
+def patch_choice_cursors(tree, fail=None):
+    """Restore the overlapping DS cursor tables in the native assembly data."""
+    fail = fail or _fail
+    path = os.path.join(tree, "gensrc", "asm_data", "touchscreen_menu_data_raw.c")
+    if not os.path.isfile(path):
+        return
+    with open(path) as f:
+        source = f.read()
+    if "FULLDEX_CHOICE_CURSORS" in source:
+        return
+
+    # The DS labels point into the first record. The converter splits at each
+    # label and aligns each fragment separately. Give each label its own full
+    # view so the game's original stride works regardless of linker ordering.
+    for menu, fields, stride, records in (
+        ("YesNo", ("X", "Y"), 4, 2),       # two u16 coordinates
+        ("List", ("X", "Y", "Anim"), 3, 7 * 8),  # eight slots per list size
+    ):
+        prefix = "gTouchscreenChoiceMenu" + menu + "Cursor"
+        matches = [re.search(prefix + field + r"\[\d+\] = \{([^}]*)\};", source) for field in fields]
+        if not all(matches):
+            fail("missing cursor data for " + prefix)
+        parts = [re.findall(r"0x[0-9a-fA-F]{2}", m[1]) for m in matches]
+        width = stride // len(fields)
+        size = stride * records
+        data = sum(parts, [])
+        if len(data) != size or any(len(part) != width for part in parts[:-1]):
+            fail("unexpected cursor layout for " + prefix)
+        for i, (field, match) in enumerate(zip(fields, matches)):
+            view = data[i * width:]
+            rows = [", ".join(view[j:j + 12]) for j in range(0, len(view), 12)]
+            # C zero-initializes the unused tail of the last record.
+            body = ",\n    ".join(rows)
+            source = source.replace(match[0], f"{prefix}{field}[{size}] = {{\n    {body},\n}};")
+    with open(path, "w") as f:
+        f.write("/* FULLDEX_CHOICE_CURSORS */\n" + source)
+
+
 def patch_sound_heap(tree, fail=None):
     fail = fail or _fail
     p = os.path.join(tree, "src", "sound.c")
@@ -367,6 +405,7 @@ def patch_wipe_scanlines(tree, fail=None):
 
 def apply_all(tree, kit_dir=None, fail=None):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
+    patch_choice_cursors(tree, fail=fail)
     patch_sound_heap(tree, fail=fail)
     patch_clear_fast(tree, fail=fail)
     patch_fly_sprite(tree, fail=fail)
