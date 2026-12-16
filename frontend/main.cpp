@@ -6064,8 +6064,10 @@ int main(int argc, char** argv)
             // Choosing a move to forget for a new one (a TM, a level-up): the new move has a
             // panel of its own below the list and the details have a Cancel button under them,
             // both beyond the card's usual bottom edge.
-            const bool learning = moveDetails && (lpx[185 * 256 + 60] & 0xFFFFFF) == frame &&
-                (lpx[185 * 256 + 10] & 0xFFFFFF) == frame;
+            // The selection outline covers row 185 on the new move and Forget!
+            // button. The outer border at 186 stays visible in both states.
+            const bool learning = moveDetails && (lpx[186 * 256 + 60] & 0xFFFFFF) == frame &&
+                (lpx[186 * 256 + 10] & 0xFFFFFF) == frame;
             if (moveDetails)
                 lower.sw = 130; // the list and its right edge, not the details beside it
             if (learning)

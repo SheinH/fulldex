@@ -273,6 +273,12 @@ def _apps(tree):
             s = f.read()
         for m in _TEMPLATE.finditer(s):
             out.append((m.group(1), m.group(2), m.group(3), m.group(4), m.group(6) or "main"))
+    # The summary template is emitted from assembly outside src/. During
+    # evolution its parent battle still runs, so the layout needs the child
+    # callbacks even when the summary was not opened from the party menu.
+    summary = os.path.join(tree, "gensrc", "asm_data", "pokemon_summary_data_typed.c")
+    if os.path.isfile(summary) and not any(app[0] == "PokemonSummary" for app in out):
+        out.append(("PokemonSummary", "PokemonSummary_Init", "PokemonSummary_Main", "PokemonSummary_Exit", "main"))
     return out
 
 
@@ -365,15 +371,40 @@ def patch_watch(tree, fail=None):
         return changed
     with open(main_c, encoding="utf-8") as f:
         s = f.read()
+    original = s
+    table = ";".join("%s=%s" % (a[0], a[4]) for a in apps)
     if "FD_GameCode" not in s:
-        table = ";".join("%s=%s" % (a[0], a[4]) for a in apps)
         s = s.rstrip("\n") + ("\n\n/* %s: the game for FullDex's layouts, and each application's overlay */\n"
                               "const char *FD_GameCode(void) { return GAME_VERSION == VERSION_SOULSILVER ? \"IPGE\" : \"IPKE\"; }\n"
                               "const char *FD_AppSections(void) { return \"%s\"; }\n" % (WATCH_MARK, table))
+    else:
+        # Reused build trees already have a table from the previous build.
+        s = re.sub(r'const char \*FD_AppSections\(void\) \{ return "[^"]*"; \}',
+                   'const char *FD_AppSections(void) { return "%s"; }' % table, s)
+    if s != original:
         with open(main_c, "w", encoding="utf-8") as f:
             f.write(s)
         changed = True
     return changed
+
+
+def patch_summary_swap(tree, fail=None):
+    """Submit each animated portrait to libsim so the next draw starts clear."""
+    path = os.path.join(tree, "src", "pokemon_summary_scene.c")
+    if not os.path.isfile(path):
+        return
+    with open(path) as f:
+        source = f.read()
+    # Writing the register only updates a variable on SDK_PORT. The SDK
+    # command also signals the renderer. Manual sorting and Z encode 1.
+    old = "reg_G3_SWAP_BUFFERS = 1;"
+    new = "G3_SwapBuffers(GX_SORTMODE_MANUAL, GX_BUFFERMODE_Z);"
+    if new in source and old not in source:
+        return
+    if source.count(old) != 1:
+        (fail or _fail)("pokemon_summary_scene.c: expected one portrait buffer swap")
+    with open(path, "w") as f:
+        f.write(source.replace(old, new))
 
 
 def patch_wipe_scanlines(tree, fail=None):
@@ -406,6 +437,7 @@ def patch_wipe_scanlines(tree, fail=None):
 def apply_all(tree, kit_dir=None, fail=None):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
     patch_choice_cursors(tree, fail=fail)
+    patch_summary_swap(tree, fail=fail)
     patch_sound_heap(tree, fail=fail)
     patch_clear_fast(tree, fail=fail)
     patch_fly_sprite(tree, fail=fail)
