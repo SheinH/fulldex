@@ -49,6 +49,11 @@ if [ -n "${SSR_IOS_DS_KIT:-}" ]; then
     rm -rf "$HERE/build-ios-ds-kit"; mkdir -p "$HERE/build-ios-ds-kit"
     tar -xJf "$SSR_IOS_DS_KIT" -C "$HERE/build-ios-ds-kit"
     KITDS="$HERE/build-ios-ds-kit/ios-native-ds-kit"
+    # (FullDex's changes to the kit's host, until the kit carries them: tools/ios/native_ds/kit-patches)
+    for p in "$HERE"/tools/ios/native_ds/kit-patches/*.patch; do
+        [ -f "$p" ] || continue
+        patch -d "$KITDS" -p1 --forward < "$p" || fail "the native DS kit: $p does not apply"
+    done
 fi
 BW2_DECOMP=https://github.com/fuddlesworth/pokebw2.git
 BW2_COMMIT=753b3fd97683fc619bb98b52e7276afac3d5e32f
