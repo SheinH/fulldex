@@ -259,3 +259,108 @@ patch("libraries/sim/src/sim_main.cpp", "  FD_LaunchEnv(argc, argv); /* FULLDEX_
 patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL\n",
       "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL\n      #if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n"
       "      | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_BORDERLESS\n      #endif\n", "SDL_WINDOW_BORDERLESS")
+
+# --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
+# this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
+FDXPAUSE = r'''
+#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID) /* FULLDEX_PAUSE */
+#include <dlfcn.h>
+#include <mutex>
+typedef struct FdxMenuIn { int up, down, left, right, accept, back; int touch, tx, ty; int quit; } FdxMenuIn;
+typedef struct FdxMenuPlatform {
+  void *user; void (*input)(void *, FdxMenuIn *); void (*swap)(void *); unsigned window_fbo;
+  int (*fast)(void *, int); void (*reset)(void *); void (*quit)(void *); const char *a_name, *b_name;
+} FdxMenuPlatform;
+namespace SIM::GUI { SDL_Window *FdWindow(); }
+static std::mutex s_fdxMu;
+static FdxMenuIn s_fdxIn;                 // (what the screen, keys and controller did since the menu last asked)
+static int s_fdxW = 0, s_fdxH = 0;        // (the window's pixels, for a finger's place)
+static void FDX_Input(void *, FdxMenuIn *in) { std::lock_guard<std::mutex> l(s_fdxMu); *in = s_fdxIn; s_fdxIn = FdxMenuIn(); }
+static void FDX_Swap(void *) { SDL_GL_SwapWindow(SIM::GUI::FdWindow()); }
+static int FDX_Fast(void *, int set) { if (set >= 0) s_fdFfLock = set != 0; return s_fdFfLock ? 1 : 0; }
+static void FDX_Reset(void *) { g_fdRestartReq = 1; g_fdQuitReq = 1; }
+static void FDX_Quit(void *) { g_fdQuitReq = 1; }
+// An event while FullDex's menu is open (the game's thread polls them; the menu runs on the render thread).
+static void FD_FdxEvent(const SDL_Event *e) {
+  std::lock_guard<std::mutex> l(s_fdxMu);
+  FdxMenuIn &in = s_fdxIn;
+  switch (e->type) {
+  case SDL_FINGERDOWN: in.touch = 1; in.tx = (int)(e->tfinger.x * s_fdxW); in.ty = (int)(e->tfinger.y * s_fdxH); break;
+  case SDL_MOUSEBUTTONDOWN: if (e->button.which != SDL_TOUCH_MOUSEID) {
+      int ww = 0, wh = 0; SDL_GetWindowSize(SIM::GUI::FdWindow(), &ww, &wh);
+      if (ww > 0 && wh > 0) { in.touch = 1; in.tx = e->button.x * s_fdxW / ww; in.ty = e->button.y * s_fdxH / wh; } }
+    break;
+  case SDL_KEYDOWN:
+    switch (e->key.keysym.sym) {
+    case SDLK_UP: in.up = 1; break; case SDLK_DOWN: in.down = 1; break;
+    case SDLK_LEFT: in.left = 1; break; case SDLK_RIGHT: in.right = 1; break;
+    case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: case SDLK_x: in.accept = 1; break;
+    case SDLK_ESCAPE: case SDLK_BACKSPACE: case SDLK_AC_BACK: case SDLK_z: in.back = 1; break;
+    default: break; }
+    break;
+  case SDL_CONTROLLERBUTTONDOWN:
+    switch (e->cbutton.button) {
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: in.up = 1; break; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: in.down = 1; break;
+    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: in.left = 1; break; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: in.right = 1; break;
+    case SDL_CONTROLLER_BUTTON_A: in.accept = 1; break;
+    case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_START: case SDL_CONTROLLER_BUTTON_GUIDE: in.back = 1; break;
+    default: break; }
+    break;
+  case SDL_JOYHATMOTION:
+    if (e->jhat.value & SDL_HAT_UP) in.up = 1; if (e->jhat.value & SDL_HAT_DOWN) in.down = 1;
+    if (e->jhat.value & SDL_HAT_LEFT) in.left = 1; if (e->jhat.value & SDL_HAT_RIGHT) in.right = 1;
+    break;
+  case SDL_QUIT: in.quit = 1; break;
+  default: break;
+  }
+}
+// FullDex's menu over the game's last frame, until it is closed. false: the program has none (libntr's list then).
+static bool FD_FullDexMenu() {
+  typedef int (*RunFn)(int, int, const FdxMenuPlatform *, void *(*)(const char *));
+  typedef int (*IntFn)(const char *);
+  typedef int (*LockFn)(int);
+  static RunFn run = (RunFn)dlsym(RTLD_DEFAULT, "fdx_ntr_pause");
+  static IntFn setting = (IntFn)dlsym(RTLD_DEFAULT, "fdx_ntr_setting");
+  static LockFn lock = (LockFn)dlsym(RTLD_DEFAULT, "fdx_fast_lock");
+  if (!run || getenv("FULLDEX_NTR_MENU")) return false;
+  SDL_Window *win = SIM::GUI::FdWindow();
+  int w = 0, h = 0;
+  SDL_GL_GetDrawableSize(win, &w, &h);
+  if (w <= 0 || h <= 0) return false;
+  typedef void (*GetIv)(unsigned, int *);
+  static GetIv getIv = (GetIv)SDL_GL_GetProcAddress("glGetIntegerv");
+  int fbo = 0;
+  if (getIv) getIv(0x8CA6 /* GL_FRAMEBUFFER_BINDING */, &fbo);
+  { std::lock_guard<std::mutex> l(s_fdxMu); s_fdxW = w; s_fdxH = h; s_fdxIn = FdxMenuIn(); }
+  if (lock) lock(s_fdFfLock ? 1 : 0);
+  FdxMenuPlatform p = {};
+  p.input = FDX_Input; p.swap = FDX_Swap; p.window_fbo = (unsigned)fbo;
+  p.fast = FDX_Fast; p.reset = FDX_Reset; p.quit = FDX_Quit; p.a_name = "A"; p.b_name = "B";
+  run(w, h, &p, (void *(*)(const char *))SDL_GL_GetProcAddress);
+  if (lock) s_fdFfLock = lock(-1) != 0;
+  if (setting) {
+    const int fps = setting("fps60"), wide = setting("wide");
+    bool changed = false;
+    if (fps >= 0 && fps != g_fdInterpOn) { g_fdInterpOn = fps; changed = true; }
+    if (wide >= 0 && wide != s_fdWideWant) { s_fdWideWant = wide; changed = true; }
+    if (changed) FD_SaveIni();
+  }
+  FD_MenuSet(false);
+  return true;
+}
+#endif
+'''
+patch("libraries/sim/src/sim_gui.cpp", "static void FD_MenuDraw() {\n", FDXPAUSE + "static void FD_MenuDraw() {\n", "FULLDEX_PAUSE */")
+patch("libraries/sim/src/sim_gui.cpp", "  if (s_fdWideStart < 0) s_fdWideStart = s_fdWideWant = g_fdLayoutWide ? 1 : 0;\n",
+      "  if (s_fdWideStart < 0) s_fdWideStart = s_fdWideWant = g_fdLayoutWide ? 1 : 0;\n"
+      "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n  if (s_fdMenuOpen && FD_FullDexMenu()) return; /* FULLDEX_PAUSE: FullDex's own menu */\n#endif\n",
+      "FD_FullDexMenu()) return;")
+patch("libraries/sim/src/sim_gui.cpp", "    if (s_fdMenuOpen) { /* FULLDEX_MENU: the menu has the controller and the screen */\n",
+      "    if (s_fdMenuOpen) { /* FULLDEX_MENU: the menu has the controller and the screen */\n"
+      "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n        FD_FdxEvent(event); /* FULLDEX_PAUSE */\n#endif\n",
+      "FD_FdxEvent(event);")
+p = os.path.join(L, "libraries/sim/src/sim_gui.cpp")
+s = rd(p)
+if "SDL_Window *FdWindow() { return sWindow; }" not in s:
+    s += "\n#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID) /* FULLDEX_PAUSE: the window, for FullDex's menu */\nnamespace SIM::GUI { SDL_Window *FdWindow() { return sWindow; } }\n#endif\n"
+    wr(p, s); print("sim_gui.cpp: FullDex's pause menu")
