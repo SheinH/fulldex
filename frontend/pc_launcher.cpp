@@ -5345,7 +5345,7 @@ static int CopyOwnFolder(const std::string& from, const std::string& to, const s
             if (!fs::is_regular_file(status)) { why = "A FILE IS BLOCKED BY " + rel.u8string(); return -1; }
             continue;
         }
-        fs::copy_file(it->path(), dst, e);
+        FolderSet::CopyPlain(it->path(), dst, e);
         if (e) { why = "COULD NOT COPY " + rel.u8string(); return -1; }
         ++copied;
     }
