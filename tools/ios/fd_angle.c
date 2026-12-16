@@ -83,6 +83,7 @@ static int current;   // (the context is current)
 
 static void take_glad_shader_source(void);
 static void note_sdl_fbo(void);
+static void watch_app(void);
 static void note(const char *what, const char *text)
 {
     fprintf(stderr, "[gles] %s%s%s\n", what, text ? ": " : "", text ? text : "");
@@ -166,7 +167,7 @@ SDL_GLContext SDL_GL_CreateContext(SDL_Window *window)
         static SDL_GLContext (*f)(SDL_Window *);
         if (!f) f = (SDL_GLContext (*)(SDL_Window *))sdl("SDL_GL_CreateContext");
         SDL_GLContext c = f ? f(window) : NULL;
-        if (c) note_sdl_fbo();
+        if (c) { note_sdl_fbo(); watch_app(); }
         return c;
     }
     if (!dpy) {
@@ -491,6 +492,45 @@ void *SDL_GL_GetProcAddress(const char *proc)
 // renderbuffers of its own, and the present then failed (GL_INVALID_OPERATION), every frame black. The window's colour
 // renderbuffer is bound for the swap and the game's binding put back after it.)
 struct fd_wm { unsigned char v[3]; int sub; union { struct { void *w; unsigned int fb, cb, rfb; } uikit; unsigned char d[64]; } i; };
+// (Leaving the app: Android's SDL holds the game while it is away. On iOS the game ran on in the background, drawing
+// with OpenGL ES (which iOS does not allow: on a phone that ends the app) and laying the pause menu out on a window of no
+// size, which stopped it at once (ImGui: font size 0). Now, when the app is about to leave the foreground, the game's
+// main loop is held in its frame wait and its render thread at its next swap, after glFinish, until the app is back.)
+static volatile int bg_paused, bg_parked;
+static void fd_sleep_ms(int ms)
+{
+    static int (*us)(unsigned int);
+    if (!us) us = (int (*)(unsigned int))dlsym(RTLD_DEFAULT, "usleep");
+    if (us) us((unsigned int)ms * 1000u);
+}
+static int app_watch(void *data, void *event)
+{
+    (void)data;
+    const unsigned int type = *(const unsigned int *)event;
+    if (type == 0x103 /* SDL_APP_WILLENTERBACKGROUND */ && !bg_paused) {
+        bg_paused = 1;
+        for (int i = 0; i < 100 && !bg_parked; i++) fd_sleep_ms(3);   // (a frame being drawn reaches its swap)
+        note("app leaving the foreground: game held", bg_parked ? "render thread parked" : "render thread idle");
+    } else if (type == 0x106 /* SDL_APP_DIDENTERFOREGROUND */ && bg_paused) {
+        bg_paused = 0;
+        note("app back: game goes on", NULL);
+    }
+    return 1;
+}
+static void watch_app(void)
+{
+    static int done;
+    if (done) return;
+    void (*add)(int (*)(void *, void *), void *) = (void (*)(int (*)(void *, void *), void *))sdl("SDL_AddEventWatch");
+    if (add) { add(app_watch, NULL); done = 1; }
+}
+// (the window is never reported minimised to the game: Dear ImGui then lays out a window of no size)
+unsigned int SDL_GetWindowFlags(SDL_Window *window)
+{
+    static unsigned int (*f)(SDL_Window *);
+    if (!f) f = (unsigned int (*)(SDL_Window *))sdl("SDL_GetWindowFlags");
+    return f ? f(window) & ~0x40u /* SDL_WINDOW_MINIMIZED */ : 0;
+}
 // (libsim's game loop runs on the main thread and, once a frame, waits there for its render thread. While it waits the main
 // run loop never turns, so iOS never finishes putting the game's window up (the turn to landscape included) and touches never
 // come in: the screen stayed black. On the main thread the wait now lets the run loop turn between short waits.)
@@ -511,7 +551,10 @@ int SDL_SemWait(SDL_sem *sem)
     if (!(is_main && is_main() && run && mode)) return wait_timeout(sem, ~0u);
     for (;;) {
         const int r = wait_timeout(sem, 2);
-        if (r != 1 /* SDL_MUTEX_TIMEDOUT */) return r;
+        if (r != 1 /* SDL_MUTEX_TIMEDOUT */) {
+            while (bg_paused) run(*mode, 0.01, 1);   // (away: held here, the run loop turning, till the app is back)
+            return r;
+        }
         run(*mode, 0, 1);
     }
 }
@@ -536,6 +579,18 @@ static void eagl_swap(SDL_Window *window, void (*swap)(SDL_Window *))
 void SDL_GL_SwapWindow(SDL_Window *window)
 {
     if (choose() == 1) {
+        if (bg_paused) {
+            static int (*is_main)(void);
+            if (!is_main) is_main = (int (*)(void))dlsym(RTLD_DEFAULT, "pthread_main_np");
+            if (is_main && !is_main()) {
+                static void (*finish)(void);
+                if (!finish) finish = (void (*)(void))((void *(*)(const char *))sdl("SDL_GL_GetProcAddress"))("glFinish");
+                if (finish) finish();
+                bg_parked = 1;
+                while (bg_paused) fd_sleep_ms(10);
+                bg_parked = 0;
+            }
+        }
         static void (*f)(SDL_Window *);
         if (!f) f = (void (*)(SDL_Window *))sdl("SDL_GL_SwapWindow");
         take_glad_shader_source();
@@ -662,6 +717,14 @@ int SDL_PollEvent(SDL_Event *event)
     if (r && event && gl_window) {
         unsigned char *e = (unsigned char *)event;
         const unsigned int type = *(unsigned int *)e;
+#ifdef FD_TOUCH_LOG
+        if ((type >= 0x401 && type <= 0x402) || (type >= 0x700 && type <= 0x701)) {
+            char b[160];
+            if (type < 0x700) snprintf(b, sizeof b, "type %x x %d y %d k %.2f", type, *(int *)(e + 20), *(int *)(e + 24), window_scale(gl_window));
+            else snprintf(b, sizeof b, "type %x x %.3f y %.3f", type, *(float *)(e + 24), *(float *)(e + 28));
+            note("touch", b);
+        }
+#endif
         if (type >= 0x400 && type <= 0x402) {   // (mouse motion, button down and up: x and y at 20 and 24, motion's xrel and yrel at 28 and 32)
             const double k = window_scale(gl_window);
             if (k != 1) {
