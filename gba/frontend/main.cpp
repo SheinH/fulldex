@@ -5914,7 +5914,7 @@ struct App
         static long long testRepelAt = -2; static int testRepelSteps = 0;
         if (testRepelAt == -2) { testRepelAt = -1; if (const char* e = getenv("GBAW_TEST_REPEL")) { int a = -1; sscanf(e, "%d,%d", &a, &testRepelSteps); testRepelAt = a; } }
         if (testRepelAt >= 0 && (long long)gameFrames >= testRepelAt && items.SetRepelSteps(testRepelSteps))
-        { fprintf(stderr, "[test] repel steps %d at frame %lld\n", testRepelSteps, (long long)gameFrames); testRepelAt = -1; navRepelWas = testRepelSteps; }
+        { fprintf(stderr, "[test] repel steps %d at frame %lld, read back %d\n", testRepelSteps, (long long)gameFrames, items.RepelSteps()); testRepelAt = -1; navRepelWas = testRepelSteps; }
         if (gameFrames % 4 == 0 && items.Supported() && set.Get("repel_prompt") != "0" && set.Get("nav_style") != "off")
         {
             const int now = items.RepelSteps();

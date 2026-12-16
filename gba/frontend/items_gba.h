@@ -182,12 +182,22 @@ public:
     bool PicksMon(int id) const { return CanUse(id) && !IsRepel(id); }
     bool PicksMove(int id) const { return IsPpOneMove(id); }
 
-    // The Repel's steps left (VarGet of its variable; -1 when the game can't be asked now).
+    // The Repel's steps left, read from SaveBlock1's vars where the game's VarGet finds them (-1 when SaveBlock1 isn't
+    // there). Read, not VarGet: REPEL PROMPT asks every 4 frames, and calling the game steps its CPU between frames,
+    // which put a click in the sound each time (#374, #296, #271).
     int RepelSteps()
     {
-        if (!Supported() || !pk_game_call_safe(core)) return -1;
-        uint32_t r = 0;
-        return Call(fns->varGet, { (uint32_t)fns->repelVar }, &r) ? (int)(r & 0xFFFF) : -1;
+        if (!Supported()) return -1;
+        uint32_t sb = 0, vars = 0;
+        if (!VarsSite(&sb, &vars))
+        {
+            if (!pk_game_call_safe(core)) return -1;
+            uint32_t r = 0;
+            return Call(fns->varGet, { (uint32_t)fns->repelVar }, &r) ? (int)(r & 0xFFFF) : -1;
+        }
+        const uint32_t base = staticSave ? sb : core->busRead32(core, sb);
+        if (base < 0x02000000u || base >= 0x02040000u) return -1; // (not set up yet: the title screen, a new game)
+        return (int)(core->busRead16(core, base + vars + (uint32_t)(fns->repelVar - 0x4000) * 2) & 0xFFFF);
     }
     bool FieldFree() { return Gate() == USED; } // (on the field, the controls free: a Repel can be used now)
     bool SetRepelSteps(int steps) { return Supported() && pk_game_call_safe(core) && Call(fns->varSet, { (uint32_t)fns->repelVar, (uint32_t)steps }); }
@@ -386,6 +396,15 @@ private:
         else return false;
         if (sb) *sb = s;
         if (off) *off = o;
+        return true;
+    }
+    // Where VarGet's variables are: SaveBlock1 (as HatchSite) and its vars array's offset, from the decomps'
+    // include/global.h (pokeemerald 0x139C, pokefirered 0x1000, pokeruby 0x1340; VARS_START 0x4000 in all three).
+    bool VarsSite(uint32_t* sb, uint32_t* vars) const
+    {
+        if (!HatchSite(sb, nullptr)) return false;
+        const std::string n = fns->name;
+        *vars = n == "Emerald" ? 0x139Cu : (n == "FireRed" || n == "LeafGreen") ? 0x1000u : 0x1340u;
         return true;
     }
     uint32_t Mon(int slot) const { return fns->party + (uint32_t)slot * 100; }
