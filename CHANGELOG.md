@@ -1,6 +1,10 @@
 # Changelog
 
 
+## FullDex 2.0 (in progress)
+
+- **GBA ROM hacks start again instead of a white screen** (#381). Since 1.9.2, a GBA hack that none of FullDex's widescreen patches fit (Gaia, AshGray, Quetzal, Gold & Soul, Emerald Rogue and others) was given Pokemon Gold's Game Boy widescreen patch: it showed Gold's box art in the list and started to a white or black screen. A GBA game never takes a Game Boy patch now, so these hacks play at their own 4:3 as they did in 1.9.1, and FullDex looks at the GBA ROMs again once to put the list right.
+
 ## FullDex 1.9.3 (15 December 2026)
 
 - **Native DS Builder:** The launcher automatically downloads the repaired tools when building a game. Fixes Windows and Linux builds for this PC and for Switch.

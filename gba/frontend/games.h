@@ -195,6 +195,17 @@ inline bool IsPatchFile(const std::string& n)
 #endif
 }
 
+// A patch that can be put on a ROM by how it fits: one with a .safety list to check. The Game Boy
+// games' wide patches have none (each is for one cartridge, chosen by its SHA-1 in gb_wide.h), and
+// an empty list "fits" anything: from 1.9.2 a GBA hack that fitted none of the GBA patches took
+// gold-wide.ips (Gold's box art, then a white screen). A GBA ROM never takes a Game Boy patch.
+inline bool PatchCanFit(const WidePatch& patch)
+{
+    for (const char* s = patch.safety; s && *s; s++)
+        if (*s != ' ' && *s != '\n' && *s != '\r' && *s != '\t') return true;
+    return false;
+}
+
 // Whether a ROM has everything a widescreen patch needs (its .safety list): the functions it
 // replaces and the tables it reads exactly as in the original game, the functions it calls
 // still there, and its space free. If not, `why` says what is in the way.
@@ -586,7 +597,7 @@ inline void Identify(Game& g, const std::vector<uint8_t>& rom)
     // A hack gets widescreen if it left alone everything a patch needs (whatever its code).
     std::string why;
     for (const WidePatch& p : kWidePatches)
-        if (PatchFits(rom, p, why))
+        if (PatchCanFit(p) && PatchFits(rom, p, why))
         {
             g.patch = p.name;
             g.colour = !strcmp(p.name, "emerald") || !strcmp(p.name, "emeraldlegacy") || !strcmp(p.name, "inclement") || !strcmp(p.name, "imperium") || !strncmp(p.name, "monomyth", 8) ? 0xFF2A6E50 : !strncmp(p.name, "leafgreen", 9) ? 0xFF3E7A34
@@ -600,6 +611,7 @@ inline void Identify(Game& g, const std::vector<uint8_t>& rom)
         int bestSame = 0;
         for (const WidePatch& p : kWidePatches)
         {
+            if (!PatchCanFit(p)) continue;
             int total = 0;
             const int same = PatchNearFit(rom, p, total);
             if (total >= 4 && same * 4 >= total * 3 && same > bestSame) best = &p, bestSame = same;
@@ -655,8 +667,9 @@ inline const std::string& ScanCacheVersion()
             for (const char* c = p.safety; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
         }
         char b[24];
-        // (6: Gold, Silver and Crystal known by their headers; a list made before took them as hacks.)
-        snprintf(b, sizeof b, "6-%08lx", h & 0xFFFFFFFFul);
+        // (6: Gold, Silver and Crystal known by their headers; a list made before took them as hacks.
+        // 7: a GBA hack no longer takes a Game Boy patch; lists from 1.9.2 and 1.9.3 gave some "gold".)
+        snprintf(b, sizeof b, "7-%08lx", h & 0xFFFFFFFFul);
         return std::string(b);
     }();
     return v;
