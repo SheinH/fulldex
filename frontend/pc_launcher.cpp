@@ -3466,8 +3466,13 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SAVES_FOLDER)
                 {
                     // (a folder of the player's own: used at once, as Android's; saves from the next start)
-                    note = UseOwnFolder(fo, e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
-                                          : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings", picked, games);
+                    const std::string kindName = e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
+                                               : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings";
+                    note = UseOwnFolder(fo, kindName, picked, games);
+                    fprintf(stderr, "[folders] %s folder chosen in Files (%s): %s\n", kindName.c_str(), picked.c_str(), note.c_str());
+                    // (what came of it, as the row's value: as the PC's picker shows it)
+                    if (page.selected >= 0 && page.selected < (int)page.items.size() && !page.items[page.selected].values.empty())
+                        page.items[page.selected].values[0].second = note;
                     any = SDL_PollEvent(&e);
                     continue;
                 }
