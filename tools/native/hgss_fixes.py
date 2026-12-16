@@ -338,6 +338,33 @@ def patch_watch(tree, fail=None):
     return changed
 
 
+def patch_wipe_scanlines(tree, fail=None):
+    """Publish the same latched rows the DS HBlank callback would read."""
+    path = os.path.join(tree, "src", "screen_fade_effects.c")
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        source = f.read()
+    if "FD_WipeRows" in source:
+        return
+    commit = "        memcpy(buffer->left, buffer->nextLeft, sizeof(buffer->left) + sizeof(buffer->right));"
+    release = "    ScreenWipeScanlines_FreeBuffer(scanlines);"
+    if source.count(commit) != 1 or source.count(release) != 1:
+        (fail or _fail)("screen_fade_effects.c: expected one wipe commit and release")
+        return
+    source = source.replace(commit, commit + """
+        if (FD_WipeRows)
+            FD_WipeRows(scanlines->screen, buffer->window, buffer->left, buffer->right);""")
+    source = source.replace(release, """    if (FD_WipeRows) {
+        for (int i = 0; i < scanlines->count; i++)
+            FD_WipeRows(scanlines->screen, scanlines->buffer[i].window, NULL, NULL);
+    }
+""" + release)
+    with open(path, "w") as f:
+        f.write("extern void FD_WipeRows(int, int, const short *, const short *) __attribute__((weak));\n")
+        f.write(source)
+
+
 def apply_all(tree, kit_dir=None, fail=None):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
     patch_sound_heap(tree, fail=fail)
@@ -347,6 +374,7 @@ def apply_all(tree, kit_dir=None, fail=None):
         patch_wm_buffers(tree, kit_dir, fail=fail)
     patch_bg_scr_guard(tree, fail=fail)
     patch_bg_char_guard(tree, fail=fail)
+    patch_wipe_scanlines(tree, fail=fail)
     if patch_watch(tree, fail=fail):
         print("hgss fixes: the functions FullDex's single-screen layouts watch", flush=True)
 

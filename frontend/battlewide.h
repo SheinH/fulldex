@@ -397,9 +397,18 @@ public:
         Back.assign((size_t)outW * 192, 0);
         BackPrio.assign((size_t)outW * 192, 4);
         // Where the wild Pokémon's platform is while it is a sprite (as it slides in).
+        const bool use3D = world && world->pixels && !world->placed && world->w > 0 && (dispcnt & 0x100) && (dispcnt & 8) && (shown & 1);
         int entryShift = 0;
         bool platformEntering = false;
         int platformCenter = -512;
+        const unsigned now = GrabFrame.load(std::memory_order_relaxed);
+        const int steps = !Counted ? 1 : now < LastFrame ? 0 : (int)std::min<unsigned>(now - LastFrame, 60);
+        Counted = true;
+        LastFrame = now;
+        Calls += steps;
+        bool trainerEntry = false, enemyRelease = false;
+        const bool opened = Opened.load(std::memory_order_relaxed);
+        int partyIcons[192] = {};
         Boxes.clear();
         auto outIndex = [&](int x, int y) { return y * outW + x + extend; };
         {
@@ -418,12 +427,26 @@ public:
                 if (y + h > 256) y -= 256;
                 return y + h / 2 < 100;
             };
-            if (!Opened)
             {
                 int left = 256, right = -256;
+                bool playerWaiting = false, playerParty = false;
                 for (int o = 0; o < 128; o++)
                 {
                     const u16* a = &oam[o * 4];
+                    const int y = a[0] & 255, priority = (a[2] >> 10) & 3;
+                    // The opposing trainer uses a 64x64 priority-2 sprite with smaller
+                    // pieces around it. Wild opponents instead use the 3D layer.
+                    if (!(a[0] & 0xC300) && y < 144)
+                    {
+                        const int size = a[1] >> 14;
+                        if (priority == 2 && size == 3)
+                        {
+                            if (y + 32 < 100) trainerEntry = true;
+                            else playerWaiting = true;
+                        }
+                        if (priority == 0 && size == 1 && ++partyIcons[y] == 6 && y >= EnemyBottom)
+                            playerParty = true;
+                    }
                     if (!upperPlatform(a[0], a[1], a[2])) continue;
                     int x = a[1] & 511;
                     if (x >= 256) x -= 512;
@@ -435,7 +458,22 @@ public:
                     // The game moves the platform from just beyond the left edge to EnemyX.
                     // Cover the extra width during that same slide, even if frames are skipped.
                     platformCenter = (left + right) / 2;
-                    platformEntering = C.wideEntry;
+                    // While the player is waiting to throw, only the opponent
+                    // uses 3D. Translate its release flash as a layer so its rays
+                    // cannot join the near platform into an attack stream.
+                    if (opened && playerWaiting && playerParty && !trainerEntry && use3D)
+                        for (int y = 0; y < 144 && !enemyRelease; y++)
+                            for (int x = 0; x < 128; x++)
+                            {
+                                const uint8_t f = top.flags[y * 256 + x];
+                                if (LayerClass(f) == LAYER_3D && (f & 31) < 31)
+                                {
+                                    enemyRelease = true;
+                                    break;
+                                }
+                            }
+                    platformEntering = !opened && (C.wideEntry || trainerEntry);
+                    if (enemyRelease) entryShift = extend;
                     if (platformEntering) entryShift = BattleEntryOffset(platformCenter, extend);
                 }
             }
@@ -447,11 +485,14 @@ public:
                 const bool affine = a0 & 0x100;
                 if ((a0 & 0x300) == 0x300) { sw *= 2; sh *= 2; }            // double-size rotation
                 int ox = a1 & 0x1FF, oy = a0 & 0xFF;
-                if (ox >= 256) ox -= 512;
+                // OBJ X wraps at 512. Keep sprites just beyond the right edge
+                // together when a trainer crosses it in either direction.
+                if (ox >= 256 + extend) ox -= 512;
                 if (oy + sh > 256) oy -= 256;
                 const int objPrio = (a2 >> 10) & 3;
                 const bool front = objPrio == 0;
-                if (platformEntering && upperPlatform(a0, a1, a2)) ox += entryShift;
+                if (entryShift && (upperPlatform(a0, a1, a2) ||
+                    ((trainerEntry || enemyRelease) && objPrio == 2 && oy + sh / 2 < 100))) ox += entryShift;
                 const int mode = (a0 >> 10) & 3;
                 const bool c256 = a0 & 0x2000;
                 if (mode == 2) continue;                                    // a window, not a picture
@@ -492,6 +533,13 @@ public:
         for (int side = 0; side < 2; side++)
         {
             Ghost& g = Ghosts[side];
+            // The far trainer already travels to the view edge. Replaying
+            // its last DS position would bring it back into view.
+            if (side == 1 && opened)
+            {
+                g.moving = g.seen = false;
+                continue;
+            }
             // The sprites across this edge, with those touching them.
             int x0 = 1 << 20, x1 = -(1 << 20), y0 = 1 << 20, y1 = -(1 << 20);
             for (const Box& b : Boxes)
@@ -517,7 +565,10 @@ public:
             {
                 // Seen: its picture, and how fast it is moving.
                 const float edgeX = side == 0 ? x0 : x1;
-                g.vel = g.seen ? 0.5f * g.vel + 0.5f * (edgeX - g.edge) : 0;
+                // Measure speed per vblank. A second render of the same
+                // capture contributes neither movement nor elapsed time.
+                if (!g.seen) g.vel = 0;
+                else if (steps) g.vel = 0.5f * g.vel + 0.5f * (edgeX - g.edge) / steps;
                 g.edge = edgeX;
                 g.seen = true;
                 g.moving = false;
@@ -547,7 +598,7 @@ public:
                 g.seen = false;
             if (g.moving)
             {
-                g.x += g.vel;
+                g.x += g.vel * steps;
                 if (side == 0 ? g.x + g.w <= -extend : g.x >= 256 + extend) g.moving = false;
             }
         }
@@ -558,18 +609,29 @@ public:
         // clear): the pixels beside the screen are asked for one after the other along a row,
         // so a tile's map entry and its row of pixels are read once instead of for each pixel.
         struct TileMemo { u32 mapAddr = ~0u; int sy = -1; u8 idx[8]; } tileMemo[4];
+        // Use the same terrain mapping while positioning individual sprites
+        // as after the slide. Otherwise the sky jumps when the layers change.
+        auto terrainX = [](int x, int shift) {
+            if (x <= EnemyGapLeft) return x;
+            if (x >= EnemyGapRight + shift) return x - shift;
+            constexpr int gap = EnemyGapRight - EnemyGapLeft;
+            return EnemyGapLeft + (x - EnemyGapLeft) * gap / (gap + shift);
+        };
+        const bool effectBg = nLayers > 0 && layers[nLayers - 1].emptyHalf >= 0;
+        int flatUpper = 0;
         auto layerPixel = [&](int x, int y, int& prio, bool& obj, bool ignoreSprite = false) -> uint32_t {
             uint32_t sprite = ignoreSprite ? 0 : Back[outIndex(x, y)];
             const int spritePrio = BackPrio[outIndex(x, y)];
             if ((x < 0 || x >= 256) && spritePrio > EdgePrio[y * 2 + (x >= 256)]) sprite = 0;
             obj = false;
-            if ((x < 0 || x >= 256) && RowFlat[y])
+            if ((x < 0 || x >= 256) && RowFlat[y] && (!sprite || flatUpper >= 120 || y >= 144))
             {
                 // A row the screen shows in one colour (see RowFlat) is that colour beside it,
                 // without the sprites the game keeps off the screen there.
                 prio = RowPrio[y];
                 return RowColour[y];
             }
+            if (entryShift && y < EnemyBottom && !effectBg) x = terrainX(x, entryShift);
             for (int i = 0; i <= nLayers; i++)
             {
                 if (sprite && (i == nLayers || layers[i].prio >= spritePrio))
@@ -644,7 +706,6 @@ public:
                 const uint8_t c = LayerClass(top.flags[y * 256 + (side ? 255 : 0)]);
                 if (c & 0x0F) EdgePrio[y * 2 + side] = C.bgcnt[__builtin_ctz(c)] & 3;
             }
-        int flatUpper = 0;
         for (int y = 0; y < 192; y++)
         {
             // In one colour, whatever draws it (in the opening a sprite in the same blue
@@ -665,11 +726,7 @@ public:
             if (y < 144) flatUpper++;
         }
 
-        // A move's effect in place of the battle's background (see Layer).
-        const bool effectBg = nLayers > 0 && layers[nLayers - 1].emptyHalf >= 0;
-
         // With the 3D layer (BG0) over them where it is in front.
-        const bool use3D = world && world->pixels && !world->placed && world->w > 0 && (dispcnt & 0x100) && (dispcnt & 8) && (shown & 1);
         const int prio3D = C.bgcnt[0] & 3;
         const float viewLeft = 128 - viewWidth / 2;
         auto bgPixel = [&](int x, int y, uint32_t* plain = nullptr) -> uint32_t {
@@ -696,7 +753,7 @@ public:
             // (A single flat sky stripe during an active battle must not clip 3D Pokémon sliding
             // in across the widescreen wings.)
             if ((x < 0 || x >= 256) && RowFlat[y] && (flatUpper >= 120 || y >= 144)) return c;
-            int wx = (int)((x + 0.5f - viewLeft) / viewWidth * world->w), wy = (int)((y + 0.5f) / 192 * world->h);
+            int wx = (int)((x - (enemyRelease ? extend : 0) + 0.5f - viewLeft) / viewWidth * world->w), wy = (int)((y + 0.5f) / 192 * world->h);
             if (wx < 0 || wx >= world->w || wy < 0 || wy >= world->h) return c;
             const uint32_t w3 = world->pixels[(size_t)wy * world->w + wx];
             const uint32_t a = w3 >> 24;
@@ -762,6 +819,12 @@ public:
                 }
             }
         }
+        // The six party icons fly apart during send-out. Keep the whole
+        // row with its bar even when individual balls no longer touch it.
+        for (int y = 0; y <= 192 - 16; y++)
+            if (partyIcons[y] == 6)
+                for (int i = y * 256; i < (y + 16) * 256; i++)
+                    if (hpPixel(i)) Label[i] = y < EnemyBottom ? 1 : 2;
         // Windows by an edge of the screen (an Ability's banner at the left, the stats after a
         // level up at the right; see Grab), with the sprites on them or against them (an icon,
         // the name over the stats of a Pokémon not in the battle, the HP box the stats cover):
@@ -850,16 +913,10 @@ public:
         for (int y = 0; y < 192; y++)
             if (Label[y * 256] && Label[y * 256] == Label[y * 256 + 255]) shift[Label[y * 256]] = false;
 
-        // While the two platforms are sprites, the trainer stays on the near one. The
-        // opponent and the grass crossing in front of both platforms share the 3D layer.
-        // Wide replay positions the opponent before drawing the grass over those sprites.
+        // The trainer sprites move with their platforms. For wild encounters
+        // wide replay moves the 3D opponent before drawing the grass over it.
         // Once the sweep ends, battle effects use the usual per-Pokémon placement.
-        const unsigned now = GrabFrame.load(std::memory_order_relaxed);
-        const int steps = !Counted ? 1 : now < LastFrame ? 0 : (int)std::min<unsigned>(now - LastFrame, 60);
-        Counted = true;
-        LastFrame = now;
-        Calls += steps;
-        if (C.wideEntry)
+        if (C.wideEntry || platformEntering)
         {
             if (platformEntering && entryShift == extend)
             {
@@ -879,7 +936,7 @@ public:
                 Glide = std::min(1.0f, Glide + steps / 20.0f);
         }
         if (Glide >= 1) Opened = true;
-        const int enemyShift = platformEntering ? 0 : (int)std::lround(extend * Glide);
+        const int enemyShift = platformEntering || enemyRelease ? 0 : (int)std::lround(extend * Glide);
 
         const int w = 256 + 2 * extend;
         // The picture as the screen shows it, continued beyond its edges; and where something
@@ -938,7 +995,7 @@ public:
                         row[x] = bgPixel(sx, y, enemyShift > 0 ? &plain[x] : nullptr);
                         computed = true;
                     }
-                    else if (platformEntering && entryShift && (LayerClass(top.flags[i]) & (layerMask | LAYER_OBJ | LAYER_3D)))
+                    else if (entryShift && (LayerClass(top.flags[i]) & (layerMask | LAYER_OBJ | LAYER_3D)))
                     {
                         row[x] = bgPixel(sx, y);
                     }
@@ -1219,10 +1276,7 @@ public:
                     Row.assign(row, row + w);
                     for (int sx = EnemyGapLeft; sx < 256 + extend; sx++)
                     {
-                        int from;
-                        if (sx >= EnemyGapRight + enemyShift) from = sx - enemyShift;
-                        else from = EnemyGapLeft + (sx - EnemyGapLeft) * (EnemyGapRight - EnemyGapLeft) / (EnemyGapRight - EnemyGapLeft + enemyShift);
-                        row[sx + extend] = Row[from + extend];
+                        row[sx + extend] = Row[terrainX(sx, enemyShift) + extend];
                     }
                     for (int x = 0; x < w; x++)
                         if (fg[x] && !move[x] && !bridge[x]) row[x] = pic[x];
