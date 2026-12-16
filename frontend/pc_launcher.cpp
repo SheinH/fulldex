@@ -3105,6 +3105,45 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         bool any = SDL_WaitEventTimeout(&e, inputWait);
         while (any)
         {
+#ifdef SSR_IOS
+            // (Back from iOS's pickers: a theme, Your Picture, a game's picture, a save, a folder. ROMs come as dropped files.
+            // First, before a menu or the settings page can pass the event by.)
+            if (e.type == IosPickEvent() && e.user.data1)
+            {
+                const std::string picked = (const char*)e.user.data1;
+                SDL_free(e.user.data1);
+                if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SAVES_FOLDER)
+                {
+                    // (a folder of the player's own: used at once, as Android's; saves from the next start)
+                    const std::string kindName = e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
+                                               : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings";
+                    note = UseOwnFolder(fo, kindName, picked, games);
+                    fprintf(stderr, "[folders] %s folder chosen in Files (%s): %s\n", kindName.c_str(), picked.c_str(), note.c_str());
+                    // (what came of it, as the row's value: as the PC's picker shows it)
+                    if (page.selected >= 0 && page.selected < (int)page.items.size() && !page.items[page.selected].values.empty())
+                        page.items[page.selected].values[0].second = note;
+                    any = SDL_PollEvent(&e);
+                    continue;
+                }
+                if (e.user.code == IOS_PICK_SAVE_FILE)
+                {
+                    // (Manage Saves > Import Save: the chosen file brought in for the game on that page; backed up first)
+                    Launcher::SavesPick("#import:" + picked);
+                    savesRequest();
+                    std::error_code rmSaveEc;
+                    std::filesystem::remove(std::filesystem::u8path(picked), rmSaveEc);
+                    any = SDL_PollEvent(&e);
+                    continue;
+                }
+                if (e.user.code == IOS_PICK_THEME) Launcher::ThemeImport(picked);
+                else if (e.user.code == IOS_PICK_LOOK) { if (!Launcher::LookAddPicture(picked)) note = "COULD NOT USE THAT PICTURE"; }
+                else if (e.user.code == IOS_PICK_GAME_ART && !iosArtRom.empty()) importPicture(iosArtRom, picked);
+                std::error_code rmEc;
+                if (e.user.code != IOS_PICK_THEME) std::filesystem::remove(std::filesystem::u8path(picked), rmEc); // (copied in by then)
+                any = SDL_PollEvent(&e); // (this loop's own next event, as the others here)
+                continue;
+            }
+#endif
             const bool rawMenu = modalMenuOpen();
             hadModalMenu |= rawMenu;
             int menuAction = -1;
@@ -3457,44 +3496,6 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 else if (pad && fullscreen && !pointerHidden) { SDL_ShowCursor(SDL_DISABLE); pointerHidden = true; }
                 else if (!fullscreen && pointerHidden) { SDL_ShowCursor(SDL_ENABLE); pointerHidden = false; }
             }
-#ifdef SSR_IOS
-            // (Back from iOS's pickers: a theme, Your Picture, a game's picture. ROMs come as dropped files.)
-            if (e.type == IosPickEvent() && e.user.data1)
-            {
-                const std::string picked = (const char*)e.user.data1;
-                SDL_free(e.user.data1);
-                if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SAVES_FOLDER)
-                {
-                    // (a folder of the player's own: used at once, as Android's; saves from the next start)
-                    const std::string kindName = e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
-                                               : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings";
-                    note = UseOwnFolder(fo, kindName, picked, games);
-                    fprintf(stderr, "[folders] %s folder chosen in Files (%s): %s\n", kindName.c_str(), picked.c_str(), note.c_str());
-                    // (what came of it, as the row's value: as the PC's picker shows it)
-                    if (page.selected >= 0 && page.selected < (int)page.items.size() && !page.items[page.selected].values.empty())
-                        page.items[page.selected].values[0].second = note;
-                    any = SDL_PollEvent(&e);
-                    continue;
-                }
-                if (e.user.code == IOS_PICK_SAVE_FILE)
-                {
-                    // (Manage Saves > Import Save: the chosen file brought in for the game on that page; backed up first)
-                    Launcher::SavesPick("#import:" + picked);
-                    savesRequest();
-                    std::error_code rmSaveEc;
-                    std::filesystem::remove(std::filesystem::u8path(picked), rmSaveEc);
-                    any = SDL_PollEvent(&e);
-                    continue;
-                }
-                if (e.user.code == IOS_PICK_THEME) Launcher::ThemeImport(picked);
-                else if (e.user.code == IOS_PICK_LOOK) { if (!Launcher::LookAddPicture(picked)) note = "COULD NOT USE THAT PICTURE"; }
-                else if (e.user.code == IOS_PICK_GAME_ART && !iosArtRom.empty()) importPicture(iosArtRom, picked);
-                std::error_code rmEc;
-                if (e.user.code != IOS_PICK_THEME) std::filesystem::remove(std::filesystem::u8path(picked), rmEc); // (copied in by then)
-                any = SDL_PollEvent(&e); // (this loop's own next event, as the others here)
-                continue;
-            }
-#endif
             switch (e.type)
             {
             case SDL_QUIT:
