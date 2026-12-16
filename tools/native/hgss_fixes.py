@@ -18,6 +18,8 @@ These fixes apply to both clean HeartGold / SoulSilver builds and ROM hacks:
     "appmain:<Name>") and of every function of the overlays the layouts look at ("sec:<Name>"), FD_GameCode and
     FD_AppSections (a weak FD_Watch: a kit's simulator from before the layouts has none, and the game still plays).
 """
+import ast
+import operator
 import os
 import re
 import sys
@@ -123,6 +125,40 @@ def patch_fly_sprite(tree, fail=None):
     print("field_move_cut_in.c: delete Fly monSprite before freeing resources", flush=True)
 
 
+_INT_UNOPS = {ast.UAdd: operator.pos, ast.USub: operator.neg, ast.Invert: operator.invert}
+_INT_BINOPS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.FloorDiv: operator.floordiv, ast.Div: operator.floordiv, ast.Mod: operator.mod,
+    ast.LShift: operator.lshift, ast.RShift: operator.rshift,
+    ast.BitOr: operator.or_, ast.BitAnd: operator.and_, ast.BitXor: operator.xor,
+}
+_C_INT_SUFFIX = re.compile(r"\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+)[uUlL]+\b")
+
+
+def _parse_c_int_expr(expr, env=None):
+    """Safely evaluate a C integer constant expression without eval()."""
+    s = re.sub(r"/\*.*?\*/", "", expr, flags=re.S)
+    s = re.sub(r"//.*", "", s).strip()
+    s = _C_INT_SUFFIX.sub(r"\1", s)
+    if not s:
+        raise ValueError("empty integer expression")
+    tree = ast.parse(s, mode="eval")
+    env = env or {}
+
+    def walk(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in env:
+            return env[node.id]
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _INT_UNOPS:
+            return _INT_UNOPS[type(node.op)](walk(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in _INT_BINOPS:
+            return _INT_BINOPS[type(node.op)](walk(node.left), walk(node.right))
+        raise ValueError("unsupported C integer expression: %r" % expr)
+
+    return walk(tree.body)
+
+
 def _kit_wm_buf_size(kit_dir):
     wm_h = os.path.join(kit_dir, "inc", "subprojects", "libntr", "include", "nitro", "wm", "common", "wm.h")
     if not os.path.exists(wm_h):
@@ -137,7 +173,10 @@ def _kit_wm_buf_size(kit_dir):
     for line in native.splitlines():
         f = line.split(None, 2)
         if len(f) == 3 and f[0] == "#define":
-            vals[f[1]] = eval(f[2], {})
+            try:
+                vals[f[1]] = _parse_c_int_expr(f[2], vals)
+            except (SyntaxError, ValueError):
+                pass
     size = (
         vals.get("WM_ARM9WM_BUF_SIZE", 0)
         + vals.get("WM_ARM7WM_BUF_SIZE", 0)

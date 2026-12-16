@@ -111,7 +111,7 @@
  extern "C" float fdx_audio_gain(int fast)
 --- a/sdl.c
 +++ b/sdl.c
-@@ -714,5 +714,28 @@
+@@ -714,5 +714,32 @@
  /* FullDex's pause menu (host/fdx_menu.cpp): Escape, the pad's Guide, Start and Back together, or
   * Start alone when START BUTTON is PAUSE MENU, as FullDex on a PC. */
 +extern void fd_android_pace(uint64_t now);
@@ -132,15 +132,19 @@
 +    fd_android_pace(now);
 +    frames++;
 +    if (now - sample_start >= 2000000000ull) {
-+        fprintf(stderr, "[playback] %.1f game frames/s, %.1f swaps/s\n",
-+                frames * 1e9 / (now - sample_start), swaps * 1e9 / (now - sample_start));
++        static int log_on = -1;
++        if (log_on < 0) log_on = getenv("FULLDEX_PLAYBACK_LOG") != NULL;
++        if (log_on) {
++            fprintf(stderr, "[playback] %.1f game frames/s, %.1f swaps/s\n",
++                    frames * 1e9 / (now - sample_start), swaps * 1e9 / (now - sample_start));
++        }
 +        frames = swaps = 0;
 +        sample_start = now;
 +    }
 +}
  static SDL_Window *g_fdx_menu_win;
 
-@@ -788,4 +811,15 @@
+@@ -788,4 +815,15 @@
          return;
      }
 +    if (ev->type == SDL_EVENT_WINDOW_FOCUS_LOST || ev->type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
@@ -156,7 +160,7 @@
 +    }
      if (ev->type == SDL_EVENT_KEY_DOWN && ev->key.scancode == SDL_SCANCODE_ESCAPE && !ev->key.repeat) {
          g_fdx_menu_ask = 1;
-@@ -840,5 +874,9 @@
+@@ -840,5 +878,9 @@
      fdx_touch_reset();   /* (the menu takes the fingers: MENU's own let go there) */
  #endif
 +    fast_tap = fast_held = 0;
@@ -166,13 +170,13 @@
 +    fd_android_focus(1);
  #ifdef FDX_TOUCH_MOBILE
      fdx_touch_reset();
-@@ -887,4 +925,5 @@
+@@ -887,4 +929,5 @@
      }
  #ifdef FDX_TOUCH_MOBILE
 +    swaps++;
      fdx_touch_tick((SDL_Window *)handle_ptr(w));
  #endif
-@@ -935,8 +974,5 @@
+@@ -935,8 +978,5 @@
      }
  #ifdef FDX_TOUCH_MOBILE
 -    if (fdx_view_enabled() && fdx_touch_on() && k != NULL) {
@@ -182,7 +186,7 @@
 +    if (fdx_view_enabled() && k && n == SDL_SCANCODE_COUNT) {
          static bool keys[SDL_SCANCODE_COUNT];
          static const SDL_Scancode sc[12] = {
-@@ -944,36 +980,26 @@
+@@ -944,36 +984,28 @@
              SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RETURN, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT };
          const unsigned t = fdx_touch_held();
 -        const int fast = ((t >> 13) & 1u) || fdx_fast_lock(-1);
@@ -233,15 +237,17 @@
 +            sample_start = speed == 1 ? 0 : SDL_GetTicksNS();
 +        }
 +        fast_tap = 0;
-+        memcpy(keys, k, sizeof keys);
-+        for (int i = 0; i < 12; i++)
-+            if ((t >> i) & 1u) keys[sc[i]] = true;
-+        keys[SDL_SCANCODE_TAB] = speed != 1;
-+        keys[SDL_SCANCODE_LSHIFT] = speed != 1;
-+        return to_module(S_KEYS, keys, sizeof keys);
++        if ((t & 0x0FFFu) != 0 || speed != 1 || k[SDL_SCANCODE_TAB] || k[SDL_SCANCODE_LSHIFT]) {
++            memcpy(keys, k, sizeof keys);
++            for (int i = 0; i < 12; i++)
++                if ((t >> i) & 1u) keys[sc[i]] = true;
++            keys[SDL_SCANCODE_TAB] = speed != 1;
++            keys[SDL_SCANCODE_LSHIFT] = speed != 1;
++            return to_module(S_KEYS, keys, sizeof keys);
++        }
      }
  #endif
-@@ -1322,6 +1348,5 @@
+@@ -1322,6 +1354,5 @@
      /* FullDex's VOLUME and FAST FORWARD SOUND (the sound is 16-bit: engine/platform/platform.c) */
      if (fdx_view_enabled()) {
 -        const bool *keys = SDL_GetKeyboardState(NULL);
@@ -249,7 +255,7 @@
 +        const float gain = fdx_audio_gain(fdx_fast_now());
 
          if (gain < 0.999f) {
-@@ -1373,7 +1398,5 @@
+@@ -1373,7 +1404,5 @@
  int fdx_fast_now(void)
  {
 -    const bool *k = SDL_GetKeyboardState(NULL);

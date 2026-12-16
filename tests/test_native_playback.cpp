@@ -87,4 +87,30 @@ int main(int argc, char** argv)
         assert(now == 1000000000 + (speed ? 599ULL * (16600000 / speed) : 0));
         assert(clock.Deadline(now + 1000000000, 1) == now + 1000000000);
     }
+
+    // FDX_CONFIG env var honored, falling back to ../../../settings.cfg when unset/empty.
+    unsetenv("FDX_CONFIG");
+    assert(GlobalConfigPath() == "../../../settings.cfg");
+    setenv("FDX_CONFIG", "", 1);
+    assert(GlobalConfigPath() == "../../../settings.cfg");
+    const std::string fresh = std::string(argv[1]) + "/fresh_install/sub/settings.cfg";
+    setenv("FDX_CONFIG", fresh.c_str(), 1);
+    assert(GlobalConfigPath() == fresh);
+
+    // Fresh install: settings.cfg and its parent dir do not exist yet; Load() and Save() succeed.
+    Playback freshP;
+    assert(freshP.Load(fresh, ""));
+    freshP.fastButtonToggle = true;
+    freshP.fastSpeed = 3;
+    freshP.Input(true);
+    assert(freshP.fastLock);
+    // Toggling fast-forward defers disk write off the frame thread until Flush()/Pause().
+    assert(freshP.saveDirty);
+    assert(!std::filesystem::exists(fresh));
+    freshP.Pause(true);
+    assert(!freshP.saveDirty && !freshP.saveFailed);
+    assert(std::filesystem::exists(fresh));
+    Playback reloaded;
+    assert(reloaded.Load(fresh, "") && reloaded.fastLock && reloaded.fastButtonToggle && reloaded.fastSpeed == 3);
+    unsetenv("FDX_CONFIG");
 }

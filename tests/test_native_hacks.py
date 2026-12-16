@@ -129,6 +129,14 @@ class TestHgssFixes(unittest.TestCase):
             for rel, _ in self.hf.WM_BUFFERS:
                 self.assertIn("[0xF00]", _rd(os.path.join(tree, rel)))
 
+    def test_parse_c_int_expr_safe(self):
+        self.assertEqual(self.hf._parse_c_int_expr("0x400UL /* comment */"), 0x400)
+        self.assertEqual(self.hf._parse_c_int_expr("(WM_BASE + 0x100) * 2", {"WM_BASE": 0x200}), 0x600)
+        self.assertEqual(self.hf._parse_c_int_expr("1 << 11 // shift"), 2048)
+        for bad in ("__import__('os').system('true')", "open('/etc/passwd')", "1.5", "'str'"):
+            with self.assertRaises((ValueError, SyntaxError)):
+                self.hf._parse_c_int_expr(bad)
+
     def test_missing_anchor_calls_fail(self):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "src"))
@@ -343,6 +351,30 @@ class TestAndroidBuilderHelpers(unittest.TestCase):
             _wr(os.path.join(tree, self.pba.HACK_MARK), "rom deadbeef\n")
             with self.assertRaises(RuntimeError):
                 self.pba.apply_hack(tree, None)
+
+    def test_needs_rebuild_checks_depfile_headers(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "unit.c")
+            hdr = os.path.join(d, "inc", "my hdr.h")
+            obj = os.path.join(d, "unit.o")
+            dep = obj + ".d"
+            os.makedirs(os.path.dirname(hdr))
+            _wr(src, "int x;\n")
+            _wr(hdr, "#define X 1\n")
+            _wr(obj, "obj")
+            os.utime(src, (1000, 1000))
+            os.utime(hdr, (1000, 1000))
+            os.utime(obj, (2000, 2000))
+            # Missing depfile forces rebuild.
+            self.assertTrue(self.pba.needs_rebuild(obj, src, dep, d))
+            _wr(dep, "unit.o: unit.c \\\n  inc/my\\ hdr.h\n")
+            self.assertFalse(self.pba.needs_rebuild(obj, src, dep, d))
+            # Touching an included header triggers rebuild even when source mtime is unchanged.
+            os.utime(hdr, (3000, 3000))
+            self.assertTrue(self.pba.needs_rebuild(obj, src, dep, d))
+            # Missing dependency forces rebuild.
+            os.remove(hdr)
+            self.assertTrue(self.pba.needs_rebuild(obj, src, dep, d))
 
 
 if __name__ == "__main__":

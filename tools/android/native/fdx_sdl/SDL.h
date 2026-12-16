@@ -29,8 +29,8 @@ enum : GLenum {
     BLEND = 0x0BE2, ONE = 1, ZERO = 0, SRC_ALPHA = 0x0302, ONE_MINUS_SRC_ALPHA = 0x0303, FUNC_ADD = 0x8006,
     FRAMEBUFFER = 0x8D40, DRAW_FRAMEBUFFER = 0x8CA9, READ_FRAMEBUFFER = 0x8CA8, COLOR_ATTACHMENT0 = 0x8CE0,
     TRIANGLE_STRIP = 0x0005, TRIANGLES = 0x0004, VERTEX_SHADER = 0x8B31, FRAGMENT_SHADER = 0x8B30,
-    COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, UNPACK_ALIGNMENT = 0x0CF5, UNPACK_ROW_LENGTH = 0x0CF2,
-    COLOR_BUFFER_BIT = 0x4000, CURRENT_PROGRAM = 0x8B8D, VERTEX_ARRAY_BINDING = 0x85B5,
+    COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, PACK_ALIGNMENT = 0x0D05, UNPACK_ALIGNMENT = 0x0CF5, UNPACK_ROW_LENGTH = 0x0CF2,
+    COLOR_BUFFER_BIT = 0x4000, CURRENT_PROGRAM = 0x8B8D, VERTEX_ARRAY_BINDING = 0x85B5, COLOR_WRITEMASK = 0x0C23,
     ARRAY_BUFFER_BINDING = 0x8894, ARRAY_BUFFER = 0x8892, ACTIVE_TEXTURE = 0x84E0, TEXTURE_BINDING_2D = 0x8069,
     DRAW_FRAMEBUFFER_BINDING = 0x8CA6, READ_FRAMEBUFFER_BINDING = 0x8CAA, VIEWPORT = 0x0BA2, DEPTH_TEST = 0x0B71,
     CULL_FACE = 0x0B44, SCISSOR_TEST = 0x0C11, STENCIL_TEST = 0x0B90, VERSION = 0x1F02, BLEND_SRC_RGB = 0x80C9,
@@ -93,10 +93,61 @@ struct SDL_Renderer
     fdxgl::GLint uRect = -1, uUV = -1, uMode = -1, uColor = -1, uMod = -1, uTex = -1, uFillRects = -1, uFillColor = -1;
     bool failed = false, clipOn = false;
     SDL_Rect clip = {};
+    bool glFboValid = false, glVpValid = false, glProgValid = false, glVaoValid = false;
+    bool glBlendValid = false, glSamplerZero = false, glBlendPremul = false;
+    fdxgl::GLuint glFbo = 0, glProg = 0, glVao = 0;
+    int glVpW = 0, glVpH = 0, glMode = -1;
+    uint64_t glFboEpoch = 0;
+    SDL_BlendMode glBlend = SDL_BLENDMODE_NONE;
+    void ResetGlCache();
 };
 
 namespace fdxsdl {
 enum { FILL_BATCH = 128 };
+
+inline fdxgl::GLuint& BoundTex0() { static fdxgl::GLuint t = 0; return t; }
+inline bool& BoundTex0Valid() { static bool v = false; return v; }
+inline fdxgl::GLuint& ActiveTex() { static fdxgl::GLuint t = 0; return t; }
+inline bool& ActiveTexValid() { static bool v = false; return v; }
+inline uint64_t& FboEpoch() { static uint64_t e = 0; return e; }
+
+inline void BindTex0(fdxgl::GLuint tex)
+{
+    auto& g = fdxgl::gl();
+    if (!ActiveTexValid() || ActiveTex() != fdxgl::TEXTURE0)
+    {
+        g.ActiveTexture(fdxgl::TEXTURE0);
+        ActiveTex() = fdxgl::TEXTURE0;
+        ActiveTexValid() = true;
+    }
+    if (!BoundTex0Valid() || BoundTex0() != tex)
+    {
+        g.BindTexture(fdxgl::TEXTURE_2D, tex);
+        BoundTex0() = tex;
+        BoundTex0Valid() = true;
+    }
+}
+
+inline void UseProgram(SDL_Renderer* r, fdxgl::GLuint prog)
+{
+    if (!r->glProgValid || r->glProg != prog)
+    {
+        fdxgl::gl().UseProgram(prog);
+        r->glProg = prog;
+        r->glProgValid = true;
+        r->glMode = -1;
+    }
+}
+
+inline void BindVao(SDL_Renderer* r, fdxgl::GLuint vao)
+{
+    if (!r->glVaoValid || r->glVao != vao)
+    {
+        fdxgl::gl().BindVertexArray(vao);
+        r->glVao = vao;
+        r->glVaoValid = true;
+    }
+}
 
 inline fdxgl::GLuint Link(const char* vs, const char* fs)
 {
@@ -107,13 +158,18 @@ inline fdxgl::GLuint Link(const char* vs, const char* fs)
         g.CompileShader(s);
         return s;
     };
+    const fdxgl::GLuint v = compile(fdxgl::VERTEX_SHADER, vs);
+    const fdxgl::GLuint f = compile(fdxgl::FRAGMENT_SHADER, fs);
     const fdxgl::GLuint p = g.CreateProgram();
-    g.AttachShader(p, compile(fdxgl::VERTEX_SHADER, vs));
-    g.AttachShader(p, compile(fdxgl::FRAGMENT_SHADER, fs));
+    g.AttachShader(p, v);
+    g.AttachShader(p, f);
     g.LinkProgram(p);
+    g.DeleteShader(v);
+    g.DeleteShader(f);
     fdxgl::GLint ok = 0;
     g.GetProgramiv(p, fdxgl::LINK_STATUS, &ok);
-    return ok ? p : 0;
+    if (!ok) { g.DeleteProgram(p); return 0; }
+    return p;
 }
 
 inline bool Setup(SDL_Renderer* r)
@@ -137,6 +193,8 @@ inline bool Setup(SDL_Renderer* r)
     r->uColor = g.GetUniformLocation(r->prog, "uColor");
     r->uMod = g.GetUniformLocation(r->prog, "uMod");
     r->uTex = g.GetUniformLocation(r->prog, "uTex");
+    UseProgram(r, r->prog);
+    g.Uniform1i(r->uTex, 0);
     g.GenVertexArrays(1, &r->vao);
     r->fillProg = Link(
         (head + "uniform vec4 uRects[" + std::to_string(FILL_BATCH) + "];\n"
@@ -160,8 +218,12 @@ inline fdxgl::GLenum Factor(int f)
     return (f >= 1 && f <= 6) ? map[f] : fdxgl::ONE;
 }
 
-inline void Blend(SDL_BlendMode m, bool premul)
+inline void Blend(SDL_Renderer* r, SDL_BlendMode m, bool premul)
 {
+    if (r->glBlendValid && r->glBlend == m && (m != SDL_BLENDMODE_BLEND || r->glBlendPremul == premul)) return;
+    r->glBlendValid = true;
+    r->glBlend = m;
+    r->glBlendPremul = premul;
     auto& g = fdxgl::gl();
     if (m == SDL_BLENDMODE_NONE) { g.Disable(fdxgl::BLEND); return; }
     g.Enable(fdxgl::BLEND);
@@ -179,10 +241,23 @@ inline void Blend(SDL_BlendMode m, bool premul)
 inline void Target(SDL_Renderer* r, int& w, int& h)
 {
     auto& g = fdxgl::gl();
-    g.BindFramebuffer(fdxgl::FRAMEBUFFER, r->target ? r->target->fbo : r->windowFbo);
+    const fdxgl::GLuint fbo = r->target ? r->target->fbo : r->windowFbo;
     w = r->target ? r->target->w : r->outW;
     h = r->target ? r->target->h : r->outH;
-    g.Viewport(0, 0, w, h);
+    if (!r->glFboValid || r->glFboEpoch != FboEpoch() || r->glFbo != fbo)
+    {
+        g.BindFramebuffer(fdxgl::FRAMEBUFFER, fbo);
+        r->glFbo = fbo;
+        r->glFboValid = true;
+        r->glFboEpoch = FboEpoch();
+    }
+    if (!r->glVpValid || r->glVpW != w || r->glVpH != h)
+    {
+        g.Viewport(0, 0, w, h);
+        r->glVpW = w;
+        r->glVpH = h;
+        r->glVpValid = true;
+    }
 }
 
 inline void Rect(SDL_Renderer* r, float x, float y, float rw, float rh, int w, int h)
@@ -206,6 +281,14 @@ inline bool Clip(SDL_Renderer* r, SDL_Texture* t, bool hasSrc, SDL_Rect& src, bo
 }
 } // namespace fdxsdl
 
+inline void SDL_Renderer::ResetGlCache()
+{
+    glFboValid = glVpValid = glProgValid = glVaoValid = glBlendValid = glSamplerZero = false;
+    glMode = -1;
+    fdxsdl::BoundTex0Valid() = false;
+    fdxsdl::ActiveTexValid() = false;
+}
+
 inline SDL_BlendMode SDL_ComposeCustomBlendMode(SDL_BlendFactor sc, SDL_BlendFactor dc, SDL_BlendOperation co,
     SDL_BlendFactor sa, SDL_BlendFactor da, SDL_BlendOperation ao)
 {
@@ -221,8 +304,7 @@ inline SDL_Texture* SDL_CreateTexture(SDL_Renderer* r, Uint32, int access, int w
     t->swizzle = !t->isTarget;
     auto& g = fdxgl::gl();
     g.GenTextures(1, &t->tex);
-    g.ActiveTexture(fdxgl::TEXTURE0);
-    g.BindTexture(fdxgl::TEXTURE_2D, t->tex);
+    fdxsdl::BindTex0(t->tex);
     g.TexImage2D(fdxgl::TEXTURE_2D, 0, fdxgl::RGBA8, w, h, 0, fdxgl::RGBA, fdxgl::UNSIGNED_BYTE, nullptr);
     g.TexParameteri(fdxgl::TEXTURE_2D, fdxgl::TEXTURE_WRAP_S, fdxgl::CLAMP_TO_EDGE);
     g.TexParameteri(fdxgl::TEXTURE_2D, fdxgl::TEXTURE_WRAP_T, fdxgl::CLAMP_TO_EDGE);
@@ -233,6 +315,9 @@ inline SDL_Texture* SDL_CreateTexture(SDL_Renderer* r, Uint32, int access, int w
         g.GenFramebuffers(1, &t->fbo);
         g.BindFramebuffer(fdxgl::FRAMEBUFFER, t->fbo);
         g.FramebufferTexture2D(fdxgl::FRAMEBUFFER, fdxgl::COLOR_ATTACHMENT0, fdxgl::TEXTURE_2D, t->tex, 0);
+        r->glFbo = t->fbo;
+        r->glFboValid = true;
+        r->glFboEpoch = fdxsdl::FboEpoch();
     }
     return t;
 }
@@ -240,7 +325,8 @@ inline SDL_Texture* SDL_CreateTexture(SDL_Renderer* r, Uint32, int access, int w
 inline SDL_Texture* FdxSdl_WrapTexture(SDL_Texture* reuse, unsigned glTexture, int w, int h)
 {
     SDL_Texture* t = reuse ? reuse : new SDL_Texture();
-    t->tex = glTexture; t->w = w; t->h = h; t->filter = -1;
+    if (t->tex != glTexture || t->w != w || t->h != h) t->filter = -1;
+    t->tex = glTexture; t->w = w; t->h = h;
     t->own = t->swizzle = false;
     t->flipV = t->premul = true;
     return t;
@@ -250,7 +336,11 @@ inline void SDL_DestroyTexture(SDL_Texture* t)
 {
     if (!t) return;
     auto& g = fdxgl::gl();
-    if (t->own) { if (t->fbo) g.DeleteFramebuffers(1, &t->fbo); if (t->tex) g.DeleteTextures(1, &t->tex); }
+    if (t->own)
+    {
+        if (t->fbo) { g.DeleteFramebuffers(1, &t->fbo); ++fdxsdl::FboEpoch(); }
+        if (t->tex) { if (fdxsdl::BoundTex0Valid() && fdxsdl::BoundTex0() == t->tex) fdxsdl::BoundTex0Valid() = false; g.DeleteTextures(1, &t->tex); }
+    }
     delete t;
 }
 
@@ -258,8 +348,7 @@ inline int SDL_UpdateTexture(SDL_Texture* t, const SDL_Rect* rect, const void* p
 {
     if (!t || !pixels || !t->own || !t->tex) return -1;
     auto& g = fdxgl::gl();
-    g.ActiveTexture(fdxgl::TEXTURE0);
-    g.BindTexture(fdxgl::TEXTURE_2D, t->tex);
+    fdxsdl::BindTex0(t->tex);
     g.PixelStorei(fdxgl::UNPACK_ALIGNMENT, 4);
     g.PixelStorei(fdxgl::UNPACK_ROW_LENGTH, pitch / 4);
     g.TexSubImage2D(fdxgl::TEXTURE_2D, 0, rect ? rect->x : 0, rect ? rect->y : 0,
@@ -304,40 +393,56 @@ inline int SDL_RenderClear(SDL_Renderer* r)
 
 inline int SDL_RenderFillRects(SDL_Renderer* r, const SDL_Rect* rects, int n)
 {
+    if (n <= 0 || !rects) return 0;
     if (!fdxsdl::Setup(r)) return -1;
     auto& g = fdxgl::gl();
     int w, h;
     fdxsdl::Target(r, w, h);
-    fdxsdl::Blend(r->drawBlend, false);
+    fdxsdl::Blend(r, r->drawBlend, false);
+    auto clipRect = [&](const SDL_Rect& a, SDL_Rect& out) {
+        const int x0 = r->clipOn ? std::max(a.x, r->clip.x) : a.x;
+        const int y0 = r->clipOn ? std::max(a.y, r->clip.y) : a.y;
+        const int x1 = r->clipOn ? std::min(a.x + a.w, r->clip.x + r->clip.w) : (a.x + a.w);
+        const int y1 = r->clipOn ? std::min(a.y + a.h, r->clip.y + r->clip.h) : (a.y + a.h);
+        if (x1 <= x0 || y1 <= y0) return false;
+        out = { x0, y0, x1 - x0, y1 - y0 };
+        return true;
+    };
     if (n > 1 && r->fillProg)
     {
-        g.UseProgram(r->fillProg);
-        g.BindVertexArray(r->vao);
+        fdxsdl::UseProgram(r, r->fillProg);
+        fdxsdl::BindVao(r, r->vao);
         g.Uniform4f(r->uFillColor, r->color[0] / 255.0f, r->color[1] / 255.0f, r->color[2] / 255.0f, r->color[3] / 255.0f);
         float q[fdxsdl::FILL_BATCH * 4];
-        for (int i = 0; i < n;)
+        int count = 0;
+        auto flush = [&]() {
+            if (!count) return;
+            g.Uniform4fv(r->uFillRects, count, q);
+            g.DrawArrays(fdxgl::TRIANGLES, 0, count * 6);
+            count = 0;
+        };
+        for (int i = 0; i < n; i++)
         {
-            const int k = std::min(n - i, (int)fdxsdl::FILL_BATCH);
-            for (int j = 0; j < k; j++, i++)
-            {
-                const SDL_Rect& a = rects[i];
-                q[j * 4] = 2.0f * a.x / w - 1;
-                q[j * 4 + 2] = 2.0f * a.w / w;
-                q[j * 4 + 1] = r->target ? 2.0f * a.y / h - 1 : 1 - 2.0f * a.y / h;
-                q[j * 4 + 3] = r->target ? 2.0f * a.h / h : -2.0f * a.h / h;
-            }
-            g.Uniform4fv(r->uFillRects, k, q);
-            g.DrawArrays(fdxgl::TRIANGLES, 0, k * 6);
+            SDL_Rect a;
+            if (!clipRect(rects[i], a)) continue;
+            q[count * 4] = 2.0f * a.x / w - 1;
+            q[count * 4 + 2] = 2.0f * a.w / w;
+            q[count * 4 + 1] = r->target ? 2.0f * a.y / h - 1 : 1 - 2.0f * a.y / h;
+            q[count * 4 + 3] = r->target ? 2.0f * a.h / h : -2.0f * a.h / h;
+            if (++count == fdxsdl::FILL_BATCH) flush();
         }
+        flush();
         return 0;
     }
-    g.UseProgram(r->prog);
-    g.BindVertexArray(r->vao);
-    g.Uniform1i(r->uMode, 0);
+    fdxsdl::UseProgram(r, r->prog);
+    fdxsdl::BindVao(r, r->vao);
+    if (r->glMode != 0) { g.Uniform1i(r->uMode, 0); r->glMode = 0; }
     g.Uniform4f(r->uColor, r->color[0] / 255.0f, r->color[1] / 255.0f, r->color[2] / 255.0f, r->color[3] / 255.0f);
     for (int i = 0; i < n; i++)
     {
-        fdxsdl::Rect(r, (float)rects[i].x, (float)rects[i].y, (float)rects[i].w, (float)rects[i].h, w, h);
+        SDL_Rect a;
+        if (!clipRect(rects[i], a)) continue;
+        fdxsdl::Rect(r, (float)a.x, (float)a.y, (float)a.w, (float)a.h, w, h);
         g.DrawArrays(fdxgl::TRIANGLE_STRIP, 0, 4);
     }
     return 0;
@@ -361,21 +466,20 @@ inline int SDL_RenderCopyExF(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* sr
     auto& g = fdxgl::gl();
     int w, h;
     fdxsdl::Target(r, w, h);
-    g.UseProgram(r->prog);
-    g.BindVertexArray(r->vao);
-    g.ActiveTexture(fdxgl::TEXTURE0);
-    g.BindTexture(fdxgl::TEXTURE_2D, t->tex);
-    g.BindSampler(0, 0);
+    fdxsdl::UseProgram(r, r->prog);
+    fdxsdl::BindVao(r, r->vao);
+    fdxsdl::BindTex0(t->tex);
+    if (!r->glSamplerZero) { g.BindSampler(0, 0); r->glSamplerZero = true; }
     const int want = t->scale == SDL_ScaleModeNearest ? 0 : 1;
-    if (!t->own || t->filter != want)
+    if (t->filter != want)
     {
         const fdxgl::GLint f = want ? fdxgl::LINEAR : fdxgl::NEAREST;
         g.TexParameteri(fdxgl::TEXTURE_2D, fdxgl::TEXTURE_MIN_FILTER, f);
         g.TexParameteri(fdxgl::TEXTURE_2D, fdxgl::TEXTURE_MAG_FILTER, f);
-        if (t->own) t->filter = want;
+        t->filter = want;
     }
-    g.Uniform1i(r->uTex, 0);
-    g.Uniform1i(r->uMode, t->swizzle ? 1 : 2);
+    const int mode = t->swizzle ? 1 : 2;
+    if (r->glMode != mode) { g.Uniform1i(r->uMode, mode); r->glMode = mode; }
     g.Uniform3f(r->uMod, t->mod[0] / 255.0f, t->mod[1] / 255.0f, t->mod[2] / 255.0f);
     float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
     if (hasSrc) { u0 = (float)sr.x / t->w; u1 = (float)(sr.x + sr.w) / t->w; v0 = (float)sr.y / t->h; v1 = (float)(sr.y + sr.h) / t->h; }
@@ -383,7 +487,7 @@ inline int SDL_RenderCopyExF(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* sr
     if (flip & SDL_FLIP_HORIZONTAL) std::swap(u0, u1);
     if (flip & SDL_FLIP_VERTICAL) std::swap(v0, v1);
     g.Uniform4f(r->uUV, u0, v0, u1 - u0, v1 - v0);
-    fdxsdl::Blend(t->blend, t->premul);
+    fdxsdl::Blend(r, t->blend, t->premul);
     fdxsdl::Rect(r, hasDst ? dr.x : 0, hasDst ? dr.y : 0, hasDst ? dr.w : (float)w, hasDst ? dr.h : (float)h, w, h);
     g.DrawArrays(fdxgl::TRIANGLE_STRIP, 0, 4);
     return 0;
@@ -401,7 +505,8 @@ inline int SDL_RenderCopy(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, co
 struct FdxGlState
 {
     fdxgl::GLint prog, vao, abuf, tex, atex, dfb, rfb, vp[4], sampler, bsrc, bdst, bsrca, bdsta, beq, beqa;
-    fdxgl::GLboolean caps[5];
+    fdxgl::GLint packAlign, unpackAlign, unpackRowLen;
+    fdxgl::GLboolean caps[5], colorMask[4];
     static constexpr fdxgl::GLenum kCaps[5] = { fdxgl::BLEND, fdxgl::DEPTH_TEST, fdxgl::CULL_FACE, fdxgl::SCISSOR_TEST, fdxgl::STENCIL_TEST };
     void Save()
     {
@@ -422,6 +527,10 @@ struct FdxGlState
         g.GetIntegerv(fdxgl::BLEND_DST_ALPHA, &bdsta);
         g.GetIntegerv(fdxgl::BLEND_EQUATION_RGB, &beq);
         g.GetIntegerv(fdxgl::BLEND_EQUATION_ALPHA, &beqa);
+        g.GetIntegerv(fdxgl::PACK_ALIGNMENT, &packAlign);
+        g.GetIntegerv(fdxgl::UNPACK_ALIGNMENT, &unpackAlign);
+        g.GetIntegerv(fdxgl::UNPACK_ROW_LENGTH, &unpackRowLen);
+        g.GetBooleanv(fdxgl::COLOR_WRITEMASK, colorMask);
         for (int i = 0; i < 5; i++) caps[i] = g.IsEnabled(kCaps[i]);
     }
     void Load()
@@ -439,6 +548,12 @@ struct FdxGlState
         g.Viewport(vp[0], vp[1], vp[2], vp[3]);
         g.BlendFuncSeparate((fdxgl::GLenum)bsrc, (fdxgl::GLenum)bdst, (fdxgl::GLenum)bsrca, (fdxgl::GLenum)bdsta);
         g.BlendEquationSeparate((fdxgl::GLenum)beq, (fdxgl::GLenum)beqa);
+        g.PixelStorei(fdxgl::PACK_ALIGNMENT, packAlign);
+        g.PixelStorei(fdxgl::UNPACK_ALIGNMENT, unpackAlign);
+        g.PixelStorei(fdxgl::UNPACK_ROW_LENGTH, unpackRowLen);
+        g.ColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
         for (int i = 0; i < 5; i++) { if (caps[i]) g.Enable(kCaps[i]); else g.Disable(kCaps[i]); }
+        fdxsdl::BoundTex0Valid() = false;
+        fdxsdl::ActiveTexValid() = false;
     }
 };

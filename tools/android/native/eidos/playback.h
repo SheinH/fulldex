@@ -33,6 +33,7 @@ extern "C" void fd_android_focus(int active)
     p.focused = active;
     if (!active) {
         p.Input(false);
+        p.Flush();
         androidSpeed = 1;
         androidClock = {};
     }

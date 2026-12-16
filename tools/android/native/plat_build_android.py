@@ -218,6 +218,51 @@ def wide_kit(kit):
     return os.path.isfile(os.path.join(kit, "wide-kit"))
 
 
+def parse_depfile(dep):
+    """Parse a clang -MMD Makefile depfile into a list of prerequisite paths."""
+    with open(dep, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    text = text.replace("\\\r\n", " ").replace("\\\n", " ")
+    colon = text.find(":")
+    if colon < 0:
+        return None
+    rest = text[colon + 1:]
+    deps, cur, i, n = [], [], 0, len(rest)
+    while i < n:
+        ch = rest[i]
+        if ch == "\\" and i + 1 < n and rest[i + 1] in (" ", "\t", "#", "$"):
+            cur.append(rest[i + 1])
+            i += 2
+        elif ch in (" ", "\t", "\r", "\n"):
+            if cur:
+                deps.append("".join(cur))
+                cur = []
+            i += 1
+        else:
+            cur.append(ch)
+            i += 1
+    if cur:
+        deps.append("".join(cur))
+    return deps
+
+
+def needs_rebuild(obj, src, dep, cwd=None):
+    """Return True when obj must be rebuilt based on src and all headers recorded in dep."""
+    if not os.path.exists(obj) or not os.path.exists(dep):
+        return True
+    obj_mtime = os.path.getmtime(obj)
+    if not os.path.exists(src) or os.path.getmtime(src) >= obj_mtime:
+        return True
+    deps = parse_depfile(dep)
+    if deps is None:
+        return True
+    for d in deps:
+        p = d if os.path.isabs(d) or not cwd else os.path.join(cwd, d)
+        if not os.path.exists(p) or os.path.getmtime(p) >= obj_mtime:
+            return True
+    return False
+
+
 def compile_game(work, tree, kit, ndk, clang, jobs):
     step("compile")
     clangxx = os.path.join(os.path.dirname(clang), "clang++" + EXE)
@@ -233,15 +278,17 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
     key = hashlib.sha1(("\0".join("\0".join(f) for f, _ in sets) + "\0" + kit_inc_hash(kit) + "\0" + hk).encode()).hexdigest()[:10]
     out = os.path.join(work, "obj_android_" + key); os.makedirs(out, exist_ok=True)
     log = os.path.join(work, "compile_android.log")
+    build_cwd = os.path.join(tree, "build_nx")
     def one(item):
         k, rel = item
         src = rel if os.path.isabs(rel) else os.path.join(tree, rel)
         obj = os.path.join(out, os.path.basename(rel) if os.path.isabs(rel) else rel.replace("/", "_")) + ".o"
-        if os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src):
+        dep = obj + ".d"
+        if not needs_rebuild(obj, src, dep, build_cwd):
             return rel, 0, b"", obj
         cc = [clangxx, "-x", "c++", "-std=c++17", "-stdlib=libc++"] if rel.endswith(".cpp") else [clang]
         extra = ["-DLINK_PPWLOBBY", "-std=c99"] if src == glue else []
-        r = subprocess.run(cc + sets[k][0] + extra + ["-c", src, "-o", obj], cwd=os.path.join(tree, "build_nx"),
+        r = subprocess.run(cc + sets[k][0] + extra + ["-MMD", "-MF", dep, "-c", src, "-o", obj], cwd=build_cwd,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return rel, r.returncode, r.stdout, obj
     items = srcs + [(main, glue)]
@@ -257,9 +304,11 @@ def compile_game(work, tree, kit, ndk, clang, jobs):
         fail("the game's code did not compile (%d files, first %s), see %s" % (len(bad), bad[0], log))
     # the trainer AI's script: the C preprocessor over it, then the assembler
     ss = os.path.join(out, "trainer_ai_script.ss"); ai = os.path.join(out, "trainer_ai_script.o")
-    if not os.path.exists(ai):
+    ai_src = os.path.join(tree, "src", "battle", "trainer_ai", "script.s")
+    ai_dep = ai + ".d"
+    if needs_rebuild(ai, ai_src, ai_dep):
         inc = ["-I" + os.path.join(tree, d) for d in ("asm", "build_nx", "include")]
-        run([clang, TARGET, "-E", "-x", "c", "-D__ASSEMBLER__"] + inc + [os.path.join(tree, "src", "battle", "trainer_ai", "script.s"), "-o", ss], log)
+        run([clang, TARGET, "-E", "-x", "c", "-D__ASSEMBLER__", "-MMD", "-MF", ai_dep, "-MT", ai] + inc + [ai_src, "-o", ss], log)
         run([clang, TARGET, "-c", "-x", "assembler", ss, "-o", ai] + inc, log)
     return objs + [ai]
 

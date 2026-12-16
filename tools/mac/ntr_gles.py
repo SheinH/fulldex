@@ -27,9 +27,19 @@ GLES_H = r'''// simulator/sim_gles.h -- libntr on OpenGL ES 3.0 (SIM_GLES: FullD
 #define SIM_GLES_H
 #if defined(SIM_GLES)
 
-// (OpenGL ES 3.0 has no glProgramUniform*: the program made current for the call, then the one before again)
-#define SIM_GLES_ON(_p) GLint _c = 0; glGetIntegerv(GL_CURRENT_PROGRAM, &_c); if ((GLuint)_c != (_p)) glUseProgram(_p)
-#define SIM_GLES_OFF(_p) if ((GLuint)_c != (_p)) glUseProgram((GLuint)_c)
+// (OpenGL ES 3.0 has no glProgramUniform*: track the current program through glUseProgram to avoid per-uniform glGetIntegerv)
+#ifdef __cplusplus
+extern "C" {
+#endif
+__attribute__((weak)) GLuint g_sim_gles_prog = 0;
+#ifdef __cplusplus
+}
+#endif
+static inline void sim_gles_use_program(GLuint p) { g_sim_gles_prog = p; glad_glUseProgram(p); }
+#undef glUseProgram
+#define glUseProgram sim_gles_use_program
+#define SIM_GLES_ON(_p) GLuint _c = g_sim_gles_prog; if (_c != (_p)) glad_glUseProgram(_p)
+#define SIM_GLES_OFF(_p) if (_c != (_p)) glad_glUseProgram(_c)
 static inline void sim_gles_pu1i(GLuint p, GLint l, GLint v) { SIM_GLES_ON(p); glUniform1i(l, v); SIM_GLES_OFF(p); }
 static inline void sim_gles_pu1f(GLuint p, GLint l, GLfloat v) { SIM_GLES_ON(p); glUniform1f(l, v); SIM_GLES_OFF(p); }
 static inline void sim_gles_pu4f(GLuint p, GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { SIM_GLES_ON(p); glUniform4f(l, a, b, c, d); SIM_GLES_OFF(p); }

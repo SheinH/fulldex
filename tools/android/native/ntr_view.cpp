@@ -25,11 +25,11 @@
 extern "C" {
 void* SDL_GL_GetProcAddress(const char* proc);
 
-float g_fdWideScale = 1.0f;
-unsigned g_fdPlaybackEvents = 0;
 void* fdx_gl_proc(const char* name) { return SDL_GL_GetProcAddress(name); }
 __attribute__((weak)) int g_fdBattleTick, g_fdBattleSubTick, g_fdBattleInputTick, g_fdStartMenuOpen;
 }
+std::atomic<float> g_fdWideScale{1.0f};
+std::atomic<unsigned> g_fdPlaybackEvents{0};
 
 namespace {
 
@@ -255,30 +255,38 @@ void Compose(const FdEngineLayers& e, bool mainEngine, const uint32_t* w3d, uint
     else dispatch.template operator()<0>();
 }
 
-uint32_t SideColour(const FdEngineLayers& e, uint32_t w, const uint16_t bgPix[4], int edgeX, int y)
+struct SideContext
 {
-    const uint32_t dispcnt = e.dispcnt;
-    const bool bg3d = (dispcnt & 0x8) && (dispcnt & 0x100);
-    int prio[4], order[4];
-    BgOrder(e, prio, order);
-    const int row = e.topScreen ? 383 - y : 191 - y;
-    const uint32_t mask = WindowMask(e, edgeX, y, ((size_t)row * 256 + edgeX) * 4);
-    uint32_t v1 = Bgr555(e.backdrop), v2 = v1;
-    uint8_t f1 = 0x20, f2 = 0x20;
-    auto put = [&](uint32_t c, uint8_t f) { v2 = v1; f2 = f1; v1 = c; f1 = f; };
-    for (int i = 0; i < 4; i++)
+    uint32_t dispcnt;
+    bool bg3d;
+    int order[4];
+    uint32_t backdrop;
+    Effects fx;
+    explicit SideContext(const FdEngineLayers& e)
+        : dispcnt(e.dispcnt), bg3d((e.dispcnt & 0x8) && (e.dispcnt & 0x100)), backdrop(Bgr555(e.backdrop)), fx(e)
     {
-        const int b = order[i];
-        if (!(mask & (1 << b)) || !((dispcnt >> (8 + b)) & 1)) continue;
-        if (b == 0 && (dispcnt & 0x8))
-        {
-            if (bg3d && (w >> 24) > 25) put(w & 0xFFFFFF, (uint8_t)(0x40 | (((w >> 24) * 31 + 127) / 255)));
-        }
-        else if (bgPix[b] & 0x8000)
-            put(Bgr555(bgPix[b]), (uint8_t)(1 << b));
+        int prio[4];
+        BgOrder(e, prio, order);
     }
-    return Effects(e).Composite(mask, v1, f1, v2, f2);
-}
+    uint32_t Colour(uint32_t w, const uint16_t bgPix[4], uint32_t mask) const
+    {
+        uint32_t v1 = backdrop, v2 = v1;
+        uint8_t f1 = 0x20, f2 = 0x20;
+        auto put = [&](uint32_t c, uint8_t f) { v2 = v1; f2 = f1; v1 = c; f1 = f; };
+        for (int i = 0; i < 4; i++)
+        {
+            const int b = order[i];
+            if (!(mask & (1 << b)) || !((dispcnt >> (8 + b)) & 1)) continue;
+            if (b == 0 && (dispcnt & 0x8))
+            {
+                if (bg3d && (w >> 24) > 25) put(w & 0xFFFFFF, (uint8_t)(0x40 | (((w >> 24) * 31 + 127) / 255)));
+            }
+            else if (bgPix[b] & 0x8000)
+                put(Bgr555(bgPix[b]), (uint8_t)(1 << b));
+        }
+        return fx.Composite(mask, v1, f1, v2, f2);
+    }
+};
 
 // ---- display capture and VRAM display ----
 
@@ -404,7 +412,7 @@ struct View
     int sideExtend = 0;
     std::vector<uint32_t> w3dSide, preSide, capSides, capWide;
     WideImage capImage, battleImage, worldImage;
-    std::vector<uint8_t> fl[2], op[2];
+    std::vector<uint8_t> fl[2], op[2], cursorMask;
     World world;
     BattleWide battleWide;
     uint16_t lineScroll[192][4][2] = {};
@@ -521,9 +529,12 @@ struct View
         ntrView.battleSel = sel;
         if (sel < 0) return;
         const int X0 = x0 - 2, X1 = x1 + 2, Y0 = y0 - 2, Y1 = y1 + 2;
-        std::vector<uint8_t> mask(256 * 192, 0);
-        for (int y = std::max(Y0, 0); y <= std::min(Y1, 191); y++)
-            for (int x = std::max(X0, 0); x <= std::min(X1, 255); x++)
+        if (cursorMask.size() < 256 * 192) cursorMask.assign(256 * 192, 0);
+        uint8_t* mask = cursorMask.data();
+        const int minY = std::max(Y0, 0), maxY = std::min(Y1, 191);
+        const int minX = std::max(X0, 0), maxX = std::min(X1, 255);
+        for (int y = minY; y <= maxY; y++)
+            for (int x = minX; x <= maxX; x++)
             {
                 const int i = y * 256 + x;
                 if (!((x < X0 + 14 || x > X1 - 14) && (y < Y0 + 13 || y > Y1 - 13)) || LayerClass(f[i]) != LAYER_OBJ) continue;
@@ -532,11 +543,11 @@ struct View
                 mask[i] = (r >= 200 && g <= 40 && b <= 40) || (r >= 246 && g >= 246 && b >= 246);
             }
         for (int pass = 0; pass < 2; pass++)
-            for (int y = std::max(Y0, 0); y <= std::min(Y1, 191); y++)
+            for (int y = minY; y <= maxY; y++)
             {
                 const bool level = y < Y0 + 6 || y > Y1 - 6;
                 if (level != (pass == 1)) continue;
-                for (int x = std::max(X0, 0); x <= std::min(X1, 255); x++)
+                for (int x = minX; x <= maxX; x++)
                 {
                     if (!mask[y * 256 + x]) continue;
                     int sx = x, sy = y;
@@ -545,6 +556,8 @@ struct View
                     if (sx >= 0 && sx < 256 && sy >= 0 && sy < 192) { p[y * 256 + x] = p[sy * 256 + sx]; f[y * 256 + x] = f[sy * 256 + sx]; }
                 }
             }
+        for (int y = minY; y <= maxY; y++)
+            memset(mask + y * 256 + minX, 0, (size_t)(maxX - minX + 1));
     }
 
     void PickScene(const MergedView& view, ScreenImage* screens)
@@ -590,6 +603,7 @@ struct View
         g.ColorMask(1, 1, 1, 1);
         g.BindFramebuffer(fdxgl::FRAMEBUFFER, 0);
         g.Viewport(0, 0, winW, winH);
+        renderer.ResetGlCache();
         compositor->Draw(scene, screens, winW, winH, false, drawn, reuse);
     }
 
@@ -689,7 +703,8 @@ struct View
         const bool capWideNow = shownBank >= 0 || bgBank[2] >= 0 || bgBank[3] >= 0;
         if (extend && (capWideNow || capture))
         {
-            w3dSide.assign((size_t)192 * sw2, 0u);
+            if (grabbed) w3dSide.resize((size_t)192 * sw2);
+            else w3dSide.assign((size_t)192 * sw2, 0u);
             preSide.resize((size_t)192 * sw2);
             int cols[2 * 384];
             for (int k = 0; k < sw2 && grabbed; k++)
@@ -697,9 +712,13 @@ struct View
                 const int bx = k < extend ? k - extend : 256 + k - extend;
                 cols[k] = std::clamp((int)MergedWideX(view.originX + (bx + 0.5f) * view.unit, ww, winW, winH), 0, ww - 1);
             }
+            const SideContext sideCtx(a);
             for (int y = 0; y < 192; y++)
             {
                 const uint8_t* src = grabbed ? world.rgba.data() + (size_t)(191 - y) * ww * 4 : nullptr;
+                const int row = a.topScreen ? 383 - y : 191 - y;
+                const uint32_t maskL = WindowMask(a, 0, y, ((size_t)row * 256) * 4);
+                const uint32_t maskR = WindowMask(a, 255, y, ((size_t)row * 256 + 255) * 4);
                 for (int k = 0; k < sw2; k++)
                 {
                     const size_t i = (size_t)y * sw2 + k;
@@ -710,7 +729,7 @@ struct View
                     }
                     uint16_t bgPix[4] = {};
                     for (int b = 2; b < 4; b++) if (bgBank[b] >= 0) bgPix[b] = wideBank[bgBank[b]].side[i];
-                    preSide[i] = SideColour(a, w3dSide[i], bgPix, k < extend ? 0 : 255, y);
+                    preSide[i] = sideCtx.Colour(w3dSide[i], bgPix, k < extend ? maskL : maskR);
                 }
             }
             if (capWideNow)
@@ -749,7 +768,7 @@ struct View
                 const int captured = Capture(l, cap, pre.data(), grabbed ? w3d.data() : nullptr);
                 if (captured >= 0)
                 {
-                    g_fdCapturedBanks[captured] = 1;
+                    __atomic_store_n(&g_fdCapturedBanks[captured], 1, __ATOMIC_RELEASE);
                     CaptureSides(cap, captured, srcWide ? wideBank[srcBank].side.data() : nullptr, srcB ? srcEdge : nullptr);
                 }
                 if (*l.dispcapcnt == cap) *l.dispcapcnt = cap & ~0x80000000u;
@@ -855,7 +874,7 @@ View* TheView()
 extern "C" void FD_Watch(const char* name, int* slot)
 {
     FD_WatchImpl(name, slot);
-    if (*slot >= 0) g_fdPlaybackEvents |= g_playbackBit[*slot];
+    if (*slot >= 0) g_fdPlaybackEvents.fetch_or(g_playbackBit[*slot], std::memory_order_relaxed);
 }
 
 extern "C" int FD_ViewOn(void) { return TheView() ? 1 : 0; }

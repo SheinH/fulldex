@@ -397,17 +397,19 @@ def patch_widescreen_single(libntr_dir):
     for rel, old, new, mark in (
         ("libraries/sim/src/sim_g3_GlobalState.cpp",
          "        glVerts[i].x = screenX;\n        glVerts[i].y = screenY;",
-         "        glVerts[i].x = screenX / (g_fdWideScale > 1.0f ? g_fdWideScale : 1.0f);\n        glVerts[i].y = screenY;",
-         "screenX / (g_fdWideScale"),
+         "        const float fdWs = g_fdWideScale.load(std::memory_order_relaxed);\n"
+         "        glVerts[i].x = screenX / (fdWs > 1.0f ? fdWs : 1.0f);\n        glVerts[i].y = screenY;",
+         "screenX / (fdWs"),
         ("libraries/sim/src/sim_g3_CommandHandler.cpp",
          "    for(int i=0; i < 8; i++) {\n        calculateVtxFx(&cube[i][0], &cube[i][1], &cube[i][2], &cube[i][3]);\n    }",
-         "    const float ws = g_fdWideScale > 1.0f ? g_fdWideScale : 1.0f;\n"
+         "    const float fdWsRaw = g_fdWideScale.load(std::memory_order_relaxed);\n"
+         "    const float ws = fdWsRaw > 1.0f ? fdWsRaw : 1.0f;\n"
          "    for(int i=0; i < 8; i++) {\n        calculateVtxFx(&cube[i][0], &cube[i][1], &cube[i][2], &cube[i][3]);\n"
          "        if (ws > 1.0f) cube[i][0] = (fx32)((float)cube[i][0] / ws);\n    }",
          "cube[i][0] / ws"),
     ):
         fp = os.path.join(libntr_dir, rel)
-        insert_before(fp, "namespace SIM::G3 {\n", 'extern "C" float g_fdWideScale;\n', "g_fdWideScale")
+        insert_before(fp, "namespace SIM::G3 {\n", '#include <atomic>\nextern std::atomic<float> g_fdWideScale;\n', "extern std::atomic<float> g_fdWideScale;")
         patch_once(fp, old, new, mark)
 
 
@@ -581,19 +583,23 @@ static void FD_ControllerInput(FdPad *pad, int input, bool down) {
 SIM_MAIN_HELPERS = r"""
 #include "fd_view.h"
 #include "native_playback.h"
+#include <atomic>
 #include <errno.h>
 #include <time.h>
 #ifdef __ANDROID__
+#include <dlfcn.h>
 #include <pthread.h>
 #include <sched.h>
+#include <unistd.h>
 #endif
-static int s_fdG3Width = SIM_NDS_SCREEN_WIDTH, s_fdG3Scale = 1, s_fdViewNow = 0, s_fdRepeatVBlank = 0;
+static int s_fdG3Width = SIM_NDS_SCREEN_WIDTH, s_fdG3Scale = 1, s_fdViewNow = 0;
+static std::atomic<int> s_fdRepeatVBlank{0};
 static bool s_fdLate = false;
 static unsigned s_fdVBlankCount = 0;
 static u64 s_fdFfWindow = 0, s_fdFfShowDue = 0, s_fdFfVBlanks = 0, s_fdFfPictures = 0;
 extern "C" int FD_IsSingleLayout(void) { return s_SIM_config.screenLayout == SIM_CONFIG_SCREEN_LAYOUT_SINGLE ? 1 : 0; }
 extern "C" int FD_ViewDrawing(void) { return s_fdViewNow; }
-extern "C" void FD_RepeatNextVBlank(void) { s_fdRepeatVBlank = 1; }
+extern "C" void FD_RepeatNextVBlank(void) { s_fdRepeatVBlank.store(1, std::memory_order_release); }
 extern "C" unsigned FD_VBlankCount(void) { return s_fdVBlankCount; }
 extern "C" unsigned long long FD_Now(void) {
   struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
@@ -611,22 +617,45 @@ static bool FD_FastForwardShowPicture(u64 now, bool full, bool capture) {
   return true;
 }
 #ifdef __ANDROID__
-/* Keep the big CPU cluster at peak clock during normal-speed play when AAudio quiets the system. */
-static volatile int s_fdKeeperWant = 0;
-static volatile u64 s_fdKeeperTickNs = 0;
+/* Prefer Android ADPF (APerformanceHintManager) when available; legacy CPU-7 spin is opt-in via FULLDEX_CLOCK_KEEPER=1. */
+static std::atomic<int> s_fdKeeperWant{0};
+static std::atomic<uint64_t> s_fdKeeperTickNs{0};
 static void *FdClockKeeper(void *) {
   cpu_set_t set; CPU_ZERO(&set); CPU_SET(7, &set);
   if (sched_setaffinity(0, sizeof(set), &set) != 0) return nullptr;
   for (;;) {
-    if (!s_fdKeeperWant || FD_Now() - s_fdKeeperTickNs > 500000000ull) {
+    if (!s_fdKeeperWant.load(std::memory_order_relaxed) ||
+        FD_Now() - s_fdKeeperTickNs.load(std::memory_order_relaxed) > 500000000ull) {
       const struct timespec pause = {0, 20000000};
       nanosleep(&pause, nullptr);
     }
   }
 }
+typedef void *(*FdAdpfGetMgrFn)(void);
+typedef void *(*FdAdpfCreateFn)(void *, const int32_t *, size_t, int64_t);
+typedef int (*FdAdpfReportFn)(void *, int64_t);
+static void *s_fdAdpfSession = nullptr;
+static FdAdpfReportFn s_fdAdpfReport = nullptr;
+static bool s_fdKeeperUseSpin = false;
 static void FdStartClockKeeper(void) {
-  pthread_t t;
-  if (pthread_create(&t, nullptr, FdClockKeeper, nullptr) == 0) pthread_detach(t);
+  const char *env = getenv("FULLDEX_CLOCK_KEEPER");
+  if (env && !strcmp(env, "1")) {
+    s_fdKeeperUseSpin = true;
+    pthread_t t;
+    if (pthread_create(&t, nullptr, FdClockKeeper, nullptr) == 0) pthread_detach(t);
+    return;
+  }
+  void *lib = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
+  if (!lib) return;
+  auto getMgr = (FdAdpfGetMgrFn)dlsym(lib, "APerformanceHint_getManager");
+  auto create = (FdAdpfCreateFn)dlsym(lib, "APerformanceHint_createSession");
+  auto report = (FdAdpfReportFn)dlsym(lib, "APerformanceHint_reportActualWorkDuration");
+  if (!getMgr || !create || !report) return;
+  void *mgr = getMgr();
+  if (!mgr) return;
+  const int32_t tid = (int32_t)gettid();
+  s_fdAdpfSession = create(mgr, &tid, 1, 16666667ll);
+  if (s_fdAdpfSession) s_fdAdpfReport = report;
 }
 #endif
 """
@@ -650,7 +679,8 @@ def patch_sim_main_cpp(libntr_dir):
                "void SIM_SetInternalResolution(int internalRes) {\n"
                "  (void)internalRes;\n"
                "  s_fdG3Scale = s_SIM_config.internalResolutionScale > 0 ? s_SIM_config.internalResolutionScale : 1;\n"
-               "  s_fdG3Width = (int)(SIM_NDS_SCREEN_WIDTH * (g_fdWideScale > 1.0f ? g_fdWideScale : 1.0f) + 0.5f) * s_fdG3Scale;\n"
+               "  const float fdWs = g_fdWideScale.load(std::memory_order_relaxed);\n"
+               "  s_fdG3Width = (int)(SIM_NDS_SCREEN_WIDTH * (fdWs > 1.0f ? fdWs : 1.0f) + 0.5f) * s_fdG3Scale;\n"
                "  glBindTexture(GL_TEXTURE_2D, g3RenderTextureId);\n"
                "  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, s_fdG3Width, SIM_NDS_SCREEN_HEIGHT * 2 * s_fdG3Scale, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);\n"
                "  glBindRenderbuffer(GL_RENDERBUFFER, g3RenderBufferId);\n"
@@ -704,7 +734,7 @@ def patch_sim_main_cpp(libntr_dir):
     return;
   }
 """, "FD_ViewEngine(isSub, &fe);")
-    insert_before(p, "  if (isSub) {\n    memset(oam0sTex, 0, sizeof(oam0sTex));", """  if (s_fdViewNow) {
+    insert_before(p, "  if (isSub) {\n    memset(oam0sTex, 0, sizeof(oam0sTex));", """  if (s_fdViewNow) { /* FD_OAM_PARTIAL_CLEAR */
     const int fdTop = dispSel ? !isSub : isSub;
     const size_t fdHalf = (size_t)4 * SIM_NDS_SCREEN_WIDTH * SIM_NDS_SCREEN_HEIGHT;
     u8 *fdOam[4] = { isSub ? oam0sTex : oam0Tex, isSub ? oam1sTex : oam1Tex, isSub ? oam2sTex : oam2Tex, isSub ? oam3sTex : oam3Tex };
@@ -712,22 +742,22 @@ def patch_sim_main_cpp(libntr_dir):
     if (dispcnt & 0x8000) memset((isSub ? objWindowsTex : objWindowTex) + (fdTop ? fdHalf : 0), 0, fdHalf);
   } else """, "FD_OAM_PARTIAL_CLEAR")
     insert_before(p, "    // Scale the viewport to the correct aspect ratio and center it\n    switch (s_SIM_config.screenLayout) {",
-                  "    g_fdWideScale = 1.0f;\n", "g_fdWideScale = 1.0f;")
+                  "    g_fdWideScale.store(1.0f, std::memory_order_relaxed);\n", "g_fdWideScale.store(1.0f")
     insert_after(p, "    case SIM_CONFIG_SCREEN_LAYOUT_LARGE:\n      aspectRatio = 768.0f / 384.0f;\n      break;\n",
                  """    case SIM_CONFIG_SCREEN_LAYOUT_SINGLE:
       if (FD_ViewOn()) {
-        g_fdWideScale = FD_ViewWideScale(windowWidth, windowHeight);
+        g_fdWideScale.store(FD_ViewWideScale(windowWidth, windowHeight), std::memory_order_relaxed);
         aspectRatio = windowHeight > 0 ? (float)windowWidth / (float)windowHeight : (16.0f / 9.0f);
       } else { aspectRatio = 256.0f / 384.0f; }
       break;
 """, "FD_ViewWideScale(windowWidth, windowHeight)")
     insert_after(p, "    case SIM_CONFIG_SCREEN_LAYOUT_SINGLE:\n"
                  "      if (FD_ViewOn()) {\n"
-                 "        g_fdWideScale = FD_ViewWideScale(windowWidth, windowHeight);\n"
+                 "        g_fdWideScale.store(FD_ViewWideScale(windowWidth, windowHeight), std::memory_order_relaxed);\n"
                  "        aspectRatio = windowHeight > 0 ? (float)windowWidth / (float)windowHeight : (16.0f / 9.0f);\n"
                  "      } else { aspectRatio = 256.0f / 384.0f; }\n      break;\n    }\n",
                  """    {
-      int wantW = (int)(SIM_NDS_SCREEN_WIDTH * g_fdWideScale + 0.5f) * (s_SIM_config.internalResolutionScale > 0 ? s_SIM_config.internalResolutionScale : 1);
+      int wantW = (int)(SIM_NDS_SCREEN_WIDTH * g_fdWideScale.load(std::memory_order_relaxed) + 0.5f) * (s_SIM_config.internalResolutionScale > 0 ? s_SIM_config.internalResolutionScale : 1);
       if (wantW != s_fdG3Width || s_SIM_config.internalResolutionScale != s_fdG3Scale)
         SIM_SetInternalResolution(s_SIM_config.internalResolutionScale);
     }
@@ -771,8 +801,8 @@ def patch_sim_main_cpp(libntr_dir):
     static NativePlayback::SmartFast smart;
     const bool paused = SIM::GUI::IsGameLogicPaused();
     if (!paused) s_fdVBlankCount++;
-    const int fdSpeed = paused ? 1 : play.Speed(smart.Update(g_fdPlaybackEvents));
-    if (!paused) g_fdPlaybackEvents = 0;
+    const unsigned fdEvents = paused ? 0u : g_fdPlaybackEvents.exchange(0u, std::memory_order_relaxed);
+    const int fdSpeed = paused ? 1 : play.Speed(smart.Update(fdEvents));
     const bool fdFf = fdSpeed != 1;
     NativePlayback::gain.store(paused || (fdFf && play.ffMute) ? 0 : play.volume, std::memory_order_relaxed);
     if (fdFf != sFastForward) {
@@ -782,24 +812,24 @@ def patch_sim_main_cpp(libntr_dir):
               fdFf ? "on" : "off", fdSpeed, NativePlayback::gain.load());
     }
     const bool fdViewOn = s_SIM_config.screenLayout == SIM_CONFIG_SCREEN_LAYOUT_SINGLE && FD_ViewOn() && !paused;
+    const bool fdRepeatPending = s_fdRepeatVBlank.exchange(0, std::memory_order_acquire) != 0;
     bool fdFfSkip = false;
     if (fdFf) {
       const u64 fdFfNow = FD_Now();
       if (!s_fdFfWindow) s_fdFfWindow = s_fdFfShowDue = fdFfNow;
       s_fdFfVBlanks++;
-      if (fdViewOn && !FD_FastForwardShowPicture(fdFfNow, !s_fdRepeatVBlank, (s_reg_GX_DISPCAPCNT & 0x80000000u) != 0))
+      if (fdViewOn && !FD_FastForwardShowPicture(fdFfNow, !fdRepeatPending, (s_reg_GX_DISPCAPCNT & 0x80000000u) != 0))
         fdFfSkip = true;
     } else if (s_fdFfWindow) {
       s_fdFfWindow = s_fdFfShowDue = s_fdFfVBlanks = s_fdFfPictures = 0;
     }
-    const bool fdRepeat = !fdFf && s_fdRepeatVBlank && fdViewOn && FD_ViewRepeat(windowWidth, windowHeight);
-    s_fdRepeatVBlank = 0;
+    const bool fdRepeat = !fdFf && fdRepeatPending && fdViewOn && FD_ViewRepeat(windowWidth, windowHeight);
     const bool fdLateRepeat = fdRepeat && s_fdLate;
     if (!fdRepeat && !fdFfSkip) {
     if (s_SIM_config.screenLayout == SIM_CONFIG_SCREEN_LAYOUT_SINGLE && FD_ViewOn()) {
       FdClearLayers(0); FdClearLayers(1);
     } else {
-""", "    }\n", "fdLateRepeat")
+""", "    }\n", "const bool fdLateRepeat =")
     patch_once(p, "    SDL_GL_SwapWindow(window);\n\n    if(sChangeInternalResAfterRender) {",
                "    if (!fdFfSkip && !fdLateRepeat) SDL_GL_SwapWindow(window);\n\n    if(sChangeInternalResAfterRender) {",
                "if (!fdFfSkip && !fdLateRepeat)")
@@ -807,17 +837,25 @@ def patch_sim_main_cpp(libntr_dir):
     {
       static bool s_fdKeeperStarted = false;
       if (!s_fdKeeperStarted) { s_fdKeeperStarted = true; FdStartClockKeeper(); }
-      s_fdKeeperWant = (!sFastForward && !SIM::GUI::IsGameLogicPaused()) ? 1 : 0;
-      s_fdKeeperTickNs = (u64)curTime.tv_sec * 1000000000ull + (u64)curTime.tv_nsec;
+      const bool fdActive = !sFastForward && !SIM::GUI::IsGameLogicPaused();
+      if (s_fdKeeperUseSpin) {
+        s_fdKeeperWant.store(fdActive ? 1 : 0, std::memory_order_relaxed);
+        s_fdKeeperTickNs.store((uint64_t)curTime.tv_sec * 1000000000ull + (uint64_t)curTime.tv_nsec, std::memory_order_relaxed);
+      } else if (s_fdAdpfSession && s_fdAdpfReport && fdActive && frameNs > 0) {
+        s_fdAdpfReport(s_fdAdpfSession, (int64_t)frameNs);
+      }
     }
 #endif
 """, "FdStartClockKeeper()")
     insert_after(p, "    sFullFrameTime = frameNs;\n", """    if (s_fdFfWindow) {
       const u64 now = (u64)curTime.tv_sec * 1000000000ull + (u64)curTime.tv_nsec, el = now - s_fdFfWindow;
       if (el >= 2000000000ull) {
-        const double rate = (double)s_fdFfVBlanks * 1e9 / (double)el;
-        fprintf(stderr, "ff: %.0f game vblanks a second (%.2fx), %.1f pictures a second\\n",
-                rate, rate / 60.0, (double)s_fdFfPictures * 1e9 / (double)el);
+        static const bool fdFfLog = getenv("FULLDEX_PLAYBACK_LOG") != nullptr;
+        if (fdFfLog) {
+          const double rate = (double)s_fdFfVBlanks * 1e9 / (double)el;
+          fprintf(stderr, "ff: %.0f game vblanks a second (%.2fx), %.1f pictures a second\\n",
+                  rate, rate / 60.0, (double)s_fdFfPictures * 1e9 / (double)el);
+        }
         s_fdFfWindow = now; s_fdFfVBlanks = s_fdFfPictures = 0;
       }
     }
@@ -993,8 +1031,7 @@ unsigned char g_fdCapturedBanks[4];
 static void FdCapturedBanksToBg(void) {
   const u8 v[4] = { reg_GX_VRAMCNT_A, reg_GX_VRAMCNT_B, reg_GX_VRAMCNT_C, reg_GX_VRAMCNT_D };
   for (int n = 0; n < 4; n++) {
-    if (!g_fdCapturedBanks[n] || (v[n] & 0x87) == 0x80) continue;
-    g_fdCapturedBanks[n] = 0;
+    if ((v[n] & 0x87) == 0x80 || !__atomic_exchange_n(&g_fdCapturedBanks[n], 0, __ATOMIC_ACQ_REL)) continue;
     if ((v[n] & 0x87) == 0x81) memcpy(s_HW_BG_VRAM + ((v[n] >> 3) & 3) * 0x20000, s_HW_LCDC_VRAM + n * 0x20000, 0x20000);
   }
 }
@@ -1143,7 +1180,9 @@ u32 SIM_crc32buf(u8 *buf, size_t len) {
     insert_before(ncl, "                tempBuf = (u8*)(paletteDataOut[curPaletteDataOut]);\n",
                   "                if (paletteDataOutSize[curPaletteDataOut] < pBinBlk->blockHeader.size) {\n"
                   "                    u32 sz = pBinBlk->blockHeader.size < NCL_PALETTE_DATA_OUT_MAX_SIZE ? NCL_PALETTE_DATA_OUT_MAX_SIZE : pBinBlk->blockHeader.size;\n"
-                  "                    free(paletteDataOut[curPaletteDataOut]); paletteDataOut[curPaletteDataOut] = (u8 *)malloc(sz); paletteDataOutSize[curPaletteDataOut] = sz;\n                }\n",
+                  "                    u8 *nbuf = (u8 *)malloc(sz);\n"
+                  "                    if (!nbuf) return FALSE;\n"
+                  "                    free(paletteDataOut[curPaletteDataOut]); paletteDataOut[curPaletteDataOut] = nbuf; paletteDataOutSize[curPaletteDataOut] = sz;\n                }\n",
                   "paletteDataOutSize[curPaletteDataOut] <")
     defer = "#include <stdlib.h>\nstatic void *s_fdDefer[256]; static unsigned s_fdDeferAt;\nstatic void FdDeferFree(void *p) { free(s_fdDefer[s_fdDeferAt]); s_fdDefer[s_fdDeferAt] = p; s_fdDeferAt = (s_fdDeferAt + 1) & 255; }\n"
     for fn, sig, old, new in (

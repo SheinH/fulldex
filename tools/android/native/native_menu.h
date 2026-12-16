@@ -24,7 +24,9 @@ static Action page = Home;
 static std::vector<Action> actions;
 static std::string title;
 static bool dirty;
+static bool layoutDirty;
 static GLuint texture;
+static int texW, texH;
 
 static void Build(Action next, Action focus)
 {
@@ -33,6 +35,7 @@ static void Build(Action next, Action focus)
     auto& cfg = NativePlayback::Current();
     page = next;
     dirty = true;
+    layoutDirty = true;
     menu.items.clear();
     actions.clear();
     menu.style = page == Home ? 0 : page == Quit ? 2 : 1;
@@ -123,6 +126,9 @@ static void Open(bool open)
     } else {
         if (texture) glDeleteTextures(1, &texture);
         texture = 0;
+        texW = texH = 0;
+        dirty = false;
+        layoutDirty = false;
         canvas = Canvas{};
         menu = Menu{};
     }
@@ -130,7 +136,8 @@ static void Open(bool open)
 
 static void Input(MenuInput input, int x = -1, int y = -1)
 {
-    if (!menu.open || dirty) return;
+    if (!menu.open) return;
+    if (x >= 0 && layoutDirty) return;
     int sliderTap = -1, dir = 0;
     if (x >= 0) menu.Tap(x, y, input, sliderTap);
     dirty = true;
@@ -151,7 +158,7 @@ static void Input(MenuInput input, int x = -1, int y = -1)
         else Build(Settings, page);
         return;
     case Quit: Build(Quit, Back); return;
-    case ConfirmQuit: exit(0);
+    case ConfirmQuit: cfg.Flush(); exit(0);
     case Settings: case Playback: case Sound: case Display: Build(action, action == Playback ? Speed : Resume); return;
     case Fast: cfg.fastLock = !cfg.fastLock; break;
     case Button: cfg.fastButtonToggle = !cfg.fastButtonToggle; cfg.button.Block(); break;
@@ -181,7 +188,7 @@ static bool Event(const SDL_Event& e)
     if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST || e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)) {
         cfg.focused = e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED;
         cfg.Input(cfg.held);
-        if (!cfg.focused) FD_ReleaseInputs(true);
+        if (!cfg.focused) { cfg.Flush(); FD_ReleaseInputs(true); }
         return false;
     }
     const int key = e.type == SDL_KEYDOWN ? e.key.keysym.sym : -1;
@@ -241,15 +248,23 @@ static void Draw()
         menu.Draw(canvas, title, "", "Unsaved progress will be lost. Quit the game?");
         GLint old;
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &old);
+        const bool alloc = !texture || texW != w || texH != h;
         if (!texture) glGenTextures(1, &texture);
         glBindTexture(GL_TEXTURE_2D, texture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, canvas.px.data());
+        if (alloc) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, canvas.px.data());
+            texW = w;
+            texH = h;
+        } else {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, canvas.px.data());
+        }
         glBindTexture(GL_TEXTURE_2D, old);
         dirty = false;
+        layoutDirty = false;
     }
     ImGui::GetForegroundDrawList()->AddImage(ImTextureID(texture), ImVec2(0, 0), io.DisplaySize);
 }

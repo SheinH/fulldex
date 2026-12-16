@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
+#include <atomic>
 extern "C" {
 #endif
 
@@ -27,8 +28,6 @@ typedef struct FdEngineLayers {
 } FdEngineLayers;
 
 extern unsigned char g_fdCapturedBanks[4];
-extern float g_fdWideScale;
-extern unsigned g_fdPlaybackEvents;
 
 int FD_ViewOn(void);
 float FD_ViewWideScale(int winW, int winH);
@@ -43,4 +42,6 @@ int FD_IsSingleLayout(void);
 
 #ifdef __cplusplus
 }
+extern std::atomic<float> g_fdWideScale;
+extern std::atomic<unsigned> g_fdPlaybackEvents;
 #endif

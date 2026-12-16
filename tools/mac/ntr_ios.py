@@ -162,7 +162,22 @@ static void FD_TpReleaseAll() {
   s_fdTpHeld = 0; s_fdTpLate = 0;
 }
 // (hidden while a real controller is attached: Android's accelerometer counts as a joystick, not as one)
-static bool FD_TpPad() { for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) return true; return false; }
+static int s_fdTpPadDirty = 1;
+static bool s_fdTpHasPad = false;
+static void FD_TouchPadDeviceEvent(const SDL_Event *e) {
+  if (e->type == SDL_CONTROLLERDEVICEADDED || e->type == SDL_CONTROLLERDEVICEREMOVED ||
+      e->type == SDL_JOYDEVICEADDED || e->type == SDL_JOYDEVICEREMOVED)
+    s_fdTpPadDirty = 1;
+}
+static bool FD_TpPad() {
+  if (s_fdTpPadDirty) {
+    s_fdTpPadDirty = 0;
+    s_fdTpHasPad = false;
+    for (int i = 0; i < SDL_NumJoysticks(); i++)
+      if (SDL_IsGameController(i)) { s_fdTpHasPad = true; break; }
+  }
+  return s_fdTpHasPad;
+}
 static bool FD_TpShown() { return !s_fdMenuOpen && !FD_TpPad(); }
 static void FD_MenuSet(bool open);
 // A finger on a button: pressed, and the event kept from the touch screen. true when it was the buttons'.
@@ -278,7 +293,7 @@ patch("libraries/sim/src/sim_gui.cpp", "    ImGui_ImplSDL2_NewFrame();\n    ImGu
 patch("libraries/sim/src/sim_gui.cpp", "    FD_MenuDraw(); /* FULLDEX_MENU */\n",
       "    FD_MenuDraw(); /* FULLDEX_MENU */\n#if defined(FD_TOUCHPAD)\n    FD_TouchPadDraw(); /* FULLDEX_TOUCHPAD */\n#endif\n", "FD_TouchPadDraw(); /*")
 patch("libraries/sim/src/sim_gui.cpp", "bool ProcessEvent(SDL_Event * event) {\n",
-      "bool ProcessEvent(SDL_Event * event) {\n#if defined(FD_TOUCHPAD)\n    if (!s_fdMenuOpen && FD_TouchPadEvent(event)) return true; /* FULLDEX_TOUCHPAD */\n#endif\n",
+      "bool ProcessEvent(SDL_Event * event) {\n#if defined(FD_TOUCHPAD)\n    FD_TouchPadDeviceEvent(event);\n    if (!s_fdMenuOpen && FD_TouchPadEvent(event)) return true; /* FULLDEX_TOUCHPAD */\n#endif\n",
       "FD_TouchPadEvent(event)) return true;")
 
 # --- sim_main.cpp: ntr_main, the window, fingers not a mouse

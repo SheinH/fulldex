@@ -64,8 +64,16 @@ struct Playback : DsPlayback
     bool perGame = false;
 
     bool saveFailed = false;
+    bool saveDirty = false;
+    void MarkDirty() { saveDirty = true; }
+    void Flush()
+    {
+        if (!saveDirty) return;
+        Persist();
+    }
     void Persist()
     {
+        saveDirty = false;
         saveFailed = !Save();
         if (saveFailed) {
             fprintf(stderr, "[playback] could not write %s\n", path.c_str());
@@ -75,12 +83,13 @@ struct Playback : DsPlayback
     {
         held = down;
         if (button.Update(fastButtonToggle, down, focused && !paused, fastLock))
-            Persist();
+            MarkDirty();
     }
     void Pause(bool open)
     {
         paused = open;
         Input(held);
+        Flush();
     }
     int Speed(bool allowed) const
     {
@@ -101,6 +110,7 @@ struct Playback : DsPlayback
                 else if (!controls.Apply(k, v)) ApplyPlayback(k, v);
             });
         };
+        if (global.empty()) return false;
         path = global;
         if (!read(global)) return false;
         std::error_code ec;
@@ -116,10 +126,18 @@ struct Playback : DsPlayback
     // differences from the global defaults, like Settings::SaveGame.
     bool Save() const
     {
+        if (path.empty()) return false;
         std::vector<std::string> lines;
         if (!ConfigLines::Read(path, lines)) return false;
+        std::error_code ec;
+        const auto filePath = std::filesystem::u8path(path);
+        const auto parent = filePath.parent_path();
+        if (!parent.empty()) {
+            std::filesystem::create_directories(parent, ec);
+            if (ec) return false;
+        }
         const auto tmp = path + ".native.tmp";
-        std::ofstream out(tmp);
+        std::ofstream out(std::filesystem::u8path(tmp));
         DsPlayback known;
         for (const auto& line : lines) {
             auto eq = line.find('=');
@@ -137,16 +155,24 @@ struct Playback : DsPlayback
     }
 };
 
+inline std::string GlobalConfigPath()
+{
+    const char* cfg = getenv("FDX_CONFIG");
+    return (cfg && *cfg) ? std::string(cfg) : std::string("../../../settings.cfg");
+}
+
 inline Playback& Current()
 {
     static Playback playback = [] {
         Playback p;
         const char* save = getenv("FULLDEX_SAVE");
-        if (!p.Load("../../../settings.cfg", save ? std::string(save) + ".settings.cfg" : ""))
+        if (!p.Load(GlobalConfigPath(), save ? std::string(save) + ".settings.cfg" : ""))
             fprintf(stderr, "[playback] could not read settings: %s\n", p.path.c_str());
         if (const char* mode = getenv("FULLDEX_FAST_BUTTON")) p.fastButtonToggle = !strcmp(mode, "toggle");
         return p;
     }();
+    static const bool flushOnExit = (std::atexit([] { playback.Flush(); }), true);
+    (void)flushOnExit;
     return playback;
 }
 

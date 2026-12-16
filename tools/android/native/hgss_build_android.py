@@ -30,7 +30,7 @@ import hgss_build
 import hgss_fixes
 import hgss_hack
 from hgss_build import check_rom, source, gen, code_fingerprint, step, fail, run
-from plat_build_android import TARGET, DEFS, ndk_parts, kit_inc_hash, link_so, wide_kit
+from plat_build_android import TARGET, DEFS, ndk_parts, kit_inc_hash, link_so, wide_kit, needs_rebuild
 HGSS_DATA = HERE if os.path.exists(os.path.join(HERE, "hgss_sources_soulsilver.txt")) else os.path.dirname(os.path.abspath(hgss_build.__file__))
 
 
@@ -85,17 +85,17 @@ def patch_game(tree):
         f.write(s)
 
 
-def compile_game(work, tree, pin, K, ndk, clang, game, jobs):
+def compile_game(work, tree, pin, K, ndk, clang, game, jobs, hack_key=""):
     step("compile")
     srcs = [l.strip() for l in open(os.path.join(HGSS_DATA, "hgss_sources_%s.txt" % game)) if l.strip()]
     fl = flags(tree, pin, K, game, ndk); log = os.path.join(work, "compile_android_%s.log" % game)
-    key = hashlib.sha1(("\0".join(fl) + "\0" + kit_inc_hash(K)).encode()).hexdigest()[:10]
+    key = hashlib.sha1(("\0".join(fl) + "\0" + kit_inc_hash(K) + "\0" + hack_key).encode()).hexdigest()[:10]
     out = os.path.join(work, "obj_android_%s_%s" % (game, key)); os.makedirs(out, exist_ok=True)
     def one(rel):
-        src = os.path.join(tree, rel); obj = os.path.join(out, rel.replace("/", "_") + ".o")
-        if os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src):
+        src = os.path.join(tree, rel); obj = os.path.join(out, rel.replace("/", "_") + ".o"); dep = obj + ".d"
+        if not needs_rebuild(obj, src, dep, tree):
             return rel, 0, b"", obj
-        r = subprocess.run([clang] + fl + ["-c", src, "-o", obj], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        r = subprocess.run([clang] + fl + ["-MMD", "-MF", dep, "-c", src, "-o", obj], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return rel, r.returncode, r.stdout, obj
     bad = []; objs = []
     with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as ex, open(log, "wb") as lg:
@@ -144,7 +144,8 @@ def main():
     hgss_fixes.apply_all(tree, kit_dir=K, fail=fail)
     patch_marts(tree, os.path.abspath(a.rom) if a.hack else None)
     gen(work, tree, pin)
-    objs = compile_game(work, tree, pin, K, os.path.abspath(a.ndk), a.clang, game, a.jobs)
+    hack_key = ("hack:" + code_fingerprint(os.path.abspath(a.rom))) if a.hack else "clean"
+    objs = compile_game(work, tree, pin, K, os.path.abspath(a.ndk), a.clang, game, a.jobs, hack_key=hack_key)
     step("link")
     name = "fulldex-native-" + game
     made = link_so(work, objs, K, os.path.abspath(a.ndk), a.clang, a.lld, name, os.path.join(work, "link_android_%s.log" % game))

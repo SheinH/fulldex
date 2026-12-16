@@ -59,7 +59,10 @@ def prepare_host(source, work):
     with (HERE / "host.patch").open("rb") as diff:
         subprocess.run(["patch", "-p1", "-f"], cwd=host, stdin=diff, check=True)
     subprocess.run([sys.executable, host / "gamedl/gen_game_dl.py", gen / "game.h", gen / "game_dl.c"], check=True)
-    sdl = next((work / "cache/sdl").glob("*/x86_64-w64-mingw32/include/SDL3/SDL.h"))
+    sdl_dir = work / "cache/sdl"
+    sdl = next(sdl_dir.glob("*/x86_64-w64-mingw32/include/SDL3/SDL.h"), None)
+    if sdl is None:
+        sys.exit(f"SDL3 headers not found under {sdl_dir} (expected */x86_64-w64-mingw32/include/SDL3/SDL.h)")
     paths = dict(EIDOS=source, GEN=gen, WABT=work / "cache/wasm/wabt-1.0.37/wasm2c", SDL3=sdl.parents[1])
     shutil.copy2(HERE / "host.cmake", host.parent)
     with (host.parent / "CMakeLists.txt").open("w") as cmake:
