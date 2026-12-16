@@ -88,6 +88,31 @@ class TestHgssFixes(unittest.TestCase):
                         index = (count - 2) * 24 + selection * 3
                         self.assertEqual(data[index], index + offset)
 
+    def test_level_up_window(self):
+        with tempfile.TemporaryDirectory() as tree:
+            folder = os.path.join(tree, "src", "battle")
+            os.makedirs(folder)
+            path = os.path.join(folder, "battle_command.c")
+            _wr(path, """case STATE_GET_EXP_LEVEL_UP_SUMMARY_INIT:
+    AddWindowParameterized(bgConfig, window, GF_BG_LYR_MAIN_2, 0x11, 0x7, 14, 12, 11, 9 + 1);
+    print(&msg, 0, 16 * i, 0);
+    print(&msg, 80, 16 * i, 0);
+    FillWindowPixelRect(window, 0xF, 80, 0, 36, 96);
+    print(&msg, 72, 16 * i, 2);
+case STATE_GET_EXP_CHECK_LEARN_MOVE:
+    print(&msg, 0, 16 * i, 0);
+""")
+            self.hf.patch_level_up_stats(tree)
+            result = _rd(path)
+            self.assertIn("0x10, 0x7, 15, 10, 11", result)
+            self.assertEqual(result.count("13 * i"), 3)
+            self.assertIn("88, 0, 32, 80", result)
+            self.assertIn("&msg, 88, 13 * i", result)
+            self.assertIn("&msg, 80, 13 * i", result)
+            self.assertEqual(result.count("16 * i"), 1)
+            self.hf.patch_level_up_stats(tree)
+            self.assertEqual(_rd(path), result)
+
     def test_summary_watch_in_reused_tree(self):
         with tempfile.TemporaryDirectory() as tree:
             os.makedirs(os.path.join(tree, "src"))
