@@ -335,6 +335,110 @@ static void note_sdl_fbo(void)
         char line[64]; snprintf(line, sizeof line, "SDL's framebuffer %u stands for 0", sdl_fbo); note(line, NULL);
     }
 }
+// (The virtual iPhone only. iOS's OpenGL ES makes a blit into the window's framebuffer as a draw with Metal's viewport
+// transform switched off, which the vphone's GPU emulator cannot do: the wide layouts' picture, blitted there, never
+// showed. There such a blit of colour is made as a draw of the source framebuffer's texture instead. A real iPhone keeps
+// glBlitFramebuffer.)
+typedef void (*blit_fn)(int, int, int, int, int, int, int, int, unsigned int, unsigned int);
+static blit_fn real_blit;
+extern blit_fn glad_glBlitFramebuffer __attribute__((weak));
+static int on_vm(void)
+{
+    static int vm = -1;
+    if (vm < 0) {
+        const char *(*gs)(unsigned int) = (const char *(*)(unsigned int))((void *(*)(const char *))sdl("SDL_GL_GetProcAddress"))("glGetString");
+        const char *r = gs ? gs(0x1F01 /* GL_RENDERER */) : 0;
+        vm = r && strstr(r, "Paravirtual") ? 1 : 0;
+        if (vm) note("virtual GPU: blits into the window drawn", r);
+    }
+    return vm;
+}
+static int blit_by_draw(int a, int b, int c, int d, int e, int f, int g, int h)
+{
+#define G(t, n) static __typeof__(t) n; if (!n) n = (t)gp(#n)
+    void *(*gp)(const char *) = (void *(*)(const char *))sdl("SDL_GL_GetProcAddress");
+    if (!gp) return 0;
+    G(void (*)(unsigned int, int *), glGetIntegerv);
+    G(void (*)(unsigned int, unsigned char *), glGetBooleanv);
+    G(void (*)(unsigned int, unsigned int, unsigned int, int *), glGetFramebufferAttachmentParameteriv);
+    G(unsigned int (*)(unsigned int), glCreateShader);
+    G(void (*)(unsigned int, int, const char *const *, const int *), glShaderSource);
+    G(void (*)(unsigned int), glCompileShader);
+    G(unsigned int (*)(void), glCreateProgram);
+    G(void (*)(unsigned int, unsigned int), glAttachShader);
+    G(void (*)(unsigned int), glLinkProgram);
+    G(void (*)(unsigned int, unsigned int, int *), glGetProgramiv);
+    G(int (*)(unsigned int, const char *), glGetUniformLocation);
+    G(void (*)(unsigned int), glUseProgram);
+    G(void (*)(int, int), glUniform1i);
+    G(void (*)(int, float, float, float, float), glUniform4f);
+    G(void (*)(int, unsigned int *), glGenVertexArrays);
+    G(void (*)(unsigned int), glBindVertexArray);
+    G(void (*)(unsigned int), glActiveTexture);
+    G(void (*)(unsigned int, unsigned int), glBindTexture);
+    G(void (*)(unsigned int, unsigned int), glBindSampler);
+    G(void (*)(int, int, int, int), glViewport);
+    G(void (*)(unsigned int), glEnable);
+    G(void (*)(unsigned int), glDisable);
+    G(void (*)(unsigned char, unsigned char, unsigned char, unsigned char), glColorMask);
+    G(void (*)(unsigned int, int, int), glDrawArrays);
+#undef G
+    int type = 0, tex = 0;
+    glGetFramebufferAttachmentParameteriv(0x8CA8 /* READ */, 0x8CE0 /* COLOR0 */, 0x8CD0 /* OBJECT_TYPE */, &type);
+    if (type != 0x1702 /* GL_TEXTURE */) return 0;
+    glGetFramebufferAttachmentParameteriv(0x8CA8, 0x8CE0, 0x8CD1 /* OBJECT_NAME */, &tex);
+    static unsigned int prog, vao; static int u_tex, u_map;
+    if (!prog) {
+        static const char *vs = "#version 300 es\nvoid main() { vec2 p = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; gl_Position = vec4(p, 0.0, 1.0); }\n";
+        static const char *fs = "#version 300 es\nprecision highp float;\nuniform highp sampler2D t;\nuniform vec4 m;\nout vec4 o;\n"
+                                "void main() { o = texelFetch(t, ivec2(floor(gl_FragCoord.xy * m.xy + m.zw)), 0); }\n";
+        unsigned int v = glCreateShader(0x8B31), fr = glCreateShader(0x8B30);
+        glShaderSource(v, 1, &vs, 0); glCompileShader(v); glShaderSource(fr, 1, &fs, 0); glCompileShader(fr);
+        prog = glCreateProgram(); glAttachShader(prog, v); glAttachShader(prog, fr); glLinkProgram(prog);
+        int ok = 0; glGetProgramiv(prog, 0x8B82 /* LINK_STATUS */, &ok);
+        if (!ok) { note("blit program did not link", NULL); prog = (unsigned int)-1; return 0; }
+        u_tex = glGetUniformLocation(prog, "t"); u_map = glGetUniformLocation(prog, "m");
+        glGenVertexArrays(1, &vao);
+    }
+    if (prog == (unsigned int)-1 || g == e || h == f) return 0;
+    int was_prog = 0, was_vao = 0, was_unit = 0, was_tex = 0, was_sampler = 0, vp[4], en[5];
+    unsigned char mask[4];
+    static const unsigned int caps[5] = { 0x0C11, 0x0BE2, 0x0B71, 0x0B90, 0x0B44 };   // (scissor, blend, depth, stencil, cull)
+    glGetIntegerv(0x8B8D, &was_prog); glGetIntegerv(0x85B5, &was_vao); glGetIntegerv(0x84E0, &was_unit);
+    glActiveTexture(0x84C0); glGetIntegerv(0x8069, &was_tex); glGetIntegerv(0x8919, &was_sampler);
+    glGetIntegerv(0x0BA2, vp); glGetBooleanv(0x0C23, mask);
+    for (int k = 0; k < 5; k++) { unsigned char on = 0; glGetBooleanv(caps[k], &on); en[k] = on; glDisable(caps[k]); }
+    const float sx = (float)(c - a) / (float)(g - e), sy = (float)(d - b) / (float)(h - f);
+    glUseProgram(prog); glBindVertexArray(vao); glBindTexture(0x0DE1, (unsigned int)tex); glBindSampler(0, 0);
+    glUniform1i(u_tex, 0); glUniform4f(u_map, sx, -sy, (float)a - (float)e * sx, (float)d + (float)f * sy);   // (rows read bottom up there: the picture came out upside down)
+    glColorMask(1, 1, 1, 1);
+    const int x0 = e < g ? e : g, y0 = f < h ? f : h;
+    glViewport(x0, y0, e < g ? g - e : e - g, f < h ? h - f : f - h);
+    glDrawArrays(0x0005 /* TRIANGLE_STRIP */, 0, 4);
+    glViewport(vp[0], vp[1], vp[2], vp[3]); glColorMask(mask[0], mask[1], mask[2], mask[3]);
+    for (int k = 0; k < 5; k++) if (en[k]) glEnable(caps[k]);
+    glBindSampler(0, (unsigned int)was_sampler); glBindTexture(0x0DE1, (unsigned int)was_tex); glActiveTexture((unsigned int)was_unit);
+    glBindVertexArray((unsigned int)was_vao); glUseProgram((unsigned int)was_prog);
+    return 1;
+}
+// (the draw framebuffer's colour is a renderbuffer: the window's, which iOS's GLES fills by that draw)
+static int window_target(void)
+{
+    static void (*q)(unsigned int, unsigned int, unsigned int, int *);
+    if (!q) q = (void (*)(unsigned int, unsigned int, unsigned int, int *))((void *(*)(const char *))sdl("SDL_GL_GetProcAddress"))("glGetFramebufferAttachmentParameteriv");
+    int type = 0; if (q) q(0x8CA9 /* DRAW */, 0x8CE0, 0x8CD0, &type);
+    return type == 0x8D41 /* GL_RENDERBUFFER */;
+}
+static void fd_blit(int a, int b, int c, int d, int e, int f, int g, int h, unsigned int m, unsigned int fl)
+{
+    if (m == 0x4000 /* colour alone */ && on_vm()) {
+        static void (*giv)(unsigned int, int *);
+        if (!giv) giv = (void (*)(unsigned int, int *))((void *(*)(const char *))sdl("SDL_GL_GetProcAddress"))("glGetIntegerv");
+        int df = -1; giv(0x8CA6 /* DRAW_FRAMEBUFFER_BINDING */, &df);
+        if (df > 0 && window_target() && blit_by_draw(a, b, c, d, e, f, g, h)) return;
+    }
+    real_blit(a, b, c, d, e, f, g, h, m, fl);
+}
 static void *wrap_proc(const char *proc, void *p)
 {
     if (p && !strcmp(proc, "glShaderSource")) {
@@ -343,6 +447,10 @@ static void *wrap_proc(const char *proc, void *p)
         note("glShaderSource asked for", NULL);
 #endif
         return (void *)fd_shader_source;
+    }
+    if (p && choose() == 1 && !strcmp(proc, "glBlitFramebuffer")) {
+        if (p != (void *)fd_blit) real_blit = (blit_fn)p;
+        return (void *)fd_blit;
     }
     if (p && choose() == 1 && (!strcmp(proc, "glBindFramebuffer") || !strcmp(proc, "glBindFramebufferOES"))) {
         if (p != (void *)fd_bind_framebuffer) real_bind_fb = (bind_fb_fn)p;
@@ -356,6 +464,7 @@ extern shader_source_fn glad_glShaderSource __attribute__((weak));
 extern bind_fb_fn glad_glBindFramebuffer __attribute__((weak));
 static void take_glad_shader_source(void)
 {
+    if (choose() == 1 && &glad_glBlitFramebuffer && glad_glBlitFramebuffer && glad_glBlitFramebuffer != fd_blit) { real_blit = glad_glBlitFramebuffer; glad_glBlitFramebuffer = fd_blit; }
     if (choose() == 1 && &glad_glBindFramebuffer && glad_glBindFramebuffer && glad_glBindFramebuffer != fd_bind_framebuffer) {
         real_bind_fb = glad_glBindFramebuffer;
         glad_glBindFramebuffer = fd_bind_framebuffer;
