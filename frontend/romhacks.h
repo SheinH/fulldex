@@ -1621,9 +1621,14 @@ inline std::vector<std::string> MakeDsHacks(const std::vector<std::string>& fold
             }
         }
         std::vector<uint8_t> patch;
-        if (!ReadAll(patchPath, patch, 64u << 20))
+        // (Up to 256 MiB, a window's own cap: a hack that rewrites most of its ROM is mostly new
+        // data in its patch. Boundless Black 2's xdelta is 73 MiB, and 64 MiB turned it away.)
+        if (!ReadAll(patchPath, patch, 256u << 20))
         {
-            problems.push_back({ patchPath, "CAN'T READ THE PATCH" });
+            uint64_t size = 0;
+            long long at = 0;
+            const bool tooBig = Stat(patchPath, size, at) && size > (256u << 20);
+            problems.push_back({ patchPath, tooBig ? "THE PATCH IS TOO LARGE" : "CAN'T READ THE PATCH" });
             continue;
         }
         Info info;
@@ -1646,9 +1651,13 @@ inline std::vector<std::string> MakeDsHacks(const std::vector<std::string>& fold
         for (const std::string& rom : cleanRoms) sig += Cache::Key(rom, "") + "\n";
         char sigHex[16];
         snprintf(sigHex, sizeof sigHex, "%08X", (unsigned)Crc32(0, (const uint8_t*)sig.data(), sig.size()));
-        if (v == std::string("nobase\t") + sigHex)
+        if (v.compare(0, 7, "nobase\t") == 0 && v.compare(7, 8, sigHex) == 0)
         {
-            problems.push_back({ patchPath, "NO CLEAN ROM IT GOES ON: ADD THE ROM THIS HACK IS FOR" });
+            // (The why is kept after the ROMs' signature; a verdict from before it was kept says the old line.)
+            const size_t at = v.find('\t', 7);
+            problems.push_back({ patchPath, at == std::string::npos || at + 1 >= v.size()
+                                                ? "NO CLEAN ROM IT GOES ON: ADD THE ROM THIS HACK IS FOR"
+                                                : v.substr(at + 1) });
             continue;
         }
         // The clean ROMs it could be for, likeliest first.
@@ -1657,7 +1666,7 @@ inline std::vector<std::string> MakeDsHacks(const std::vector<std::string>& fold
             return NameMatch(patchPath, a) > NameMatch(patchPath, b);
         });
         std::string base, why = "NO CLEAN ROM IT GOES ON: ADD THE ROM THIS HACK IS FOR";
-        bool pending = false;
+        bool pending = false, tried = false;
         for (const std::string& rom : bases)
         {
             uint64_t size = 0;
@@ -1684,6 +1693,7 @@ inline std::vector<std::string> MakeDsHacks(const std::vector<std::string>& fold
                     snprintf(hex, sizeof hex, "%08X", (unsigned)crc);
                     cache.Put(crcKey, hex);
                 }
+                tried = true;
                 if (crc == info.sourceCrc)
                 {
                     base = rom;
@@ -1697,18 +1707,23 @@ inline std::vector<std::string> MakeDsHacks(const std::vector<std::string>& fold
                 FileReader r;
                 MemWriter w;
                 std::string e;
-                if (r.Open(rom) && ApplyVcdiff(patch, r, w, e, 1))
+                if (!r.Open(rom)) continue;
+                tried = true;
+                if (ApplyVcdiff(patch, r, w, e, 1))
                 {
                     base = rom;
                     break;
                 }
             }
         }
+        // (Tried and none fit: the player has ROMs, but not the dump the patch was made for.
+        // A frieNDS Black 2 under Boundless Black 2's patch, which needs No-Intro's dump.)
+        if (base.empty() && tried) why = "NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR";
         if (base.empty())
         {
             if (pending) continue; // (the next look)
             problems.push_back({ patchPath, why });
-            cache.Put(key, std::string("nobase\t") + sigHex);
+            cache.Put(key, std::string("nobase\t") + sigHex + "\t" + why);
             continue;
         }
         if (status) status("MAKING " + Stem(patchPath) + " (ONCE)");

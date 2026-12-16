@@ -4,6 +4,9 @@
 ## FullDex 2.0 (in progress)
 
 - **GBA ROM hacks start again instead of a white screen** (#381). Since 1.9.2, a GBA hack that none of FullDex's widescreen patches fit (Gaia, AshGray, Quetzal, Gold & Soul, Emerald Rogue and others) was given Pokemon Gold's Game Boy widescreen patch: it showed Gold's box art in the list and started to a white or black screen. A GBA game never takes a Game Boy patch now, so these hacks play at their own 4:3 as they did in 1.9.1, and FullDex looks at the GBA ROMs again once to put the list right.
+## Unreleased
+
+- **Pokémon Boundless Black 2's xdelta makes its hack.** A patch is read up to 256 MiB (a window's own cap): a hack that rewrites most of its ROM, as Boundless Black 2 does, is mostly new data in its patch, and its 73 MiB was turned away as "CAN'T READ THE PATCH" by the 64 MiB cap. Put `boundless-black-2-v1.1.0.xdelta` beside your clean Black 2 (USA, Europe) ROM as usual. The patch needs the exact dump it was made for (No-Intro's, CRC-32 `D4427FD1`): an older dump whose DSi area was read wrong (a 2012 frieNDS Black 2 among them) is turned away, and the list now says NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR instead of claiming no ROM was added. A patch over 256 MiB says THE PATCH IS TOO LARGE instead of CAN'T READ THE PATCH.
 
 ## FullDex 1.9.3 (15 December 2026)
 
