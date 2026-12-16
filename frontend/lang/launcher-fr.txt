@@ -130,8 +130,8 @@ Launcher	Lanceur
 About	À propos
 Hidden	Masqués
 Not Playable	Non jouables
-Encrypted Dump	Dump chiffré
-Encrypted Dump: Decrypt It First	Dump chiffré : déchiffrez-le d'abord
+Needs Decrypting	À déchiffrer
+Still Encrypted: Use A Decrypted Copy	Encore chiffré : utilisez une copie déchiffrée
 Ready	Prêt
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Aucune ROM trouvée. Mettez vos ROM dans le dossier roms à côté de Fulldex.
 Size	Taille

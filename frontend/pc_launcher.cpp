@@ -2011,7 +2011,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         else
             note = games[selected].comingSoon ? games[selected].name + (games[selected].addRom ? (games[selected].platform == Launcher::DS ? ": ADD YOUR DS ROM TO YOUR ROMS FOLDER" : ": ADD YOUR .3DS DUMP TO YOUR ROMS FOLDER") : ": COMING SOON")
                  : !games[selected].problem.empty() ? "PATCH: " + games[selected].problem
-                 : games[selected].encryptedDump ? std::string("THIS DS DUMP IS STILL ENCRYPTED: DECRYPT ITS SECURE AREA FIRST")
+                 : games[selected].encryptedDump ? std::string("THIS COPY OF THE GAME IS STILL ENCRYPTED, SO IT CAN'T START: USE A DECRYPTED COPY OF YOUR DUMP")
                  : games[selected].known ? "THIS DOWNLOAD DOES NOT HAVE THIS GAME" : "THIS GAME IS NOT ONE THAT THIS PLAYS";
     };
     auto choose = [&]() {

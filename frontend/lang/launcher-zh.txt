@@ -130,8 +130,8 @@ Launcher	启动器
 About	关于
 Hidden	已隐藏
 Not Playable	无法游玩
-Encrypted Dump	加密转储
-Encrypted Dump: Decrypt It First	加密转储: 请先解密
+Needs Decrypting	需要解密
+Still Encrypted: Use A Decrypted Copy	仍是加密的: 请使用已解密的副本
 Ready	就绪
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	还没有找到 ROM。请把你的 ROM 放到 Fulldex 旁边的 ROMS 文件夹中。
 Size	大小

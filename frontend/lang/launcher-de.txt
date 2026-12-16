@@ -130,8 +130,8 @@ Launcher	Launcher
 About	Info
 Hidden	Ausgeblendet
 Not Playable	Nicht spielbar
-Encrypted Dump	Verschlüsselter Dump
-Encrypted Dump: Decrypt It First	Verschlüsselter Dump: zuerst entschlüsseln
+Needs Decrypting	Muss entschlüsselt werden
+Still Encrypted: Use A Decrypted Copy	Noch verschlüsselt: nimm eine entschlüsselte Kopie
 Ready	Bereit
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Noch keine ROMs gefunden. Lege deine ROMs in den Ordner roms neben Fulldex.
 Size	Größe

@@ -934,7 +934,7 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
 }
 inline std::string NotPlayableWhy(const Game& g, bool full)
 {
-    if (g.encryptedDump) return full ? "Encrypted Dump: Decrypt It First" : "Encrypted Dump";
+    if (g.encryptedDump) return full ? "Still Encrypted: Use A Decrypted Copy" : "Needs Decrypting";
     return "Not Playable";
 }
 
@@ -9493,7 +9493,7 @@ inline void DrawClassic(Canvas& c, const std::vector<Game>& games, int tab, int 
         while ((g.hack || !g.problem.empty()) && name.size() > 4 && Canvas::TextWidth(name, ns) > tile) name = name.substr(0, name.size() - 3) + "..";
         c.Text(x + (tile - Canvas::TextWidth(name, ns)) / 2, y + tile + 3 * s, name, ns, sel ? th.nameSel : th.name);
         if (sel && th.selBar) c.Fill(x + tile / 4, y + tile + (UiLang::Tall() ? 31 : 19) * s, tile / 2, s, th.selBar);
-        std::string sub = g.comingSoon ? (g.addRom ? "ADD ROM" : "COMING SOON") : !g.problem.empty() ? "PATCH PROBLEM" : g.encryptedDump ? "ENCRYPTED DUMP" : !g.known ? "NOT PLAYABLE"
+        std::string sub = g.comingSoon ? (g.addRom ? "ADD ROM" : "COMING SOON") : !g.problem.empty() ? "PATCH PROBLEM" : g.encryptedDump ? "NEEDS DECRYPTING" : !g.known ? "NOT PLAYABLE"
                         : g.hack ? (g.hasSave ? "HACK: SAVE FOUND" : "HACK: NEW GAME") : g.hasSave ? "SAVE FOUND" : "NEW GAME";
         if (!g.where.empty() && g.known) sub = (g.hasSave ? "SAVE " : "NEW ") + g.where; // e.g. SAVE IN BLACK2
         if(g.favourite)c.Text(x+tile-24*s,y+4*s,"FAV",s,th.nameSel);

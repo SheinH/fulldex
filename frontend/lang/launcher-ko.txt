@@ -130,8 +130,8 @@ Launcher	런처
 About	정보
 Hidden	숨김
 Not Playable	플레이 불가
-Encrypted Dump	암호화된 덤프
-Encrypted Dump: Decrypt It First	암호화된 덤프: 먼저 복호화하세요
+Needs Decrypting	복호화 필요
+Still Encrypted: Use A Decrypted Copy	아직 암호화됨: 복호화된 사본을 사용하세요
 Ready	준비됨
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	ROM을 찾지 못했습니다. Fulldex 옆의 roms 폴더에 ROM을 넣으세요.
 Size	크기

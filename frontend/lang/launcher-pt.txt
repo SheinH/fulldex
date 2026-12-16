@@ -130,8 +130,8 @@ Launcher	Launcher
 About	Sobre
 Hidden	Oculto
 Not Playable	Não jogável
-Encrypted Dump	Dump criptografado
-Encrypted Dump: Decrypt It First	Dump criptografado: descriptografe primeiro
+Needs Decrypting	Precisa ser descriptografado
+Still Encrypted: Use A Decrypted Copy	Ainda criptografado: use uma cópia descriptografada
 Ready	Pronto
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Nenhuma ROM encontrada ainda. Coloque suas ROMs na pasta roms ao lado do Fulldex.
 Size	Tamanho

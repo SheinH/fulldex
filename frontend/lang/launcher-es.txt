@@ -130,8 +130,8 @@ Launcher	Launcher
 About	Acerca de
 Hidden	Oculto
 Not Playable	No jugable
-Encrypted Dump	Volcado cifrado
-Encrypted Dump: Decrypt It First	Volcado cifrado: descífralo primero
+Needs Decrypting	Hay que descifrarlo
+Still Encrypted: Use A Decrypted Copy	Sigue cifrado: usa una copia descifrada
 Ready	Listo
 No ROMs found yet. Put your ROMs in the roms folder beside Fulldex.	Aún no se han encontrado ROM. Pon tus ROM en la carpeta roms junto a Fulldex.
 Size	Tamaño
