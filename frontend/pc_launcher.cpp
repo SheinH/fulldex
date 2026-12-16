@@ -1906,13 +1906,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             JavaVoidStringArg("chooseFolderFor", kind);
             shown = "CHOOSE THE FOLDER...";
 #elif defined(SSR_IOS)
-            shown = "SET " + cfgKey + "= IN SETTINGS.CFG";
-#else
-#ifdef SSR_IOS
             // (iOS's Files picker answers later: IosPickEvent)
             IosPick(kind == "states" ? IOS_PICK_STATES_FOLDER : kind == "cheats" ? IOS_PICK_CHEATS_FOLDER : kind == "saves" ? IOS_PICK_SAVES_FOLDER : IOS_PICK_SETTINGS_FOLDER);
-            return;
-#endif
+#else
             const std::string dir = PickAnyFolder(window, kind);
             shown = dir.empty() ? "NO FOLDER CHOSEN (NO PICKER? SET " + cfgKey + "= IN SETTINGS.CFG)" : UseOwnFolder(fo, kind, dir, games);
 #endif
