@@ -47,6 +47,7 @@ typedef unsigned int EGLBoolean, EGLenum;
 extern SDL_MetalView SDL_Metal_CreateView(SDL_Window *window);
 extern void *SDL_Metal_GetLayer(SDL_MetalView view);
 extern void SDL_Metal_GetDrawableSize(SDL_Window *window, int *w, int *h);
+void SDL_GL_GetDrawableSize(SDL_Window *window, int *w, int *h);
 extern int SDL_SetError(const char *fmt, ...);
 extern char *SDL_GetBasePath(void);
 static void *thread_id(void)   // (pthread_self, found at run time: the kit's link stub has no entry for it)
@@ -76,9 +77,12 @@ static EGLConfig cfg;
 static EGLSurface surf;
 static EGLContext ctx;
 static SDL_Window *surf_window;
+static SDL_Window *gl_window;   // (iOS's own OpenGL ES: the window the game draws to)
 static int interval = 1;
 static int current;   // (the context is current)
 
+static void take_glad_shader_source(void);
+static void note_sdl_fbo(void);
 static void note(const char *what, const char *text)
 {
     fprintf(stderr, "[gles] %s%s%s\n", what, text ? ": " : "", text ? text : "");
@@ -150,6 +154,9 @@ int SDL_GL_SetAttribute(SDL_GLattr attr, int value)
 {
     static int (*f)(SDL_GLattr, int);
     if (!f) f = (int (*)(SDL_GLattr, int))sdl("SDL_GL_SetAttribute");
+#ifdef FD_ANGLE_QA
+    { char line[64]; snprintf(line, sizeof line, "SDL_GL_SetAttribute %d = %d", (int)attr, value); note(line, NULL); }
+#endif
     return f ? f(attr, value) : -1;   // (ANGLE's are fixed below: OpenGL ES 3.0, RGBA8, depth 24, stencil 8)
 }
 
@@ -158,7 +165,9 @@ SDL_GLContext SDL_GL_CreateContext(SDL_Window *window)
     if (choose() == 1) {
         static SDL_GLContext (*f)(SDL_Window *);
         if (!f) f = (SDL_GLContext (*)(SDL_Window *))sdl("SDL_GL_CreateContext");
-        return f ? f(window) : NULL;
+        SDL_GLContext c = f ? f(window) : NULL;
+        if (c) note_sdl_fbo();
+        return c;
     }
     if (!dpy) {
         const EGLAttrib pa[] = { EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE, EGL_NONE };
@@ -216,7 +225,10 @@ int SDL_GL_MakeCurrent(SDL_Window *window, SDL_GLContext context)
     if (choose() == 1) {
         static int (*f)(SDL_Window *, SDL_GLContext);
         if (!f) f = (int (*)(SDL_Window *, SDL_GLContext))sdl("SDL_GL_MakeCurrent");
-        return f ? f(window, context) : -1;
+        take_glad_shader_source();
+        const int r = f ? f(window, context) : -1;
+        if (r == 0 && context) { if (window) gl_window = window; note_sdl_fbo(); }
+        return r;
     }
     (void)window;
     const int ok = context ? egl_make_current(dpy, surf, surf, (EGLContext)context) : egl_make_current(dpy, NULL, NULL, NULL);
@@ -254,11 +266,24 @@ void SDL_GL_DeleteContext(SDL_GLContext context)
 // desktop #version line gets OpenGL ES 3.00's here, with the precisions, as libntr's own get.)
 typedef void (*shader_source_fn)(unsigned int, int, const char *const *, const int *);
 static shader_source_fn real_shader_source;
+// (Apple's OpenGL ES on Metal, "OpenGL ES 3.0 Metal", takes no "smooth" qualifier: a syntax error, every libntr
+// shader lost. Smooth is the default interpolation, so the word goes, before in and out.)
+static void drop_smooth(char *s)
+{
+    for (char *p = strstr(s, "smooth"); p; p = strstr(p, "smooth")) {
+        const int word = (p == s || !(p[-1] == '_' || (p[-1] >= 'a' && p[-1] <= 'z') || (p[-1] >= 'A' && p[-1] <= 'Z') || (p[-1] >= '0' && p[-1] <= '9')));
+        char *q = p + 6;
+        while (*q == ' ' || *q == '\t') q++;
+        if (word && (p[6] == ' ' || p[6] == '\t') && (!strncmp(q, "in ", 3) || !strncmp(q, "out ", 4) || !strncmp(q, "centroid", 8))) memmove(p, q, strlen(q) + 1);
+        else p += 6;
+    }
+}
 static void fd_shader_source(unsigned int shader, int count, const char *const *strs, const int *lens)
 {
     size_t total = 0;
     for (int i = 0; i < count; i++) total += lens && lens[i] >= 0 ? (size_t)lens[i] : strlen(strs[i]);
-    char *src = (char *)malloc(total + 1);
+    static const char head[] = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
+    char *src = (char *)malloc(total + sizeof head + 1);
     if (!src) { real_shader_source(shader, count, strs, lens); return; }
     size_t at = 0;
     for (int i = 0; i < count; i++) {
@@ -266,25 +291,81 @@ static void fd_shader_source(unsigned int shader, int count, const char *const *
         memcpy(src + at, strs[i], n); at += n;
     }
     src[at] = 0;
+#ifdef FD_SHADER_DUMP
+    { FILE *f = fopen("fdshaders.txt", "a"); if (f) { fprintf(f, "==== shader %u (%d strings)\n%s\n", shader, count, src); fclose(f); } }
+#endif
+    // (a desktop #version line: OpenGL ES 3.00's instead, with the precisions, as libntr's own shaders get)
     char *v = strstr(src, "#version");
-    char *eol = v ? strchr(v, '\n') : NULL;
     int es = 0;
     if (v) for (char *c = v; *c && *c != '\n'; c++) if (c[0] == ' ' && c[1] == 'e' && c[2] == 's') es = 1;
-    if (!v || es) { const char *one = src; real_shader_source(shader, 1, &one, NULL); free(src); return; }
-    static const char head[] = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
-    const char *rest = eol ? eol + 1 : "";
-    char *out = (char *)malloc(sizeof head + strlen(rest) + 1);
-    if (!out) { const char *one = src; real_shader_source(shader, 1, &one, NULL); free(src); return; }
-    memcpy(out, head, sizeof head - 1); strcpy(out + sizeof head - 1, rest);
-    const char *one = out;
+    if (v && !es) {
+        char *eol = strchr(v, '\n');
+        const char *rest = eol ? eol + 1 : "";
+        const size_t rn = strlen(rest);
+        memmove(src + sizeof head - 1, rest, rn + 1);
+        memcpy(src, head, sizeof head - 1);
+    }
+    drop_smooth(src);
+    const char *one = src;
     real_shader_source(shader, 1, &one, NULL);
-    free(out); free(src);
+    free(src);
 }
 
+// (iOS's own OpenGL ES has no framebuffer 0: SDL draws into a framebuffer of its own, shown at the swap. libntr and
+// fdx-scenes bind 0 for the screen, as on Android and with ANGLE, so 0 is SDL's framebuffer here.)
+typedef void (*bind_fb_fn)(unsigned int, unsigned int);
+static bind_fb_fn real_bind_fb;
+static unsigned int sdl_fbo;
+static void fd_bind_framebuffer(unsigned int target, unsigned int fb)
+{
+    real_bind_fb(target, fb == 0 && choose() == 1 ? sdl_fbo : fb);
+}
+static void note_sdl_fbo(void)
+{
+    static void (*get_iv)(unsigned int, int *);
+    if (!get_iv) {
+        static void *(*f)(const char *);
+        if (!f) f = (void *(*)(const char *))sdl("SDL_GL_GetProcAddress");
+        if (f) get_iv = (void (*)(unsigned int, int *))f("glGetIntegerv");
+    }
+    int fb = 0;
+    if (get_iv) get_iv(0x8CA6 /* GL_FRAMEBUFFER_BINDING */, &fb);
+    if (fb > 0 && (unsigned int)fb != sdl_fbo) {
+        sdl_fbo = (unsigned int)fb;
+        char line[64]; snprintf(line, sizeof line, "SDL's framebuffer %u stands for 0", sdl_fbo); note(line, NULL);
+    }
+}
 static void *wrap_proc(const char *proc, void *p)
 {
-    if (p && !strcmp(proc, "glShaderSource")) { real_shader_source = (shader_source_fn)p; return (void *)fd_shader_source; }
+    if (p && !strcmp(proc, "glShaderSource")) {
+        if (p != (void *)fd_shader_source) real_shader_source = (shader_source_fn)p;
+#ifdef FD_SHADER_DUMP
+        note("glShaderSource asked for", NULL);
+#endif
+        return (void *)fd_shader_source;
+    }
+    if (p && choose() == 1 && (!strcmp(proc, "glBindFramebuffer") || !strcmp(proc, "glBindFramebufferOES"))) {
+        if (p != (void *)fd_bind_framebuffer) real_bind_fb = (bind_fb_fn)p;
+        return (void *)fd_bind_framebuffer;
+    }
     return p;
+}
+// (libntr's glad keeps glShaderSource in this variable; where its loader went round SDL_GL_GetProcAddress, it is
+// pointed here too. Weak: Black and White's programs have no libntr.)
+extern shader_source_fn glad_glShaderSource __attribute__((weak));
+extern bind_fb_fn glad_glBindFramebuffer __attribute__((weak));
+static void take_glad_shader_source(void)
+{
+    if (choose() == 1 && &glad_glBindFramebuffer && glad_glBindFramebuffer && glad_glBindFramebuffer != fd_bind_framebuffer) {
+        real_bind_fb = glad_glBindFramebuffer;
+        glad_glBindFramebuffer = fd_bind_framebuffer;
+    }
+    if (!&glad_glShaderSource || !glad_glShaderSource || glad_glShaderSource == fd_shader_source) return;
+    real_shader_source = glad_glShaderSource;
+    glad_glShaderSource = fd_shader_source;
+#ifdef FD_SHADER_DUMP
+    note("glad's glShaderSource taken", NULL);
+#endif
 }
 
 void *SDL_GL_GetProcAddress(const char *proc)
@@ -297,12 +378,71 @@ void *SDL_GL_GetProcAddress(const char *proc)
     return wrap_proc(proc, egl_proc(proc));
 }
 
+// (SDL's iPhone swap presents the renderbuffer bound at the time, taking it to be the window's colour one; libntr binds
+// renderbuffers of its own, and the present then failed (GL_INVALID_OPERATION), every frame black. The window's colour
+// renderbuffer is bound for the swap and the game's binding put back after it.)
+struct fd_wm { unsigned char v[3]; int sub; union { struct { void *w; unsigned int fb, cb, rfb; } uikit; unsigned char d[64]; } i; };
+// (libsim's game loop runs on the main thread and, once a frame, waits there for its render thread. While it waits the main
+// run loop never turns, so iOS never finishes putting the game's window up (the turn to landscape included) and touches never
+// come in: the screen stayed black. On the main thread the wait now lets the run loop turn between short waits.)
+typedef struct SDL_semaphore SDL_sem;
+int SDL_SemWait(SDL_sem *sem)
+{
+    static int (*wait_timeout)(SDL_sem *, unsigned int);
+    static int (*is_main)(void);
+    static int (*run)(const void *, double, unsigned char);
+    static const void **mode;
+    if (!wait_timeout) {
+        is_main = (int (*)(void))dlsym(RTLD_DEFAULT, "pthread_main_np");
+        run = (int (*)(const void *, double, unsigned char))dlsym(RTLD_DEFAULT, "CFRunLoopRunInMode");
+        mode = (const void **)dlsym(RTLD_DEFAULT, "kCFRunLoopDefaultMode");
+        wait_timeout = (int (*)(SDL_sem *, unsigned int))sdl("SDL_SemWaitTimeout");
+    }
+    if (!wait_timeout) return -1;
+    if (!(is_main && is_main() && run && mode)) return wait_timeout(sem, ~0u);
+    for (;;) {
+        const int r = wait_timeout(sem, 2);
+        if (r != 1 /* SDL_MUTEX_TIMEDOUT */) return r;
+        run(*mode, 0, 1);
+    }
+}
+static void eagl_swap(SDL_Window *window, void (*swap)(SDL_Window *))
+{
+    static int (*wm)(SDL_Window *, struct fd_wm *);
+    static void (*bindrb)(unsigned int, unsigned int);
+    static void (*get_iv)(unsigned int, int *);
+    if (!get_iv) {
+        wm = (int (*)(SDL_Window *, struct fd_wm *))sdl("SDL_GetWindowWMInfo");
+        void *(*gp)(const char *) = (void *(*)(const char *))sdl("SDL_GL_GetProcAddress");
+        if (gp) { bindrb = (void (*)(unsigned int, unsigned int))gp("glBindRenderbuffer"); get_iv = (void (*)(unsigned int, int *))gp("glGetIntegerv"); }
+    }
+    struct fd_wm info;
+    memset(&info, 0, sizeof info); info.v[0] = 2; info.v[1] = 32; info.v[2] = 10;   // (SDL_VERSION: 2.32.10)
+    int was = 0;
+    const int have = wm && bindrb && get_iv && wm(window, &info) && info.i.uikit.cb;
+    if (have) { get_iv(0x8CA7 /* GL_RENDERBUFFER_BINDING */, &was); bindrb(0x8D41 /* GL_RENDERBUFFER */, info.i.uikit.cb); }
+    swap(window);
+    if (have && (unsigned int)was != info.i.uikit.cb) bindrb(0x8D41, (unsigned int)was);
+}
 void SDL_GL_SwapWindow(SDL_Window *window)
 {
     if (choose() == 1) {
         static void (*f)(SDL_Window *);
         if (!f) f = (void (*)(SDL_Window *))sdl("SDL_GL_SwapWindow");
-        if (f) f(window);
+        take_glad_shader_source();
+        if (f) eagl_swap(window, f);
+        // (presented from the game's own thread, which has no run loop: Core Animation's changes there are committed by
+        // hand, or the screen never shows the frame)
+        static int (*is_main)(void);
+        static void *flush_cls, *flush_sel, *send;
+        if (!send) {
+            is_main = (int (*)(void))dlsym(RTLD_DEFAULT, "pthread_main_np");
+            void *(*get_class)(const char *) = (void *(*)(const char *))dlsym(RTLD_DEFAULT, "objc_getClass");
+            void *(*sel)(const char *) = (void *(*)(const char *))dlsym(RTLD_DEFAULT, "sel_registerName");
+            send = dlsym(RTLD_DEFAULT, "objc_msgSend");
+            if (get_class && sel) { flush_cls = get_class("CATransaction"); flush_sel = sel("flush"); }
+        }
+        if (is_main && !is_main() && send && flush_cls) ((void (*)(void *, void *))send)(flush_cls, flush_sel);
         return;
     }
     // (QA diagnostics, FULLDEX_GLES_DEBUG or the first frames: what is presented)
@@ -361,6 +501,69 @@ int SDL_GL_GetSwapInterval(void)
     return interval;
 }
 
+#ifdef FD_ANGLE_QA
+static void size_log(const char *what, int w, int h)
+{
+    static int n; if (n++ < 12) { char line[96]; snprintf(line, sizeof line, "%s: %dx%d", what, w, h); note(line, NULL); }
+}
+#else
+static void size_log(const char *what, int w, int h) { (void)what; (void)w; (void)h; }
+#endif
+// (libsim lays the game out by SDL_GetWindowSize, as on Android, where the window's size is its pixels. On an iPhone it is
+// in points, a half or a third of the pixels drawn to: the game filled only a corner of the screen. In the game the
+// window's size is its pixels, as on Android, and the mouse's places with it; the pause menu and buttons (Dear ImGui)
+// then see a scale of 1, as on Android.)
+static void real_window_size(SDL_Window *window, int *w, int *h)
+{
+    static void (*f)(SDL_Window *, int *, int *);
+    if (!f) f = (void (*)(SDL_Window *, int *, int *))sdl("SDL_GetWindowSize");
+    if (f) f(window, w, h);
+}
+static void window_pixels(SDL_Window *window, int *w, int *h)
+{
+    int pw = 0, ph = 0;
+    SDL_GL_GetDrawableSize(window, &pw, &ph);
+    if (pw > 0 && ph > 0) { if (w) *w = pw; if (h) *h = ph; }
+    else real_window_size(window, w, h);
+}
+void SDL_GetWindowSize(SDL_Window *window, int *w, int *h)
+{
+    window_pixels(window, w, h);
+    size_log("SDL_GetWindowSize", w ? *w : -1, h ? *h : -1);
+}
+void SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h)
+{
+    window_pixels(window, w, h);
+    size_log("SDL_GetWindowSizeInPixels", w ? *w : -1, h ? *h : -1);
+}
+// pixels to the point for the window the game draws to
+static double window_scale(SDL_Window *window)
+{
+    int w = 0, h = 0, pw = 0, ph = 0;
+    real_window_size(window, &w, &h);
+    SDL_GL_GetDrawableSize(window, &pw, &ph);
+    return w > 0 && pw > 0 ? (double)pw / w : 1;
+}
+typedef union SDL_Event SDL_Event;
+int SDL_PollEvent(SDL_Event *event)
+{
+    static int (*f)(SDL_Event *);
+    if (!f) f = (int (*)(SDL_Event *))sdl("SDL_PollEvent");
+    const int r = f ? f(event) : 0;
+    if (r && event && gl_window) {
+        unsigned char *e = (unsigned char *)event;
+        const unsigned int type = *(unsigned int *)e;
+        if (type >= 0x400 && type <= 0x402) {   // (mouse motion, button down and up: x and y at 20 and 24, motion's xrel and yrel at 28 and 32)
+            const double k = window_scale(gl_window);
+            if (k != 1) {
+                int *v = (int *)(e + 20);
+                v[0] = (int)(v[0] * k); v[1] = (int)(v[1] * k);
+                if (type == 0x400) { v[2] = (int)(v[2] * k); v[3] = (int)(v[3] * k); }
+            }
+        }
+    }
+    return r;
+}
 void SDL_GL_GetDrawableSize(SDL_Window *window, int *w, int *h)
 {
     if (choose() == 1) {
