@@ -345,6 +345,9 @@ static blit_fn real_blit;
 extern blit_fn glad_glBlitFramebuffer __attribute__((weak));
 static int on_vm(void)
 {
+#ifndef FD_VM_BLIT
+    return 0;   // (the rebuilt vphone draws these blits itself: off unless built with FD_VM_BLIT, for an older vphone)
+#endif
     static int vm = -1;
     if (vm < 0) {
         const char *(*gs)(unsigned int) = (const char *(*)(unsigned int))((void *(*)(const char *))sdl("SDL_GL_GetProcAddress"))("glGetString");
