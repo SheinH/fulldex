@@ -4,7 +4,7 @@
 // through SetMonData (which re-encrypts the Pokemon and fixes its checksum), the bag through AddBagItem / RemoveBagItem.
 // Never loses an item: whatever fails after the bag changed puts the bag and the Pokemon back. Adapted from PokeDaisy by
 // Lidor Itzhari - https://github.com/lidor30/pokedaisy (FieldItems.kt and its records; GPL 3): retail Ruby, Sapphire,
-// Emerald, FireRed rev 1 and both LeafGreens, each function checked by the CRC32 of its first 32 bytes.
+// Emerald, both FireReds and both LeafGreens, each function checked by the CRC32 of its first 32 bytes.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -39,6 +39,11 @@ inline const std::vector<Fns>& Tables()
           { 0x7D0D07B6, 0x519C39C0, 0x312F6576, 0x379EF742, 0x2532A407 },
           0x0806A518, 0x0806ACAC, 0, 0x0806BD04, 0x080D6928, 0x020244EC, 0x020244E9, 0x0203FFF0, 377, { 5, 3 },
           { 0x9670EBDE, 0x8D555FF8, 0xEADAC6C9, 0x75BC5970 }, { 0x080FDEA0, 0x080FDEF4, 0x080FDF10, 0x080FE0BC } },
+        // FireRed rev 0, also used by Ultra Violet 1.22.
+        { "FireRed", 0x0806E568, 0x0806E584, 0x08099F40, 0x0809A1D8, 0x08069958, 0x4020, 0x083DB028,
+          { 0xE6DE47BA, 0x6E7CC2BE, 0xD30D656E, 0xC40BF208, 0x9C26CCA4 },
+          0x0803FBE8, 0x0804037C, 0x08042414, 0x080413C0, 0x0809A084, 0x02024284, 0x02024029, 0x0203FFF0, 375, { 2, 4 },
+          { 0x7841F205, 0x9B11B0A6, 0x788AB547, 0xEADAC6C9, 0xC316CD20 }, { 0x080A16E0, 0x080A16FC, 0x080A1718, 0x080A1998 } },
         { "FireRed", 0x0806E57C, 0x0806E598, 0x08099F54, 0x0809A1EC, 0x0806996C, 0x4020, 0x083DB098,
           { 0xE6DE47BA, 0x6E7CC2BE, 0xD30D656E, 0xC40BF208, 0x9C26CCA4 },
           0x0803FBFC, 0x08040390, 0x08042428, 0x080413D4, 0x0809A098, 0x02024284, 0x02024029, 0x0203FFF0, 375, { 2, 4 },
