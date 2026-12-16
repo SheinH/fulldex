@@ -88,6 +88,26 @@ class TestHgssFixes(unittest.TestCase):
                         index = (count - 2) * 24 + selection * 3
                         self.assertEqual(data[index], index + offset)
 
+    def test_summary_watch_in_reused_tree(self):
+        with tempfile.TemporaryDirectory() as tree:
+            os.makedirs(os.path.join(tree, "src"))
+            main = os.path.join(tree, "src", "main.c")
+            summary = os.path.join(tree, "src", "pokemon_summary.c")
+            _wr(main, 'const char *FD_GameCode(void) { return "IPKE"; }\n'
+                      'const char *FD_AppSections(void) { return "Battle=main"; }\n'
+                      'const OverlayManagerTemplate gOverlayTemplate_Battle = '
+                      '{ Battle_Init, Battle_Main, Battle_Exit, FS_OVERLAY_ID_NONE };\n')
+            _wr(summary, "".join("BOOL PokemonSummary_%s(void) {\n    return TRUE;\n}\n"
+                                 % step for step in ("Init", "Main", "Exit")))
+            data = os.path.join(tree, "gensrc", "asm_data")
+            os.makedirs(data)
+            _wr(os.path.join(data, "pokemon_summary_data_typed.c"), "")
+            self.assertTrue(self.hf.patch_watch(tree))
+            self.assertIn("Battle=main;PokemonSummary=main", _rd(main))
+            self.assertEqual(_rd(summary).count('FD_Watch("app:PokemonSummary"'), 3)
+            self.assertEqual(_rd(summary).count('FD_Watch("appmain:PokemonSummary"'), 1)
+            self.assertFalse(self.hf.patch_watch(tree))
+
     def _make_tree(self, root, wm_native_size=0x1E00):
         for rel, content in [
             ("src/sound.c", "typedef struct { u8 heap_buf[SND_HEAP_SIZE]; } SND_WORK;\n"),
@@ -104,6 +124,8 @@ class TestHgssFixes(unittest.TestCase):
              "static void LoadBgVramChar(u8 bgId, const void *data, u32 offset, u32 size) {\n"
              "    DC_FlushRange(data, size);\n}\n"),
             ("src/wireless_manager.c", "struct { u8 systemBuffer[0xF00]; };\n"),
+            ("src/pokemon_summary_scene.c", "G3_SwapBuffers(GX_SORTMODE_AUTO, GX_BUFFERMODE_Z);\n"
+                                            "reg_G3_SWAP_BUFFERS = 1; /* FULLDEX_NTR */\n"),
             ("src/main.c", "int main(void) { return 0; }\n"),
             ("src/application/main_menu/mystery_gift_beacon.c", "struct { u8 wmBuffer[0xF00]; };\n"),
             ("include/wifi_setup/wifi_setup_access_points.h", "struct { u8 wmWork[0xF00]; };\n"),
@@ -141,6 +163,10 @@ class TestHgssFixes(unittest.TestCase):
 
             self.assertIn("SND_HEAP_SIZE + 0x80000", _rd(os.path.join(tree, "src/sound.c")))
             self.assertIn("FD_GameCode", _rd(os.path.join(tree, "src/main.c")))
+            portrait = _rd(os.path.join(tree, "src/pokemon_summary_scene.c"))
+            self.assertIn("G3_SwapBuffers(GX_SORTMODE_AUTO, GX_BUFFERMODE_Z);", portrait)
+            self.assertIn("G3_SwapBuffers(GX_SORTMODE_MANUAL, GX_BUFFERMODE_Z);", portrait)
+            self.assertNotIn("reg_G3_SWAP_BUFFERS", portrait)
             self.assertIn("(size + 3) / 4", _rd(os.path.join(tree, "port/fd_hg_pc.c")))
             self.assertIn("Sprite_Delete(cutIn->monSprite);",
                           _rd(os.path.join(tree, "src/field/field_move_cut_in.c")))
@@ -152,7 +178,7 @@ class TestHgssFixes(unittest.TestCase):
 
             snap = {rel: _rd(os.path.join(tree, rel)) for rel in (
                 "src/sound.c", "port/fd_hg_pc.c", "src/field/field_move_cut_in.c",
-                "src/bg_window.c", "src/wireless_manager.c")}
+                "src/bg_window.c", "src/wireless_manager.c", "src/pokemon_summary_scene.c")}
             self.hf.apply_all(tree, kit_dir=kit)
             for rel, before in snap.items():
                 self.assertEqual(_rd(os.path.join(tree, rel)), before)
