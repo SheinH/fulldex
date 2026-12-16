@@ -388,6 +388,39 @@ def patch_watch(tree, fail=None):
     return changed
 
 
+def patch_level_up_stats(tree, fail=None):
+    """Keep the stat window above the message before widescreen composition."""
+    path = os.path.join(tree, "src", "battle", "battle_command.c")
+    if not os.path.isfile(path):
+        return
+    with open(path) as f:
+        source = f.read()
+    if "FULLDEX_LEVEL_UP_STATS" in source:
+        return
+
+    # Keep the top at tile 7 for the reserve Pokémon's nameplate. Ten tiles
+    # plus the six-pixel frame end at y=141. The message starts at y=144.
+    # Extend the panel one tile left over the HP bar, keeping its right
+    # edge fixed. The shorter panel needs fewer tiles even at this width.
+    start = source.find("case STATE_GET_EXP_LEVEL_UP_SUMMARY_INIT:")
+    end = source.find("case STATE_GET_EXP_CHECK_LEARN_MOVE:", start)
+    if start < 0 or end < 0:
+        (fail or _fail)("battle_command.c: level-up states changed")
+    block = source[start:end]
+    for old, new in (
+        ("0x11, 0x7, 14, 12, 11, 9 + 1);", "0x10, 0x7, 15, 10, 11, 9 + 1); /* FULLDEX_LEVEL_UP_STATS */"),
+        ("&msg, 0, 16 * i,", "&msg, 0, 13 * i,"),
+        ("&msg, 80, 16 * i,", "&msg, 88, 13 * i,"),
+        ("80, 0, 36, 96", "88, 0, 32, 80"),
+        ("&msg, 72, 16 * i,", "&msg, 80, 13 * i,"),
+    ):
+        if block.count(old) != 1:
+            (fail or _fail)("battle_command.c: unexpected level-up code for " + old)
+        block = block.replace(old, new)
+    with open(path, "w") as f:
+        f.write(source[:start] + block + source[end:])
+
+
 def patch_summary_swap(tree, fail=None):
     """Submit each animated portrait to libsim so the next draw starts clear."""
     path = os.path.join(tree, "src", "pokemon_summary_scene.c")
@@ -438,6 +471,7 @@ def apply_all(tree, kit_dir=None, fail=None):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
     patch_choice_cursors(tree, fail=fail)
     patch_summary_swap(tree, fail=fail)
+    patch_level_up_stats(tree, fail=fail)
     patch_sound_heap(tree, fail=fail)
     patch_clear_fast(tree, fail=fail)
     patch_fly_sprite(tree, fail=fail)
