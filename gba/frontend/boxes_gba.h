@@ -1,7 +1,7 @@
 // BOXES in the GBA Companion: the PC's boxes read live from the game's memory, and WITHDRAW, SWAP and DEPOSIT done the
 // way the game's own PC does them, by calling its functions between frames (pk_game_call): BoxMonToMon takes a Pokemon
 // out (its stats worked out, full HP), BoxMonRestorePP puts one away with its PP back. Adapted from PokeDaisy by Lidor
-// Itzhari - https://github.com/lidor30/pokedaisy (BoxSwap.kt; GPL 3): retail Emerald, FireRed rev 1 and both
+// Itzhari - https://github.com/lidor30/pokedaisy (BoxSwap.kt; GPL 3): retail Emerald, both FireReds and both
 // LeafGreens (and Ruby and Sapphire, found the same way), each function checked by the CRC32 of its first 32 bytes in the ROM as it came.
 #pragma once
 #include <algorithm>
@@ -28,6 +28,7 @@ inline const std::vector<Fns>& Tables()
 {
     static const std::vector<Fns> t = {
         { "Emerald", 0x08069004, 0x0806E930, 0x0806A674, 0x03005D94, { 0xD6140AE3, 0x04CE5AB8, 0xF3E3F4DD } },
+        { "FireRed", 0x0803E774, 0x080442E4, 0x0803FD44, 0x03005010, { 0x7416AE8F, 0x05F9FBC2, 0xF3E3F4DD } },
         { "FireRed", 0x0803E788, 0x080442F8, 0x0803FD58, 0x03005010, { 0xC49105FC, 0x05F9FBC2, 0xF3E3F4DD } },
         { "LeafGreen", 0x0803E788, 0x080442F8, 0x0803FD58, 0x03005010, { 0x3F859618, 0x05F9FBC2, 0xF3E3F4DD } },
         { "LeafGreen", 0x0803E774, 0x080442E4, 0x0803FD44, 0x03005010, { 0x9435DDEC, 0x05F9FBC2, 0xF3E3F4DD } },
