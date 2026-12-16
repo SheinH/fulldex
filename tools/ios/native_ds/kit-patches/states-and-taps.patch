@@ -85,9 +85,38 @@ diff -ruN a/host/fdx_state.c b/host/fdx_state.c
      }
      host_fibers_state_load(in + 28, fl);
      g_just_put_back = 1;
+diff -ruN a/host/sdl.c b/host/sdl.c
+--- a/host/sdl.c	2026-12-16 23:14:02.779410585 +0000
++++ b/host/sdl.c	2026-12-16 23:14:02.805923022 +0000
+@@ -752,12 +752,25 @@
+             }
+             break;
+         case SDL_EVENT_MOUSE_BUTTON_DOWN:
++            /* (a finger's own mouse: SDL's on an iPhone held sideways is off by the screen's safe
++             * area, 59 points up; the finger below is the tap) */
++            if (ev.button.which == SDL_TOUCH_MOUSEID) {
++                break;
++            }
+             if (ev.button.button == SDL_BUTTON_LEFT && ww > 0 && wh > 0) {
+                 in->touch = 1;
+                 in->tx = (int)(ev.button.x * pw / ww);
+                 in->ty = (int)(ev.button.y * ph / wh);
+             }
+             break;
++        case SDL_EVENT_FINGER_DOWN:
++            /* (a finger: where it is in the window, 0 to 1 each way) */
++            if (pw > 0 && ph > 0) {
++                in->touch = 1;
++                in->tx = (int)(ev.tfinger.x * (float)pw);
++                in->ty = (int)(ev.tfinger.y * (float)ph);
++            }
++            break;
+         default:
+             break;
+         }
 diff -ruN a/host/wasi.c b/host/wasi.c
 --- a/host/wasi.c	2026-12-16 22:52:14.909946362 +0000
-+++ b/host/wasi.c	2026-12-16 22:52:26.922866150 +0000
++++ b/host/wasi.c	2026-12-16 23:24:48.241543701 +0000
 @@ -73,6 +73,7 @@
      int append;
      void *mem;                  /* (Switch) a game data file from the cache (native -1): FCache */
@@ -96,7 +125,36 @@ diff -ruN a/host/wasi.c b/host/wasi.c
  } Fd;
  
  static Fd g_fd[FDS_MAX];
-@@ -1671,6 +1672,7 @@
+@@ -1112,6 +1113,9 @@
+     u32 i;
+ 
+     if (fd >= FDS_MAX || !g_fd[fd].used || g_fd[fd].is_dir) {
++        if (getenv("EIDOS_WASI_TRACE")) {
++            fprintf(stderr, "wasi: %s of descriptor %u, not an open file\n", wr ? "write" : "read", fd);
++        }
+         return -W_EBADF;
+     }
+     if (!span_ok(iovs, (u64)n * 8u)) {
+@@ -1186,10 +1190,18 @@
+ #endif
+         }
+         if (r < 0) {
++            if (getenv("EIDOS_WASI_TRACE")) {
++                fprintf(stderr, "wasi: %s of descriptor %u (%s) failed: errno %d\n", wr ? "write" : "read", fd,
++                        g_fd[fd].path ? g_fd[fd].path : "?", errno);
++            }
+             return -errno_wasi(errno);
+         }
+         total += r;
+         if ((u32)r < l) {
++            if (fd > 2 && getenv("EIDOS_WASI_TRACE")) {
++                fprintf(stderr, "wasi: short %s of descriptor %u (%s): %lld of %u at %lld\n", wr ? "write" : "read", fd,
++                        g_fd[fd].path ? g_fd[fd].path : "?", r, l, at);
++            }
+             break;
+         }
+     }
+@@ -1671,6 +1683,7 @@
      }
      g_fd[fd].path = p;          /* kept for the Switch's rename report */
      g_fd[fd].native = nfd;
@@ -104,7 +162,7 @@ diff -ruN a/host/wasi.c b/host/wasi.c
      g_fd[fd].append = (fdflags & 1u) != 0;
  #if defined(__SWITCH__)
      if ((flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) == 0) {
-@@ -1971,3 +1973,161 @@
+@@ -1971,3 +1984,161 @@
      }
  }
  #endif
