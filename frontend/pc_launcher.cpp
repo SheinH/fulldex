@@ -385,7 +385,7 @@ bool Playable(const Folders& fo, const Launcher::Game& g)
 {
     if (g.platform == Launcher::GBA) return true; // (any GBA game plays, with widescreen or without)
     if (g.platform == Launcher::N3DS) return g.known && !g.comingSoon; // (n3ds.h: listed only where it plays)
-    if (!g.known || !g.problem.empty()) return false;
+    if (!g.known || !g.problem.empty() || g.encryptedDump) return false;
     if (IsGame(g.code, "IPGE") || IsGame(g.code, "IPKE")) return rc_num_chunks > 0 && rc_portable_knows(g.code.c_str());
     return Exists(fo.funcs + "/" + FuncsCode(g.code) + ".txt");
 }
@@ -2011,6 +2011,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         else
             note = games[selected].comingSoon ? games[selected].name + (games[selected].addRom ? (games[selected].platform == Launcher::DS ? ": ADD YOUR DS ROM TO YOUR ROMS FOLDER" : ": ADD YOUR .3DS DUMP TO YOUR ROMS FOLDER") : ": COMING SOON")
                  : !games[selected].problem.empty() ? "PATCH: " + games[selected].problem
+                 : games[selected].encryptedDump ? std::string("THIS DS DUMP IS STILL ENCRYPTED: DECRYPT ITS SECURE AREA FIRST")
                  : games[selected].known ? "THIS DOWNLOAD DOES NOT HAVE THIS GAME" : "THIS GAME IS NOT ONE THAT THIS PLAYS";
     };
     auto choose = [&]() {

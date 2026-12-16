@@ -284,6 +284,9 @@ struct Game
     std::string baseSave;
     // A patch file that could not be made into a game: why (shown, and it cannot be played).
     std::string problem;
+    // A DS dump whose secure area is still encrypted (#338): melonDS can only decrypt it with the DS's own BIOS,
+    // which FullDex doesn't have, so it started to a white screen. Listed as Not Playable (known false), with why.
+    bool encryptedDump = false;
     // A 3DS game found as a dump where it cannot be built (the Switch): choosing it says how to set
     // it up on a Windows PC (Put On My Switch).
     bool needsSetup = false;
@@ -821,6 +824,13 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
         g.code.assign((const char*)header + 0x0C, 4);
         for (char c : g.code)
             if (c < 0x20 || c > 0x7E) ok = false;
+        // (The secure area: the ARM9 program's first 2 KB. A decrypted dump starts it with 0xE7FFDEFF, which
+        // melonDS encrypts again with its own keys and plays; Nintendo's encryption it cannot undo.)
+        const uint32_t arm9 = header[0x20] | header[0x21] << 8 | header[0x22] << 16 | (uint32_t)header[0x23] << 24;
+        uint8_t secure[4] = {};
+        if (ok && arm9 >= 0x4000 && arm9 < 0x8000 && (uint64_t)arm9 + 4 <= (uint64_t)info.st_size && fseek(f, (long)arm9, SEEK_SET) == 0 &&
+            fread(secure, 1, 4, f) == 4)
+            g.encryptedDump = (secure[0] | secure[1] << 8 | secure[2] << 16 | (uint32_t)secure[3] << 24) != 0xE7FFDEFFu;
         if (ok && DsHackProfiles::HeartGoldUnderPlatinum(header, [&](uint32_t at, uint8_t* to, size_t n) {
                 return (uint64_t)at + n <= (uint64_t)info.st_size && fseek(f, (long)at, SEEK_SET) == 0 && fread(to, 1, n, f) == n;
             }))
@@ -914,6 +924,8 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
             g.hasSave = true;
         }
     }
+    // (Listed with its own save and name, but Not Playable: choosing it says why.)
+    if (g.encryptedDump) g.known = false;
     return true;
 }
 
