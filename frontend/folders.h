@@ -36,6 +36,30 @@ inline std::string BaseName(const std::string& p) { const size_t s = p.find_last
 inline std::string StateOf(const std::string& save) { return States().empty() ? save + ".state" : States() + "/" + BaseName(save) + ".state"; }
 
 inline bool IsDir(const std::string& p) { std::error_code e; return !p.empty() && fs::is_directory(fs::u8path(p), e); }
+// A file copied (not there yet); when the system's own copy can't (on an iPhone it failed copying into a folder of
+// the player's own), copied byte by byte, and the system's reason logged.
+inline bool CopyPlain(const fs::path& from, const fs::path& to, std::error_code& ec)
+{
+    fs::copy_file(from, to, ec);
+    if (!ec) return true;
+    const std::error_code first = ec;
+    {
+        std::ifstream in(from, std::ios::binary);
+        std::ofstream out(to, std::ios::binary | std::ios::trunc);
+        if (in && out) out << in.rdbuf();
+        if (in && out && out.flush())
+        {
+            fprintf(stderr, "[folders] %s copied byte by byte (%s)\n", from.filename().u8string().c_str(), first.message().c_str());
+            ec.clear();
+            return true;
+        }
+    }
+    std::error_code r;
+    fs::remove(to, r);
+    fprintf(stderr, "[folders] could not copy %s: %s\n", from.u8string().c_str(), first.message().c_str());
+    ec = first;
+    return false;
+}
 inline bool IsFile(const std::string& p) { std::error_code e; return !p.empty() && fs::is_regular_file(fs::u8path(p), e); }
 inline bool MakeDirs(const std::string& p) { std::error_code e; fs::create_directories(fs::u8path(p), e); return IsDir(p); }
 
@@ -164,7 +188,7 @@ inline bool Move(const Pairs& pairs, const std::string& journal, const std::vect
             why = "A FILE IS ALREADY THERE: " + p.second; ok = false; break;
         }
         fs::create_directories(to.parent_path(), e);
-        fs::copy_file(fs::u8path(p.first), to, e);
+        CopyPlain(fs::u8path(p.first), to, e);
         if (e || !SameFile(p.first, p.second)) { why = "COULD NOT COPY " + p.first; made.push_back(p); ok = false; break; }
         made.push_back(p);
     }
