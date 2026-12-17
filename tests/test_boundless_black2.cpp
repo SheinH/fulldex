@@ -999,6 +999,34 @@ static void XMenu()
     // (Never seen otherwise: known by its size as it shows, not kept; 18 x 21 is none of them.)
     keptChosen = -1;
     assert(Gen5Strip::FieldMenuPlanFor(chosen.Image(), 2, 22, keptChosen, plan) && keptChosen == -1 && plan.kind == -1);
+    // The chosen icon bobs, down to two rows below where it is otherwise: the Pokedex's (the tallest) over the
+    // face's last row (38) and the frame's line below it (39). The face is read beside the icon, not under it:
+    // the icon found to row 39, keyed by the frame and face only, the face drawn again in the frame's colour on
+    // row 39 where it was.
+    Screen bobbed = chosen;
+    bobbed.Fill(2 + 8, 22 + 31, 2 + 12, 22 + 39, 0xFBCBB2, 0x90);
+    keptChosen = 3;
+    assert(Gen5Strip::FieldMenuPlanFor(bobbed.Image(), 2, 22, keptChosen, plan) && plan.icon && plan.chosen);
+    assert(plan.iy == 10 && plan.ih == 30 && plan.iw == 18 && plan.kind == 3);
+    assert(plan.keys[0] == 0xCBCBCB && plan.keys[1] == 0x202020 && plan.keys[2] == 0xFFFFFFFF);
+    assert(Gen5Strip::FieldMenuFace(bobbed.Image(), 2, 22, 10, 38) == 0x202020 && Gen5Strip::FieldMenuFace(bobbed.Image(), 2, 22, 10, 39) == 0xCBCBCB);
+    Gen5Strip::FieldMenuNow() = {};
+    Scene bobScene;
+    for (uint32_t now = 100; now <= 112; now++)
+    {
+        bobScene = Scene();
+        bobScene.items = { FullScreen(0) };
+        assert(Gen5Strip::FieldMenu(bobScene, bobbed.Image(), left, right, view.unit, now));
+    }
+    const Element* bobLeft = nullptr;
+    for (const Element& e : bobScene.items)
+        if (e.screen == 1 && e.sx == 2 && e.sy == 22 && e.sw == 126) bobLeft = &e; // (untrimmed: the other names unfound)
+    assert(bobLeft);
+    int frameRow = 0, faceRow = 0;
+    for (const Element& e : bobScene.items)
+        if (e.screen < 0 && std::fabs(e.dy - (bobLeft->dy + 39 * s)) < 0.01f && e.dx >= bobLeft->dx && e.dx < bobLeft->dx + 40 * s)
+            frameRow += (e.keys[0] & 0xFFFFFF) == 0xCBCBCB, faceRow += (e.keys[0] & 0xFFFFFF) == 0x202020;
+    assert(frameRow == 1 && faceRow == 0);
     // A name with no room below it for the face, or too long to go beside its icon inside the button (its icon's
     // 16 + 8 and 96 of name over 113), is left as it is; one that only reaches past x 82 is not.
     Screen low = touch;
