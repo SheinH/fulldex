@@ -265,6 +265,7 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -341,12 +342,15 @@ static void FD_FdxFns() {
   static const char *const names[3] = { "fdx_ntr_pause", "fdx_ntr_setting", "fdx_fast_lock" };
   for (int i = 0; i < 3; i++) s_fdxFn[i] = dlsym(RTLD_DEFAULT, names[i]);
   if (const char *e = getenv("FULLDEX_NTR_PAUSE")) {
+    // (read here, hex: the game's link has no strtoull)
     for (int i = 0; i < 3 && *e; i++) {
-      char *end = nullptr;
-      const unsigned long long a = strtoull(e, &end, 16);
+      unsigned long long a = 0;
+      for (; *e && *e != ','; e++) {
+        const char c = *e;
+        a = a * 16 + (c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 0);
+      }
       if (!s_fdxFn[i] && a) s_fdxFn[i] = (void *)(uintptr_t)a;
-      if (!end || *end != ',') break;
-      e = end + 1;
+      if (*e == ',') e++;
     }
   }
 }
