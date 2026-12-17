@@ -9,6 +9,7 @@
 // into the Switch's program) has ? for them, and they are read from the player's ROM
 // (FillFirstBytes).
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
@@ -39,6 +40,7 @@ public:
         uint32_t first;  // those bytes, as a little-endian word
         std::string module;
         std::string name;
+        int alias = -1;  // the function that runs when this one does (AddAlias), or -1
     };
 
     bool Load(const std::string& path)
@@ -119,6 +121,67 @@ public:
         return true;
     }
 
+    // Moves function `name` to where the player's ROM has it, for a ROM hack that rewrote its
+    // overlay (frontend/bw2_relocate.h): its address, whether it is Thumb code, and its first
+    // bytes there. Before Attach. False when the name is not in the table or the address is
+    // outside the watched range.
+    bool Relocate(const std::string& name, uint32_t addr, bool thumb, uint32_t first)
+    {
+        auto named = ByName.find(name);
+        if (named == ByName.end() || addr < Base || addr >= End) return false;
+        const int i = named->second;
+        Func& fn = Funcs[i];
+        auto old = ByAddr.find(fn.addr);
+        if (old != ByAddr.end())
+        {
+            old->second.erase(std::remove(old->second.begin(), old->second.end(), i), old->second.end());
+            if (old->second.empty())
+            {
+                // (Another function at the old address, in another overlay, keeps its mark.)
+                const uint32_t bit = (fn.addr - Base) >> 1;
+                Bitmap[bit >> 3] &= (uint8_t)~(1 << (bit & 7));
+                ByAddr.erase(old);
+            }
+        }
+        fn.addr = addr;
+        fn.thumb = thumb;
+        fn.check = true;
+        fn.pending = false;
+        fn.first = first;
+        const uint32_t bit = (addr - Base) >> 1;
+        Bitmap[bit >> 3] |= 1 << (bit & 7);
+        ByAddr[addr].push_back(i);
+        return true;
+    }
+
+    // Watches one more function as `name`: entering it counts as entering `name` (Ran, LastFrame,
+    // AddOnEnter). For a ROM hack that put a page of a screen in an overlay of its own, loaded where
+    // the screen's is and run by the same process (frontend/bw2_relocate.h): its address, whether it
+    // is Thumb code, its first bytes, and the module it is in (its name in Dump: name@module). Before
+    // Attach. False when the name is not in the table or the address is outside the watched range.
+    bool AddAlias(const std::string& name, uint32_t addr, bool thumb, uint32_t first, const std::string& module)
+    {
+        const int target = Find(name);
+        if (target < 0 || addr < Base || addr >= End) return false;
+        Func fn;
+        fn.addr = addr;
+        fn.thumb = thumb;
+        fn.check = true;
+        fn.pending = false;
+        fn.first = first;
+        fn.module = module;
+        fn.name = name + "@" + module;
+        fn.alias = target;
+        const int i = (int)Funcs.size();
+        Funcs.push_back(fn);
+        Last.push_back(0);
+        const uint32_t bit = (addr - Base) >> 1;
+        Bitmap[bit >> 3] |= 1 << (bit & 7);
+        ByAddr[addr].push_back(i);
+        ByName.emplace(fn.name, i);
+        return true;
+    }
+
     // Watches the functions named; with no names, every function in the table (for
     // --trace-funcs, which costs more). With the JIT only these become block boundaries, so it
     // keeps its optimisations elsewhere.
@@ -131,15 +194,24 @@ public:
         {
             JitBitmap.assign(Bitmap.size(), 0);
             size_t n = 0;
+            std::vector<char> named(Funcs.size(), 0);
+            auto mark = [&](size_t f) {
+                const uint32_t bit = (Funcs[f].addr - Base) >> 1;
+                JitBitmap[bit >> 3] |= 1 << (bit & 7);
+                n++;
+            };
             for (const std::string& name : names)
             {
                 auto range = ByName.equal_range(name);
-                for (auto it = range.first; it != range.second; ++it, ++n)
+                for (auto it = range.first; it != range.second; ++it)
                 {
-                    const uint32_t bit = (Funcs[it->second].addr - Base) >> 1;
-                    JitBitmap[bit >> 3] |= 1 << (bit & 7);
+                    named[it->second] = 1;
+                    mark(it->second);
                 }
             }
+            // (And the functions that count as them: AddAlias.)
+            for (size_t f = 0; f < Funcs.size(); f++)
+                if (Funcs[f].alias >= 0 && named[Funcs[f].alias] && !named[f]) mark(f);
             bitmap = &JitBitmap;
             fprintf(stderr, "[funcwatch] watching %zu functions\n", n);
         }
@@ -217,8 +289,9 @@ private:
 #endif
             }
             Last[i] = Frame;
+            if (fn.alias >= 0) Last[fn.alias] = Frame;
             for (const Enter& e : Enters)
-                if (e.func == i) e.fn(e.user);
+                if (e.func == i || (fn.alias >= 0 && e.func == fn.alias)) e.fn(e.user);
         }
     }
 

@@ -700,6 +700,77 @@ static void BadgeSeeThrough()
     assert(MergedSeeThroughOverBlack(0xFF123456u) == 0xFF123456u && MergedSeeThroughOverBlack(0) == 0);
 }
 
+// The hack's Definitive Edition (a player's build of it with patches of their choosing): its Options' JUKEBOX
+// panel over the other screen, its BATTLE INFO's types beside the HP boxes, and the banners that announce
+// abilities.
+static void DefinitiveEdition()
+{
+    // Options: the grid (BG1) and the explanation's box (BG0, rows 146-188); the JUKEBOX's list of songs or its
+    // keyboard (BG0) over x 8-247, rows 8-130, while it is up.
+    Screen options;
+    options.Fill(0, 0, 255, 191, 0x0C1414, LAYER_BG1);
+    options.Fill(4, 146, 251, 188, 0x383838, LAYER_BG0);
+    assert(!Gen5Strip::OptionsPanel(options.Image()));
+    options.Fill(8, 8, 247, 130, 0x383838, LAYER_BG0);
+    assert(Gen5Strip::OptionsPanel(options.Image()));
+    options.Fill(8, 8, 247, 70, 0x0C1414, LAYER_BG1); // (half of it: not that panel)
+    assert(!Gen5Strip::OptionsPanel(options.Image()));
+    assert(!Gen5Strip::OptionsPanel(ScreenImage{ options.px.data(), nullptr }));
+
+    // A single battle with BATTLE INFO on: the foe's box (x 6-109, rows 30-51) and its type's icon right of
+    // its level (x 110-119, rows 29-41); the player's box (x 142-255, rows 112-137) and its two types' icons
+    // above each other left of it (x 131-141, rows 110-134). All sprites.
+    Screen battle;
+    std::fill(battle.fl.begin(), battle.fl.end(), LAYER_3D);
+    battle.Fill(6, 30, 109, 51, 0x303030, LAYER_OBJ);
+    battle.Fill(142, 112, 255, 137, 0x303030, LAYER_OBJ);
+    // The pieces' edges as the battle has them (the foe's ends at 116, the player's starts at 134) stay
+    // without icons...
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 116, 1, 26, 56, 16) == 116);
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 134, -1, 106, 142, 16) == 134);
+    battle.Fill(110, 29, 119, 41, 0xC8A068, LAYER_OBJ);
+    battle.Fill(131, 110, 141, 121, 0x60C060, LAYER_OBJ);
+    battle.Fill(131, 123, 141, 134, 0xE05030, LAYER_OBJ);
+    // ... and take the icons in with them.
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 116, 1, 26, 56, 16) == 120);
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 134, -1, 106, 142, 16) == 131);
+    // (Over other rows only: nothing. A gap of two columns is crossed, of three not; at most `most` columns.)
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 116, 1, 60, 100, 16) == 116);
+    battle.Fill(122, 29, 125, 41, 0xC8A068, LAYER_OBJ);
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 116, 1, 26, 56, 16) == 126);
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 116, 1, 26, 56, 5) == 120);
+    battle.Fill(122, 29, 125, 41, 0, LAYER_3D);
+    battle.Fill(123, 29, 125, 41, 0xC8A068, LAYER_OBJ);
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 116, 1, 26, 56, 16) == 120);
+    battle.Fill(123, 29, 125, 41, 0, LAYER_3D);
+    assert(Gen5Strip::SpritesBeside(nullptr, 116, 1, 26, 56, 16) == 116);
+    assert(Gen5Strip::BattleKindByBoxes(battle.fl.data()) == 1);
+
+    // The banners that announce an ability: the player's (BG2) from the left edge over rows 120-140 to x 135,
+    // the foe's (BG3) from the right edge over rows 61-76. Neither makes the single battle a double one (the
+    // foe's made the player's side 77 rows high), nor is taken in with the icons (they are not sprites).
+    battle.Fill(0, 120, 135, 140, 0x202020, LAYER_BG2);
+    battle.Fill(128, 61, 255, 76, 0x202020, LAYER_BG3);
+    assert(Gen5Strip::BattleKindByBoxes(battle.fl.data()) == 1);
+    battle.Fill(131, 110, 141, 134, 0x60C060, LAYER_OBJ);
+    assert(Gen5Strip::SpritesBeside(battle.fl.data(), 134, -1, 106, 142, 16) == 131);
+
+    // A double battle's FIGHT! (Gen5Strip::Commands, Boundless's icons bounded to x 78-176): its Pokemon's
+    // icons (sprites) from row 97, over the label's foot, to row 124, x 92-115 and 141-160. The icons beside
+    // the label are whole, from row 97: from row 109 they had no heads.
+    Screen touch;
+    touch.Fill(0, 0, 255, 191, 0x303030, LAYER_BG0);
+    touch.Fill(92, 97, 115, 124, 0xE06030, LAYER_OBJ);
+    touch.Fill(141, 97, 160, 124, 0x808080, LAYER_OBJ);
+    touch.Fill(80, 128, 174, 134, 0xF0F0F0, LAYER_OBJ); // (the party's balls, below: not icons)
+    Scene fight;
+    Gen5Strip::Commands(fight, touch.Image(), Gen5Strip::Black2Commands(), 152.0f, 140.0f, 0.44f, false, true);
+    const Element* icons = nullptr;
+    for (const Element& e : fight.items)
+        if (e.screen == 1 && e.sx == 92 && e.sw == 69) icons = &e;
+    assert(icons && icons->sy == 97 && icons->sh == 28);
+}
+
 int main()
 {
     assert(SDL_Init(SDL_INIT_VIDEO) == 0);
@@ -713,7 +784,9 @@ int main()
     MegaCamera();
     CutInSides();
     BadgeSeeThrough();
+    DefinitiveEdition();
     std::printf("PASS: Boundless Black 2's mega button, terrain and weather, Pokestar Studios' shoots and theater, DexNav search, later Pokemon, "
-                "Mega Evolution's camera, the trainer cut-ins' sides and the badge's see-through 3D\n");
+                "Mega Evolution's camera, the trainer cut-ins' sides, the badge's see-through 3D, and the Definitive Edition's "
+                "JUKEBOX, BATTLE INFO icons and ability banners\n");
     return 0;
 }
