@@ -20,6 +20,11 @@ on:
         type: choice
         options: [none, arm64, both]
         default: none
+      runner:
+        description: "The device build's Mac: xcode-27 (a download), or macos-26 when no xcode-27 Mac is to be had (its newest Xcode; a test build if that is older than 27)"
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 
 permissions:
   contents: write
@@ -34,14 +39,23 @@ jobs:
     # (FullDex #341: the device build needs the newest iOS SDK. Built with the Intel Macs' older one,
     # 1.9 and 1.9.1 ran letterboxed, as an old app, on phones newer than that SDK such as the iPhone Duo.
     # build_all.sh stops on an SDK older than 27 unless SSR_IOS_OLD_SDK_OK=1.)
-    runs-on: ${{ matrix.os }}
+    # (the device build's Mac as asked: macos-26 when xcode-27's are not to be had, often for hours)
+    runs-on: ${{ (matrix.target == 'device' && inputs.runner) || matrix.os }}
     timeout-minutes: 45
+    env:
+      # (on macos-26 with no Xcode 27: a test build, as build_all.sh allows; never a release)
+      SSR_IOS_OLD_SDK_OK: ${{ (matrix.target == 'device' && inputs.runner == 'macos-26') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install "cmake==3.31.10" ninja Pillow
+      - name: The newest Xcode on the Mac (macos-26's, when it has 27)
+        if: matrix.target == 'device' && inputs.runner == 'macos-26'
+        run: |
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; echo "using $X"; else echo "no Xcode 27 here: a test build with $(xcodebuild -version | head -1)"; fi
       - name: Toolchain and available simulator runtimes
         run: |
           uname -m
