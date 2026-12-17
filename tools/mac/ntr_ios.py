@@ -262,6 +262,7 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -318,10 +319,10 @@ static void FD_FdxEvent(const SDL_Event *e) {
   }
 }
 // FullDex's menu wanted (libntr's menu opened): run by Render once the frame is drawn, the game's picture under it.
-static bool s_fdxWanted = false;
+static bool s_fdxWanted = false, s_fdxBroken = false;
 static bool FD_FullDexWanted() {
   static void *run = dlsym(RTLD_DEFAULT, "fdx_ntr_pause");
-  if (!run || getenv("FULLDEX_NTR_MENU")) return false;
+  if (!run || s_fdxBroken || getenv("FULLDEX_NTR_MENU")) return false;
   s_fdxWanted = true;
   return true;
 }
@@ -337,7 +338,7 @@ static bool FD_FullDexMenu() {
   SDL_Window *win = SIM::GUI::FdWindow();
   int w = 0, h = 0;
   SDL_GL_GetDrawableSize(win, &w, &h);
-  if (w <= 0 || h <= 0) return false;
+  if (w <= 0 || h <= 0) { s_fdxBroken = true; return false; } // (libntr's list from now on)
   typedef void (*GetIv)(unsigned, int *);
   static GetIv getIv = (GetIv)SDL_GL_GetProcAddress("glGetIntegerv");
   int fbo = 0;
@@ -359,7 +360,9 @@ static bool FD_FullDexMenu() {
   FD_MenuSet(false);
   return true;
 }
-X, FDXPAUSE + "static void FD_MenuDraw() {\n", "FULLDEX_PAUSE */")
+#endif
+'''
+patch("libraries/sim/src/sim_gui.cpp", "static void FD_MenuDraw() {\n", FDXPAUSE + "static void FD_MenuDraw() {\n", "FULLDEX_PAUSE */")
 patch("libraries/sim/src/sim_gui.cpp", "  if (s_fdWideStart < 0) s_fdWideStart = s_fdWideWant = g_fdLayoutWide ? 1 : 0;\n",
       "  if (s_fdWideStart < 0) s_fdWideStart = s_fdWideWant = g_fdLayoutWide ? 1 : 0;\n"
       "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n  if (s_fdMenuOpen && FD_FullDexWanted()) return; /* FULLDEX_PAUSE: FullDex's own menu, once this frame is drawn */\n#endif\n",
