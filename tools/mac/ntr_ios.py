@@ -260,29 +260,31 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
       "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL\n      #if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n"
       "      | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_BORDERLESS\n      #endif\n", "SDL_WINDOW_BORDERLESS")
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
 #if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID) /* FULLDEX_PAUSE */
 #include <dlfcn.h>
-#include <mutex>
+#include <atomic>
 typedef struct FdxMenuIn { int up, down, left, right, accept, back; int touch, tx, ty; int quit; } FdxMenuIn;
 typedef struct FdxMenuPlatform {
   void *user; void (*input)(void *, FdxMenuIn *); void (*swap)(void *); unsigned window_fbo;
   int (*fast)(void *, int); void (*reset)(void *); void (*quit)(void *); const char *a_name, *b_name;
 } FdxMenuPlatform;
 namespace SIM::GUI { SDL_Window *FdWindow(); }
-static std::mutex s_fdxMu;
+static std::atomic_flag s_fdxMu = ATOMIC_FLAG_INIT; // (a spin lock: no libc++ symbol the game's link has not got)
+struct FdxLock { FdxLock() { while (s_fdxMu.test_and_set(std::memory_order_acquire)) {} } ~FdxLock() { s_fdxMu.clear(std::memory_order_release); } };
 static FdxMenuIn s_fdxIn;                 // (what the screen, keys and controller did since the menu last asked)
 static int s_fdxW = 0, s_fdxH = 0;        // (the window's pixels, for a finger's place)
-static void FDX_Input(void *, FdxMenuIn *in) { std::lock_guard<std::mutex> l(s_fdxMu); *in = s_fdxIn; s_fdxIn = FdxMenuIn(); }
+static void FDX_Input(void *, FdxMenuIn *in) { FdxLock l; *in = s_fdxIn; s_fdxIn = FdxMenuIn(); }
 static void FDX_Swap(void *) { SDL_GL_SwapWindow(SIM::GUI::FdWindow()); }
 static int FDX_Fast(void *, int set) { if (set >= 0) s_fdFfLock = set != 0; return s_fdFfLock ? 1 : 0; }
 static void FDX_Reset(void *) { g_fdRestartReq = 1; g_fdQuitReq = 1; }
 static void FDX_Quit(void *) { g_fdQuitReq = 1; }
 // An event while FullDex's menu is open (the game's thread polls them; the menu runs on the render thread).
 static void FD_FdxEvent(const SDL_Event *e) {
-  std::lock_guard<std::mutex> l(s_fdxMu);
+  FdxLock l;
   FdxMenuIn &in = s_fdxIn;
   switch (e->type) {
   case SDL_FINGERDOWN: in.touch = 1; in.tx = (int)(e->tfinger.x * s_fdxW); in.ty = (int)(e->tfinger.y * s_fdxH); break;
@@ -331,7 +333,7 @@ static bool FD_FullDexMenu() {
   static GetIv getIv = (GetIv)SDL_GL_GetProcAddress("glGetIntegerv");
   int fbo = 0;
   if (getIv) getIv(0x8CA6 /* GL_FRAMEBUFFER_BINDING */, &fbo);
-  { std::lock_guard<std::mutex> l(s_fdxMu); s_fdxW = w; s_fdxH = h; s_fdxIn = FdxMenuIn(); }
+  { FdxLock l; s_fdxW = w; s_fdxH = h; s_fdxIn = FdxMenuIn(); }
   if (lock) lock(s_fdFfLock ? 1 : 0);
   FdxMenuPlatform p = {};
   p.input = FDX_Input; p.swap = FDX_Swap; p.window_fbo = (unsigned)fbo;
