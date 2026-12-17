@@ -261,6 +261,7 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
       "      | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_BORDERLESS\n      #endif\n", "SDL_WINDOW_BORDERLESS")
 
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -316,6 +317,14 @@ static void FD_FdxEvent(const SDL_Event *e) {
   default: break;
   }
 }
+// FullDex's menu wanted (libntr's menu opened): run by Render once the frame is drawn, the game's picture under it.
+static bool s_fdxWanted = false;
+static bool FD_FullDexWanted() {
+  static void *run = dlsym(RTLD_DEFAULT, "fdx_ntr_pause");
+  if (!run || getenv("FULLDEX_NTR_MENU")) return false;
+  s_fdxWanted = true;
+  return true;
+}
 // FullDex's menu over the game's last frame, until it is closed. false: the program has none (libntr's list then).
 static bool FD_FullDexMenu() {
   typedef int (*RunFn)(int, int, const FdxMenuPlatform *, void *(*)(const char *));
@@ -350,13 +359,15 @@ static bool FD_FullDexMenu() {
   FD_MenuSet(false);
   return true;
 }
-#endif
-'''
-patch("libraries/sim/src/sim_gui.cpp", "static void FD_MenuDraw() {\n", FDXPAUSE + "static void FD_MenuDraw() {\n", "FULLDEX_PAUSE */")
+X, FDXPAUSE + "static void FD_MenuDraw() {\n", "FULLDEX_PAUSE */")
 patch("libraries/sim/src/sim_gui.cpp", "  if (s_fdWideStart < 0) s_fdWideStart = s_fdWideWant = g_fdLayoutWide ? 1 : 0;\n",
       "  if (s_fdWideStart < 0) s_fdWideStart = s_fdWideWant = g_fdLayoutWide ? 1 : 0;\n"
-      "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n  if (s_fdMenuOpen && FD_FullDexMenu()) return; /* FULLDEX_PAUSE: FullDex's own menu */\n#endif\n",
-      "FD_FullDexMenu()) return;")
+      "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n  if (s_fdMenuOpen && FD_FullDexWanted()) return; /* FULLDEX_PAUSE: FullDex's own menu, once this frame is drawn */\n#endif\n",
+      "FD_FullDexWanted()) return;")
+patch("libraries/sim/src/sim_gui.cpp", "void Render() {\n    ImGui::Render();\n    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());\n",
+      "void Render() {\n    ImGui::Render();\n    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());\n"
+      "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n    if (s_fdxWanted) { s_fdxWanted = false; FD_FullDexMenu(); } /* FULLDEX_PAUSE: over the frame just drawn */\n#endif\n",
+      "s_fdxWanted = false; FD_FullDexMenu();")
 patch("libraries/sim/src/sim_gui.cpp", "    if (s_fdMenuOpen) { /* FULLDEX_MENU: the menu has the controller and the screen */\n",
       "    if (s_fdMenuOpen) { /* FULLDEX_MENU: the menu has the controller and the screen */\n"
       "#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID)\n        FD_FdxEvent(event); /* FULLDEX_PAUSE */\n#endif\n",
