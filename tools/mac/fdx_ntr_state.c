@@ -870,7 +870,7 @@ EXP int fdx_ntr_state_put(const unsigned char *p, size_t n)
 
 /* ---- FullDex's companion: the game's save (the decomp's SaveData, sSaveDataPtr's; its address the map's,
  * fdstate.save), the retail layout after its header: the app's menu reads it as a cartridge's -------------------- */
-static uintptr_t s_saveVar;
+static uintptr_t s_saveVar, s_keys;   /* (sSaveDataPtr; the game's KEYINPUT, libsim's s_reg_PAD_KEYINPUT) */
 static int s_saveRead;
 static void save_find(void)
 {
@@ -879,7 +879,11 @@ static void save_find(void)
     image_find();
     FILE *f = beside("fdstate.save", "r");
     unsigned long long a = 0;
-    if (f) { if (fscanf(f, "%llx", &a) == 1 && a) s_saveVar = (uintptr_t)a + s_slide; sys_fclose(f); }
+    if (f) {
+        if (fscanf(f, "%llx", &a) == 1 && a) s_saveVar = (uintptr_t)a + s_slide;
+        if (fscanf(f, "%llx", &a) == 1 && a) s_keys = (uintptr_t)a + s_slide;
+        sys_fclose(f);
+    }
     LOG("the save: %s\n", s_saveVar ? "found" : "not found (no fdstate.save)");
 }
 /* where the game keeps its save now (null before it has one), and how much of it the companion reads (all the
@@ -891,12 +895,23 @@ EXP const unsigned char *fdx_ntr_save_data(size_t *n)
     if (n) *n = p ? 0x20000 : 0;
     return (const unsigned char *)p;
 }
-/* handed to the app as the game starts (its fdx_ntr_save, where it has one) */
+/* the game's buttons, as the DS's KEYINPUT (null where the map did not name it): for the cheats' conditions */
+EXP const unsigned short *fdx_ntr_keys_data(void)
+{
+    save_find();
+    return (const unsigned short *)s_keys;
+}
+/* handed to the app as the game starts (its fdx_ntr_save and fdx_ntr_keys, where it has them) */
+typedef void (*FrameFn)(void);
+static FrameFn s_appFrame;   /* the app's cheats, once a frame (fdx_ntr_frame) */
 static void save_hand_over(void)
 {
     typedef void (*SaveFn)(void *);
     SaveFn f = (SaveFn)dlsym(RTLD_DEFAULT, "fdx_ntr_save");
     if (f) f((void *)fdx_ntr_save_data);
+    SaveFn k = (SaveFn)dlsym(RTLD_DEFAULT, "fdx_ntr_keys");
+    if (k) k((void *)fdx_ntr_keys_data);
+    s_appFrame = (FrameFn)dlsym(RTLD_DEFAULT, "fdx_ntr_frame");
 }
 
 /* ---- the frame's end, on the game's thread (sim_main.cpp's SIM_Render): the test hooks ----------------------
@@ -907,6 +922,7 @@ EXP void FD_StateFrame(void)
     static int at[64], what[64], n = -1;
     if (!s_frame) save_hand_over();
     s_frame++;
+    if (s_appFrame) s_appFrame();   /* (FullDex's cheats: the game's thread, at the frame's end) */
     /* FDX_SAVE_CHECK=N: at frame N, where the save's party header and Pokedex mark are (the companion's offsets) */
     if (getenv("FDX_SAVE_CHECK") && (int)s_frame == atoi(getenv("FDX_SAVE_CHECK"))) {
         size_t len = 0;
