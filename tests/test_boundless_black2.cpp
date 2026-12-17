@@ -827,9 +827,9 @@ static void XMenu()
         sc.items = { FullScreen(0) };
         assert(Gen5Strip::FieldMenu(sc, touch.Image(), left, right, view.unit, now));
     }
-    // Twice the DS's own pixels, in whole output pixels: the buttons cut out of the pattern, against the view's
-    // right edge above the bar, which runs across the foot of the view, its cross at the right end; the overworld
-    // darker behind them.
+    // Twice the DS's own pixels, in whole output pixels: the buttons cut out of the pattern, flush in the view's
+    // bottom right corner on the bar, which runs across the foot of the view (drawn over them), its cross at the
+    // right end; the overworld darker behind them.
     const float s = 2 / view.unit;
     std::vector<const Element*> buttons;
     const Element *bar = nullptr, *cross = nullptr, *dim = nullptr;
@@ -845,14 +845,14 @@ static void XMenu()
     {
         assert(std::fabs(b->scale - s) < 1e-4f && b->crisp && b->alpha == 255);
         assert(b->keys[0] == 0x494949 && b->keys[1] == 0x383838 && b->keyRing == 8);
-        if (b->sx == 130) assert(std::fabs(b->dx + 125 * s - (right - 8 * s)) < 0.01f); // (its frame ends at x 254)
+        if (b->sx == 130) assert(std::fabs(b->dx + 125 * s - right) < 0.01f); // (its frame, ending at x 254, at the view's edge)
     }
     assert(std::fabs(bar->dy - (192 - 27 * s)) < 0.01f && std::fabs(bar->dx - left) < 0.01f &&
            std::fabs(bar->sw * bar->scale * bar->stretchX - (right - left)) < 0.01f);
     assert(std::fabs(cross->dx + 36 * s - right) < 0.01f && cross->dy == bar->dy);
     const Element* last = nullptr;
     for (const Element* b : buttons) if (b->sy == 118) last = b;
-    assert(last && std::fabs(last->dy + 43 * s - (bar->dy - 8 * s)) < 0.01f);
+    assert(last && std::fabs(last->dy + 43 * s - bar->dy) < 0.01f); // (on the bar)
     // Touched, a button is its own slot on the touch screen and the cross closes the menu.
     int tx, ty;
     for (const Element* b : buttons)
@@ -862,65 +862,51 @@ static void XMenu()
     }
     assert(MergedTouch(sc, cross->dx + 15 * s, cross->dy + 15 * s, tx, ty) && tx >= 229 && tx <= 242 && ty >= 174 && ty <= 185);
 
-    // Icons are cut off at their left (at x 3 of the slot, dark inside there): completed with their other side
-    // turned half a turn, for as many columns as that takes. A ball 20 across, its first 4 columns cut off: 4 (or
-    // one either way); a whole ball (or a plain block, the same turned): none.
-    auto ball = [](int cut, std::vector<uint32_t>& rgb, std::vector<uint8_t>& on, int& w, int& h) {
-        w = 20 - cut, h = 20;
-        rgb.assign(w * h, 0), on.assign(w * h, 0);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                const float d = std::hypot(x + cut - 9.5f, y - 9.5f);
-                if (d > 10) continue;
-                on[y * w + x] = 1;
-                rgb[y * w + x] = d >= 8.5f ? 0xFB8020 : 0x101010;
-            }
-    };
-    std::vector<uint32_t> rgb;
-    std::vector<uint8_t> on;
-    int bw, bh;
-    ball(4, rgb, on, bw, bh);
-    int missing = Gen5Strip::FieldMenuMissing(rgb.data(), (const bool*)on.data(), bw, bh);
-    assert(missing >= 3 && missing <= 5);
-    ball(0, rgb, on, bw, bh);
-    assert(Gen5Strip::FieldMenuMissing(rgb.data(), (const bool*)on.data(), bw, bh) == 0);
-
     // The menu with its names (BG2 over the buttons, from x 48 of each slot, rows 18-28, as the game writes them)
-    // and icons (sprites from x 3, cut off there): each name and its icon (completed) go together in the middle
-    // of the button, the icon 8 from the name, the buttons narrower by the columns that leaves 8 either side of
-    // the widest (out of the plain face from x 98).
+    // and icons (sprites from x 3, cut off there): each name and its icon go together in the middle of the
+    // button, the icon 8 from the name, a column's buttons narrower by the columns that leaves 5 either side of
+    // its widest (out of the plain face from x 82). An icon known by its size (FieldMenuIcons) is completed by
+    // hand at its left in its own colours; others are drawn as they are.
     Screen named = touch;
     const int widths[6] = { 42, 42, 17, 39, 24, 42 };
     for (int slot = 0; slot < 6; slot++)
     {
         const int bx = slot % 2 ? 130 : 2, by = 22 + slot / 2 * 48;
         for (int x = 0; x < widths[slot]; x += 2) named.Fill(bx + 48 + x, by + 18, bx + 48 + x, by + 28, 0xFBFBFB, LAYER_BG2);
-        named.Fill(bx + 3, by + 10, bx + 22, by + 34, 0x30A0F0, LAYER_OBJ); // (a block: nothing to complete)
+        named.Fill(bx + 3, by + 10, bx + 22, by + 34, 0x30A0F0, LAYER_OBJ); // (a block 20 x 25: not one known)
     }
-    // (BAG's icon a ball cut off by 4 instead, rows 11-30 of the slot.)
+    // POKEMON's the Poke Ball's size (20 x 24, rows 11-34), its colours where FieldMenuIcons reads them.
+    named.Fill(2 + 3, 22 + 10, 2 + 22, 22 + 10, 0x202020, LAYER_BG1);
+    named.Fill(2 + 3, 22 + 10, 2 + 3, 22 + 10, 0xCBCBCB, LAYER_BG1);
+    const Gen5Strip::FieldMenuIcon& ballArt = Gen5Strip::FieldMenuIcons[0];
+    const uint32_t ballColours[4] = { 0x181818, 0xFB7900, 0x713800, 0xCB6128 };
+    for (int c = 0; c < 4; c++)
+    {
+        const int x = 2 + 3 + ballArt.colours[c][0], y = 22 + 11 + ballArt.colours[c][1];
+        named.Fill(x, y, x, y, ballColours[c], LAYER_OBJ);
+    }
+    // BAG's icon 16 x 20 (rows 11-30): not one known.
     named.Fill(2 + 3, 70 + 10, 2 + 3, 70 + 34, 0xF3F3F3, LAYER_BG1); // (its frame's column and face back)
     named.Fill(2 + 4, 70 + 10, 2 + 22, 70 + 34, 0x202020, LAYER_BG1);
-    for (int y = 0; y < 20; y++)
-        for (int x = 0; x < 16; x++)
-        {
-            const float d = std::hypot(x + 4 - 9.5f, y - 9.5f);
-            if (d <= 10) named.Fill(2 + 3 + x, 70 + 11 + y, 2 + 3 + x, 70 + 11 + y, d >= 8.5f ? 0xFB8020 : 0x101010, LAYER_OBJ);
-        }
+    named.Fill(2 + 3, 70 + 11, 2 + 18, 70 + 30, 0xFB8020, LAYER_OBJ);
     Gen5Strip::FieldMenuPlan plan;
     int8_t kept = -1;
     assert(Gen5Strip::FieldMenuPlanFor(named.Image(), 2, 70, kept, plan));
     assert(plan.x == 48 && plan.y == 18 && plan.w == 17 && plan.h == 11 && plan.bands == 2);
     assert(plan.band[0][0] == 18 && plan.band[0][1] == 8 && plan.band[0][2] == 11);
     assert(plan.band[1][0] == 26 && plan.band[1][1] == 3 && plan.band[1][2] == 8);
-    assert(plan.icon && !plan.chosen && plan.iy == 11 && plan.iw == 16 && plan.ih == 20);
-    assert(plan.missing >= 3 && plan.missing <= 5 && kept == plan.missing); // (kept for when it is chosen)
-    const int bagMissing = plan.missing;
-    assert(plan.Width() == bagMissing + 16 + 8 + 17 && plan.Lead() == bagMissing + 16 + 8);
-    Gen5Strip::FieldMenuPlan pokedex;
-    int8_t keptDex = -1;
-    assert(Gen5Strip::FieldMenuPlanFor(named.Image(), 130, 22, keptDex, pokedex) && pokedex.missing == 0 && pokedex.iw == 20);
-    // The widest: 20 + 8 + 42 = 70, so 117 - 70 - 16 = 31 columns could go; at most 22 do.
+    assert(plan.icon && !plan.chosen && plan.iy == 11 && plan.iw == 16 && plan.ih == 20 && plan.kind == -1 && plan.missing == 0);
+    assert(plan.Width() == 16 + 8 + 17 && plan.Lead() == 16 + 8);
+    Gen5Strip::FieldMenuPlan ball;
+    int8_t keptBall = -1;
+    assert(Gen5Strip::FieldMenuPlanFor(named.Image(), 2, 22, keptBall, ball) && ball.iw == 20 && ball.ih == 24 && ball.iy == 11);
+    assert(ball.kind == 0 && ball.missing == 4 && keptBall == 0); // (kept for when it is chosen)
+    // How far right each can start: its top two rows higher (as when chosen) inside the tab, the face there
+    // reaching x 32 + row: the block's x 18 on row 9 for BAG, the ball's x 22 (4 further right) for POKEMON.
+    assert(plan.most == 35 + 9 - 18 && ball.most == 35 + 9 - 4 - 22);
+    // The left column's widest: the Poke Ball's 4 + 20 + 8 + 41 = 73, so 117 - 73 - 10 = 34 columns go from
+    // it; the right column's: a block's 20 + 8 + 41 = 69, so 38 (the most) from it.
+    assert(ball.Width() == 73);
     Gen5Strip::FieldMenuNow() = {};
     for (uint32_t now = 100; now <= 112; now++)
     {
@@ -928,38 +914,72 @@ static void XMenu()
         sc.items = { FullScreen(0) };
         assert(Gen5Strip::FieldMenu(sc, named.Image(), left, right, view.unit, now));
     }
-    const int trim = 22;
-    const Element *bagLeft = nullptr, *bagRight = nullptr, *dexRight = nullptr, *word = nullptr, *icon = nullptr, *turned = nullptr;
+    const int trim = 34, trimRight = 38, cut = Gen5Strip::FieldMenuCut;
+    const Element *bagLeft = nullptr, *bagRight = nullptr, *dexRight = nullptr, *word = nullptr, *icon = nullptr;
+    const Element *ballLeft = nullptr, *ballIcon = nullptr, *ballLight = nullptr;
     int patches = 0, faces = 0;
     for (const Element& e : sc.items)
     {
-        if (e.screen != 1) { faces += e.screen < 0 && e.sh == 20; continue; }
-        if (e.sx == 2 && e.sy == 70 && e.sw == 98) bagLeft = &e;
-        if (e.sx == 2 + 98 + trim && e.sy == 70) bagRight = &e;
-        if (e.sx == 130 + 98 + trim && e.sy == 22) dexRight = &e;
+        if (e.screen != 1)
+        {
+            faces += e.screen < 0 && e.sh == 20;
+            if (e.screen < 0 && e.keys[0] == 0xFB7900 && !ballLight) ballLight = &e;
+            continue;
+        }
+        if (e.sx == 2 && e.sy == 70 && e.sw == cut) bagLeft = &e;
+        if (e.sx == 2 + cut + trim && e.sy == 70) bagRight = &e;
+        if (e.sx == 130 + cut + trimRight && e.sy == 22) dexRight = &e;
         if (e.sx == 50 && e.sy == 88 && e.drop == (uint8_t)~LAYER_BG2) word = &e;
         if (e.sx == 5 && e.sy == 81 && e.drop == (uint8_t)~LAYER_OBJ) icon = &e;
-        if (e.sy == 81 && e.flipX && e.flipY) turned = &e;
+        if (e.sx == 2 && e.sy == 22 && e.sw == cut) ballLeft = &e;
+        if (e.sx == 5 && e.sy == 33 && e.drop == (uint8_t)~LAYER_OBJ) ballIcon = &e;
         if (e.sw == 17 && e.drop == 0 && e.sx < 128) patches++;
     }
-    assert(bagLeft && bagRight && dexRight && word && icon && turned && patches == 2);
-    assert(bagLeft->drop == LAYER_BG2 && bagRight->sw == 126 - 98 - trim && std::fabs(bagRight->dx - (bagLeft->dx + 98 * s)) < 0.01f);
-    // (The right column's frame still ends 8 from the view's edge.)
-    assert(std::fabs(dexRight->dx + (126 - 98 - trim - 1) * s - (right - 8 * s)) < 0.01f);
-    const int start = 4 + (int)std::lround((117 - trim - (bagMissing + 16 + 8 + 17)) / 2.0f);
-    assert(std::fabs(turned->dx - (bagLeft->dx + start * s)) < 0.01f && turned->sw == bagMissing && turned->sx == 5 + 16 - bagMissing);
-    assert(std::fabs(icon->dx - (bagLeft->dx + (start + bagMissing) * s)) < 0.01f && icon->sw == 16);
-    assert(std::fabs(word->dx - (bagLeft->dx + (start + bagMissing + 16 + 8) * s)) < 0.01f && word->sx == 50);
+    assert(bagLeft && bagRight && dexRight && word && icon && patches == 2);
+    assert(bagLeft->drop == LAYER_BG2 && bagRight->sw == 126 - cut - trim && std::fabs(bagRight->dx - (bagLeft->dx + cut * s)) < 0.01f);
+    // (The right column's frame still ends at the view's edge, the left column 3 left of it.)
+    assert(std::fabs(dexRight->dx + (126 - cut - trimRight - 1) * s - right) < 0.01f);
+    assert(std::fabs(bagLeft->dx - (right - (125 - trimRight) * s - (128 - trim) * s)) < 0.01f);
+    const int start = 4 + (int)std::lround((117 - trim - (16 + 8 + 17)) / 2.0f);
+    assert(std::fabs(icon->dx - (bagLeft->dx + start * s)) < 0.01f && icon->sw == 16);
+    assert(std::fabs(word->dx - (bagLeft->dx + (start + 16 + 8) * s)) < 0.01f);
     assert(faces >= 2); // (where the icon was: the frame's column x 3, then the dark face)
-    assert(bagLeft < word && word < icon && icon < turned);
+    assert(bagLeft < word && word < icon);
+    // The Poke Ball: from 4 columns further right, the 4 at its left drawn in its own colours, and its own first
+    // column again (its first light pixel there: row 4 of it, x 3).
+    const int ballStart = 4 + (int)std::lround((117 - trim - 73) / 2.0f);
+    assert(ballLeft && ballIcon && std::fabs(ballIcon->dx - (ballLeft->dx + (ballStart + 4) * s)) < 0.01f);
+    assert(ballLight && std::fabs(ballLight->dx - (ballLeft->dx + (ballStart + 4) * s)) < 0.01f &&
+           std::fabs(ballLight->dy - (ballLeft->dy + 15 * s)) < 0.01f && ballLight > ballIcon);
+    assert(ballArt.rows[4][4] == 'L' && ballArt.rows[4][3] == '#'); // (as the game has it, x 3 and left of it)
+    // A shorter name (5 pixels) would put BAG's icon further right than that: it goes only as far.
+    Screen shortName = named;
+    shortName.Fill(2 + 48, 70 + 18, 2 + 64, 70 + 28, 0x202020, LAYER_BG1);
+    shortName.Fill(2 + 48, 70 + 18, 2 + 52, 70 + 28, 0xFBFBFB, LAYER_BG2);
+    Gen5Strip::FieldMenuNow() = {};
+    Scene shortScene;
+    for (uint32_t now = 100; now <= 112; now++)
+    {
+        shortScene = Scene();
+        shortScene.items = { FullScreen(0) };
+        assert(Gen5Strip::FieldMenu(shortScene, shortName.Image(), left, right, view.unit, now));
+    }
+    const Element *shortLeft = nullptr, *shortIcon = nullptr;
+    for (const Element& e : shortScene.items)
+    {
+        if (e.screen == 1 && e.sx == 2 && e.sy == 70 && e.sw == cut) shortLeft = &e;
+        if (e.screen == 1 && e.sx == 5 && e.sy == 81 && e.drop == (uint8_t)~LAYER_OBJ) shortIcon = &e;
+    }
+    assert(4 + std::lround((117 - trim - (16 + 8 + 5)) / 2.0f) > 26);
+    assert(shortLeft && shortIcon && std::fabs(shortIcon->dx - (shortLeft->dx + 26 * s)) < 0.01f);
     // Touched, any piece of a button is its own slot.
     int tx2, ty2;
     assert(MergedTouch(sc, bagRight->dx + 2 * s, bagRight->dy + 24 * s, tx2, ty2) && tx2 >= 2 && tx2 < 128 && ty2 >= 70 && ty2 < 114);
     assert(MergedTouch(sc, word->dx + 2 * s, word->dy + 4 * s, tx2, ty2) && tx2 >= 2 && tx2 < 128 && ty2 >= 70 && ty2 < 114);
 
     // The chosen button: the game draws its highlight as a sprite over the whole button, so its icon (another
-    // sprite, two rows higher) is told from it by colour, the face's colours left out of the icon's pieces; its
-    // missing columns are the ones kept from when it was not chosen.
+    // sprite, two rows higher) is told from it by colour, the face's colours left out of the icon's piece; which
+    // icon it is is the one kept from when it was not chosen.
     Screen chosen = touch;
     for (int y = 24; y <= 64; y++)
         for (int x = 2; x <= 126; x++) chosen.fl[y * 256 + x] = 0x90; // (a sprite)
@@ -967,26 +987,30 @@ static void XMenu()
     for (int x = 50; x <= 91; x += 2) chosen.Fill(x, 40, x, 50, 0xFBFBFB, LAYER_BG2);
     int8_t keptChosen = 3;
     assert(Gen5Strip::FieldMenuPlanFor(chosen.Image(), 2, 22, keptChosen, plan) && plan.w == 41 && plan.bands == 2);
-    assert(plan.icon && plan.chosen && plan.iy == 10 && plan.iw == 18 && plan.missing == 3 && keptChosen == 3);
+    assert(plan.icon && plan.chosen && plan.iy == 10 && plan.iw == 18 && plan.kind == 3 && plan.missing == 8 && keptChosen == 3);
     assert(plan.keys[0] == 0xCBCBCB && plan.keys[1] == 0x202020 && plan.keys[2] == 0xFFFFFFFF); // (the frame's column x 3, the face)
-    // (Never seen otherwise: worked out from the chosen one, not kept.)
+    // (Never seen otherwise: known by its size as it shows, not kept; 18 x 21 is none of them.)
     keptChosen = -1;
-    assert(Gen5Strip::FieldMenuPlanFor(chosen.Image(), 2, 22, keptChosen, plan) && keptChosen == -1);
-    // A name with no room below it for the face, or reaching where buttons are made narrower, is left as it is.
+    assert(Gen5Strip::FieldMenuPlanFor(chosen.Image(), 2, 22, keptChosen, plan) && keptChosen == -1 && plan.kind == -1);
+    // A name with no room below it for the face, or too long to go beside its icon inside the button (its icon's
+    // 16 + 8 and 96 of name over 113), is left as it is; one that only reaches past x 82 is not.
     Screen low = touch;
     low.Fill(50, 104, 60, 108, 0xFBFBFB, LAYER_BG2);
     assert(!Gen5Strip::FieldMenuPlanFor(low.Image(), 2, 70, kept, plan));
-    Screen longName = touch;
-    longName.Fill(50, 88, 101, 98, 0xFBFBFB, LAYER_BG2);
+    Screen longName = named;
+    longName.Fill(2 + 10, 70 + 18, 2 + 105, 70 + 28, 0xFBFBFB, LAYER_BG2);
     assert(!Gen5Strip::FieldMenuPlanFor(longName.Image(), 2, 70, kept, plan));
+    Screen pastCut = named;
+    pastCut.Fill(2 + 48, 70 + 18, 2 + 100, 70 + 28, 0xFBFBFB, LAYER_BG2);
+    assert(Gen5Strip::FieldMenuPlanFor(pastCut.Image(), 2, 70, kept, plan) && plan.w == 53);
     // ... and then no button is narrower.
     Gen5Strip::FieldMenuNow() = {};
     Screen mixed = named;
-    mixed.Fill(2 + 48 + 50, 70 + 18, 2 + 48 + 52, 70 + 28, 0xFBFBFB, LAYER_BG2);
+    mixed.Fill(2 + 48, 70 + 18, 2 + 50, 70 + 37, 0xFBFBFB, LAYER_BG2); // (no room below it)
     sc = Scene();
     sc.items = { FullScreen(0) };
     assert(Gen5Strip::FieldMenu(sc, mixed.Image(), left, right, view.unit, 100));
-    for (const Element& e : sc.items) assert(!(e.screen == 1 && e.sw == 98));
+    for (const Element& e : sc.items) assert(!(e.screen == 1 && e.sw == cut));
     Gen5Strip::FieldMenuNow() = {};
     for (uint32_t now = 100; now <= 112; now++)
     {
