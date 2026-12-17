@@ -267,6 +267,8 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -438,12 +440,14 @@ patch("libraries/fs/src/fs_file.c", "typedef struct { FILE *f; unsigned off, siz
       "extern void fd_host_free(void *); extern char *fd_host_strdup(const char *);\n"
       "#define malloc fd_host_malloc\n#define calloc fd_host_calloc\n#define realloc fd_host_realloc\n#define free fd_host_free\n#define strdup fd_host_strdup\n"
       "#endif\n", "FULLDEX_STATES: the ROM's index")
-patch("libraries/fs/src/fs_file.c", "    FILE *r = fopencookie(w, \"rb\", io);\n    if (!r) { fclose(w->f); free(w); }\n    return r;\n  }\n  return NULL;\n}\n",
-      "    FILE *r = fopencookie(w, \"rb\", io);\n    if (!r) { fclose(w->f); free(w); }\n"
-      "#if defined(SDK_BUILD_IOS)\n    else { extern void FD_StateNoteRom(FILE *, const char *); FD_StateNoteRom(r, path); } /* FULLDEX_STATES */\n#endif\n"
-      "    return r;\n  }\n  return NULL;\n}\n"
-      "#if defined(SDK_BUILD_IOS) /* FULLDEX_STATES */\n#undef malloc\n#undef calloc\n#undef realloc\n#undef free\n#undef strdup\n"
-      "FILE *FD_RomOpenAgain(const char *path) { return FD_RomOpen(path); }\n#endif\n", "FD_RomOpenAgain")
+patch("libraries/fs/src/fs_file.c", "    FILE *r = fopencookie(w, \"rb\", io);\n",
+      "    FILE *r = fopencookie(w, \"rb\", io);\n"
+      "#if defined(SDK_BUILD_IOS)\n    if (r) { extern void FD_StateNoteRom(FILE *, const char *); FD_StateNoteRom(r, path); } /* FULLDEX_STATES */\n#endif\n",
+      "FD_StateNoteRom(r, path)")
+patch("libraries/fs/src/fs_file.c", "\n#if SDK_VERSION_MAJOR == 5\n#define FS_DEBUG_TRACE(...) (void)0\n",
+      "\n#if defined(SDK_BUILD_IOS) /* FULLDEX_STATES: the host's allocations end with FullDex's ROM code */\n#undef malloc\n#undef calloc\n#undef realloc\n#undef free\n#undef strdup\n"
+      "FILE *FD_RomOpenAgain(const char *path) { return FD_RomOpen(path); }\n#endif\n"
+      "\n#if SDK_VERSION_MAJOR == 5\n#define FS_DEBUG_TRACE(...) (void)0\n", "FD_RomOpenAgain")
 patch("libraries/os/src/os_message.c", "    mq->semaphore = SDL_CreateSemaphore(0);\n",
       "    mq->semaphore = SDL_CreateSemaphore(0);\n"
       "    #if defined(SDK_BUILD_IOS)\n    { extern void FD_StateNoteQueue(void *); FD_StateNoteQueue(mq); } /* FULLDEX_STATES */\n    #endif\n", "FD_StateNoteQueue")
