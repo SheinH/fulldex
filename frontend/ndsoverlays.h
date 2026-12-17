@@ -37,6 +37,19 @@ public:
     }
     ~NdsOverlays() { if (F) fclose(F); }
 
+    // Every overlay in the table: its number and the address it is loaded at.
+    std::vector<std::pair<uint32_t, uint32_t>> List() const
+    {
+        std::vector<std::pair<uint32_t, uint32_t>> out;
+        for (size_t e = 0; e + 32 <= Table.size(); e += 32)
+        {
+            uint32_t w[2];
+            memcpy(w, &Table[e], 8);
+            out.emplace_back(w[0], w[1]);
+        }
+        return out;
+    }
+
     // Overlay `id` (its number in the overlay table), or null when it is not in the ROM.
     const Overlay* Get(uint32_t id)
     {

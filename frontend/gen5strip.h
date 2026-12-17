@@ -83,11 +83,14 @@ inline void KeepBoxes(Scene& sc, const Element& battleTop, const std::vector<Ele
 // screen's edges are left out, as no box reaches across the screen: a Pokestar Studios shoot's
 // SCENE banner (sprites over rows 88-103) is one. (From row 20: a shoot's film strip is above the
 // foe's box, rows 2-14.)
+// (Not BG2 and BG3: Boundless Black 2's banners that announce an ability, the player's from the
+// left edge over rows 120-140, the foe's from the right over rows 61-76, which made the player's
+// side of a single battle 77 rows high, a double battle.)
 inline int BattleKindByBoxes(const uint8_t* flags)
 {
     auto is2D = [&](int x, int y) {
         const uint8_t cl = LayerClass(flags[y * 256 + x]);
-        return cl != LAYER_3D && cl != LAYER_BACKDROP;
+        return cl != LAYER_3D && cl != LAYER_BACKDROP && cl != LAYER_BG2 && cl != LAYER_BG3;
     };
     auto height = [&](int x0, int y0, int x1, int y1) {
         int top = 999, bottom = -1;
@@ -101,6 +104,30 @@ inline int BattleKindByBoxes(const uint8_t* flags)
     };
     const int enemyH = height(0, 20, 128, 100), mineH = height(128, 60, 256, 142);
     return enemyH > 0 && enemyH <= 32 && mineH > 0 && mineH <= 34 ? 1 : 2;
+}
+
+// Where a piece of a battle's top screen around HP boxes ends once it takes in the sprites right
+// beside it: from `edge` (the piece's first column outside it, dir 1: its right end, exclusive;
+// dir -1: its left end) out towards the screen's middle, over rows y0-y1, as long as a column
+// has a sprite pixel there (a gap of up to 2 columns crossed), at most `most` columns. Boundless
+// Black 2's Definitive Edition's BATTLE INFO puts the Pokemon's types beside its box in icons
+// (sprites): the foe's right of its level (x 110-119, rows 29-41, in a single battle), the
+// player's two above each other left of its box (x 131-141, rows 110-134), across the pieces'
+// edges (116 and 134).
+inline int SpritesBeside(const uint8_t* flags, int edge, int dir, int y0, int y1, int most)
+{
+    if (!flags) return edge;
+    int reach = edge, gap = 0;
+    for (int i = 0; i < most; i++)
+    {
+        const int x = dir > 0 ? edge + i : edge - 1 - i;
+        if (x < 0 || x > 255) break;
+        bool sprite = false;
+        for (int y = std::max(y0, 0); y < std::min(y1, 192) && !sprite; y++) sprite = LayerClass(flags[y * 256 + x]) == LAYER_OBJ;
+        if (sprite) { reach = dir > 0 ? x + 1 : x; gap = 0; }
+        else if (++gap > 2) break;
+    }
+    return reach;
 }
 
 // Whether a Pokestar Studios shoot's speech bubbles are on the touch screen (StudioLinesScene): their
@@ -145,6 +172,22 @@ inline bool FilmLetterbox(const ScreenImage& top, int& barTop, int& barBottom)
     while (barTop < 41 && bar(barTop, false)) barTop++;
     while (barBottom > 127 && bar(barBottom - 1, true)) barBottom--;
     return barTop >= 4 && barTop <= 40 && 192 - barBottom >= 16 && 192 - barBottom <= 64 && !bar(barTop, true);
+}
+
+// Whether the Options screen has a panel up over the middle of its other screen: Boundless Black
+// 2's Definitive Edition's JUKEBOX, its list of songs or the keyboard to search it, on BG0 over
+// x 8-247 and rows 8-130 (the screen's pattern behind it is BG1; Black 2's has nothing there but
+// that pattern, its explanation's box below, BG0 over rows 146-188). Rows 40 and 100 are taken.
+inline bool OptionsPanel(const ScreenImage& top)
+{
+    if (!top.flags) return false;
+    for (int y : { 40, 100 })
+    {
+        int bg0 = 0;
+        for (int x = 0; x < 256; x++) bg0 += LayerClass(top.flags[y * 256 + x]) == LAYER_BG0;
+        if (bg0 < 192) return false;
+    }
+    return true;
 }
 
 // A choice on the touch screen in a battle, its question on the top screen ("Will you switch your
@@ -367,6 +410,17 @@ inline void Commands(Scene& sc, const ScreenImage& touch, const CommandLook& loo
                     ix0 = std::min(ix0, x); iy0 = std::min(iy0, y);
                     ix1 = std::max(ix1, x); iy1 = std::max(iy1, y);
                 }
+    // (Their tops: Boundless Black 2's icons are taller and reach up over FIGHT!'s label, from row 97
+    // in its Definitive Edition's double battles; from row 109 they showed headless. Row by row up
+    // over the icons' own columns, as long as a row has some of them.)
+    if (fl && boundedIcons && ix1 >= ix0)
+        for (int y = iy0 - 1; y >= 88; y--)
+        {
+            bool any = false;
+            for (int x = ix0; x <= ix1 && !any; x++) any = LayerClass(fl[y * 256 + x]) == LAYER_OBJ;
+            if (!any) break;
+            iy0 = y;
+        }
     const bool icons = ix1 - ix0 >= 8;
     auto rect = [&](int i, float& x, float& y, float& w, float& h) {
         const int* c = look.cell[i];

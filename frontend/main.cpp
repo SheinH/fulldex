@@ -120,6 +120,7 @@
 #endif
 #include "ff_music.h"
 #include "boundless_presentation.h"
+#include "bw2_relocate.h"
 #include "thread_release.h"
 #include "menu_drag.h"
 #include "companion_tabs.h"
@@ -2753,6 +2754,9 @@ int main(int argc, char** argv)
     // on the interpreter instead of recompiled-code probes.
     static FuncWatch funcWatch;
     const bool funcWatchOn = !opt.funcs.empty() && funcWatch.Load(opt.funcs);
+    // (A Black 2 hack whose screens' functions moved, as Boundless Black 2's Definitive
+    // Edition's Options: frontend/bw2_relocate.h.)
+    if (funcWatchOn && BaseGameCode(gameCode) == "IREO") Bw2Relocate::Apply(funcWatch, opt.rom);
     // A SoulSilver build without the recompiled code (tools/soulsilver/tables_only.py) started
     // without --jit or --interp: the interpreter, rather than calling code that is not there.
     if (nds->ARM9.RecompEnable && !ref && rc_num_chunks && !rc_chunks[0].fn)
@@ -3750,6 +3754,12 @@ int main(int argc, char** argv)
         int field = -1, fieldMenu = -1, bag = -1, battle = -1;
         int battleCommand = -1, battleMove = -1, party = -1, trainerCard = -1, townMap = -1;
         int options = -1, summary = -1, dexList = -1, dexEntry = -1, box = -1;
+        // The Options' start (it runs a few frames before the screen's main function), and a 3D
+        // cutscene (Demo3D) with whether it is drawn across both screens (its dual camera).
+        int optionsInit = -1, demo3D = -1, dual3D = -1;
+        // The overworld opening one of the X menu's screens (Options, the Bag, ...) or coming back
+        // from one: it runs while the X menu fades out and in again.
+        int fieldAppCall = -1, fieldOpen = -1;
         // The Pokedex's opening (Black 2 and White 2); Black and White's has no function of its
         // own, so it is their Pokedex running with neither the list nor an entry up.
         int dexOpen = -1, dexApp = -1;
@@ -3773,7 +3783,7 @@ int main(int argc, char** argv)
         int dowsing = -1, dowsingSub = -1; // the Dowsing Machine's rods on the touch screen (#365)
         std::vector<int> weatherObj; // the weathers with particles (see Scene::weatherObj)
     } bw2;
-    std::vector<int> boundlessDex, boundlessWarp, boundlessCinema, boundlessBattleEffects;
+    std::vector<int> boundlessDex, boundlessWarp, boundlessCinema;
     auto boundlessWatched = [&](const std::vector<int>& probes, unsigned frames) {
         return std::any_of(probes.begin(), probes.end(), [&](int id) { return funcWatch.Ran(id, frames); });
     };
@@ -3801,6 +3811,11 @@ int main(int argc, char** argv)
         bw2.trainerCard = bw2Find("TrainerCard_Main");
         bw2.townMap = bw2Find("TownMap_ProcMain");      // the town map and Fly
         bw2.options = bw2Find("ConfigPanel_Main");      // Options
+        bw2.optionsInit = bw2Find("ConfigPanel_Init");
+        bw2.demo3D = bw2Find("Demo3D_Main");
+        bw2.dual3D = bw2Find("Demo3DEngine_SetDual3DCamera");
+        bw2.fieldAppCall = bw2Find("EventFieldAppCall_Callback");
+        bw2.fieldOpen = bw2Find("EventFieldOpen_Callback");   // the overworld loading again after a screen
         bw2.summary = bw2Find("PStatus_ProcMain");      // a Pokemon's summary
         bw2.dexList = bw2Find("ZknListSeq_Main");       // the Pokedex list
         bw2.dexEntry = bw2Find("ZukanDetail_Main");     // a Pokedex entry
@@ -3861,8 +3876,6 @@ int main(int argc, char** argv)
                 "EventMapChangeEnding_Callback" }) boundlessWarp.push_back(bw2Find(f));
             for (const char* f : { "CDemo_Main", "Demo3D_Main", "Demo3DEngine_Main", "BadgeView_Main",
                 "BadgeView_SeqMain", "DendouDemo_Main" }) boundlessCinema.push_back(bw2Find(f));
-            for (const char* f : { "BtlvCore_WaitMoveEffect", "BtlvCore_WaitRankEffect", "BtlvScu_WaitMoveEffect" })
-                boundlessBattleEffects.push_back(bw2Find(f));
         }
         bw1.Init(opt.rom, funcWatch, bw2Names, opt.config); // Pokemon Black and White: their own functions too
         pt.Init(opt.rom, funcWatch, bw2Names);              // Pokemon Platinum: its own functions
@@ -4928,6 +4941,8 @@ int main(int argc, char** argv)
         // Apply only in the cinematic itself, not over another live application.
         const bool boundlessFilm = boundlessPresentation && boundlessWatched(boundlessCinema, 3) &&
             !funcWatch.Ran(bw2.battle, 3) && !funcWatch.Ran(bw2.fieldMenu, 3);
+        const bool dualCutscene = !bw1.on && !pt.on && funcWatch.Ran(bw2.demo3D, 3) && funcWatch.Ran(bw2.dual3D, 30) &&
+            !funcWatch.Ran(bw2.battle, 3) && !funcWatch.Ran(bw2.fieldMenu, 3);
         if (focus.manualFlip)
             // The player asked for the other screen (right stick click, F1): an escape hatch
             // for whatever a layout leaves out.
@@ -4938,6 +4953,14 @@ int main(int argc, char** argv)
             // and the battle's layout then hid the keyboard, leaving nothing to answer with
             // (GitHub #63).
             sc = Stack("naming", { Crop(0, 0, 144, 256, 48), Crop(1, 0, 0, 256, 192) }, false, viewWidth);
+        else if (dualCutscene)
+            // A 3D cutscene drawn across both screens as one tall picture (its dual camera: the
+            // Plasma Frigate rising out of Driftveil's bay, Kyurem and Zekrom in the Giant Chasm,
+            // Zekrom forming again): the top screen above the touch screen, as the DS has them, for
+            // all of it. It was the two side by side, the picture cut in two, and one screen alone
+            // whenever the other was white or black, in a flash or a fade. (A cutscene on the top
+            // screen alone stays one screen, below.)
+            sc = Stack("cutscene-both", { Crop(0, 0, 0, 256, 192), Crop(1, 0, 0, 256, 192) }, false, viewWidth);
         else if (boundlessFilm && screens &&
                  (AutoFocus::Blank(screens[1].pixels) || AutoFocus::Blank(screens[0].pixels)))
         {
@@ -5210,10 +5233,12 @@ int main(int argc, char** argv)
             // ... or the top screen darkened or whitened (master brightness): the holes would show
             // the wide arena at full brightness through it.
             const bool fading = topScreenFaded();
-            // Do not cut rectangles out of a full-field animation: some BG/OBJ
-            // effects overlap the HP boxes. Use the original pixels in those frames only.
-            const bool fullFieldEffect = boundlessPresentation && boundlessWatched(boundlessBattleEffects, 3);
-            if (wideView && (kind == 1 || kind == 2) && !fading && boxesShown && !fullFieldEffect)
+            // (Boundless Black 2's boxes stay at the view's edges through its moves' and stat changes'
+            // effects too (BtlvCore_WaitMoveEffect, BtlvCore_WaitRankEffect, BtlvScu_WaitMoveEffect). They
+            // went back to the screen's own places for as long as an effect ran, in every turn, and jumped
+            // from the edges to the middle and back. The effects' backgrounds (BG2, BG3) stay where they
+            // are, over the boxes' places too (keepBanners below), as the abilities' banners do.)
+            if (wideView && (kind == 1 || kind == 2) && !fading && boxesShown)
             {
                 // A single battle: the enemy's box covers x 4-109, y 30-51 of the top screen, the
                 // player's x 142-255, y 110-138 (with room for them to shake when hit). A double,
@@ -5230,8 +5255,18 @@ int main(int argc, char** argv)
                 // (The player's piece starts 2 to 4 pixels left of its box: Boundless Black 2's Mega
                 // Evolution mark, left of the name, starts at x 136. Cut at 138, its outline's two columns
                 // stayed behind beside where the box had been.)
-                const int enemy[4] = { 0, one ? 26 : 4, one ? 116 : 124, one ? 56 : 70 },
-                          mine[4] = { one ? 134 : 132, levelUp ? 20 : one ? 106 : 78, 256, one ? 142 : 147 };
+                int enemy[4] = { 0, one ? 26 : 4, one ? 116 : 124, one ? 56 : 70 },
+                    mine[4] = { one ? 134 : 132, levelUp ? 20 : one ? 106 : 78, 256, one ? 142 : 147 };
+                // (Boundless Black 2's Definitive Edition's BATTLE INFO: the Pokemon's types in icons beside
+                // their boxes, across the pieces' edges, the foe's right of its level and the player's left
+                // of its box. Each piece takes in the sprites right beside it (Gen5Strip::SpritesBeside), the
+                // player's over its box's rows (not the level-up window's), or an icon was cut in two: a part
+                // went with the box to the view's edge and the rest stayed.)
+                if (boundlessPresentation && screens && screens[0].flags)
+                {
+                    enemy[2] = Gen5Strip::SpritesBeside(screens[0].flags, enemy[2], 1, enemy[1], enemy[3], 16);
+                    mine[0] = Gen5Strip::SpritesBeside(screens[0].flags, mine[0], -1, one ? 106 : 78, mine[3], 16);
+                }
                 std::copy(enemy, enemy + 4, top.holes[0]);
                 std::copy(mine, mine + 4, top.holes[1]);
                 // A side whose boxes are gone keeps its place: while a Poke Ball is thrown the
@@ -5255,7 +5290,6 @@ int main(int argc, char** argv)
                 e.crisp = true;
                 e.wideOnly = true;
                 if (foes2D < 1) e.sw = e.sh = 0;
-                sc.items.push_back(e);
                 Element m = Crop(0, mine[0], mine[1], mine[2] - mine[0], mine[3] - mine[1]);
                 m.dx = viewRight - (mine[2] - mine[0]);
                 m.dy = mine[1] - BattleBoxLift;
@@ -5263,7 +5297,33 @@ int main(int argc, char** argv)
                 m.crisp = true;
                 m.wideOnly = true;
                 if (mine2D < 1 && !levelUp) m.sw = m.sh = 0;
+                // Boundless Black 2 announces an ability in a banner across the screen beside the Pokemon
+                // (the player's on BG2 from the left edge, over rows 120-140 to x 135 in a single battle;
+                // the foe's on BG3 from the right edge): the banner's end inside the player's place went
+                // with the box, the rest stayed (Ogerpon's MOLD BREAKER). The pieces take the boxes'
+                // layers and the sprites beside them; the banners stay where they are, the part inside a
+                // piece's place drawn there again over the holes (which leave out every layer). Not the
+                // player's while the level-up window is open: that moves with the box.
+                const uint8_t banners = LAYER_BG2 | LAYER_BG3;
+                const bool keepBanners[2] = { boundlessPresentation && e.sw > 0, boundlessPresentation && m.sw > 0 && !levelUp };
+                if (keepBanners[0]) e.drop |= banners;
+                if (keepBanners[1]) m.drop |= banners;
+                // (The foes' piece first, then the player's: frontend/bw1.h and the party's rows below
+                // find them so, as the first two pieces drawn only over the wide world.)
+                sc.items.push_back(e);
                 sc.items.push_back(m);
+                for (int side = 0; side < 2; side++)
+                {
+                    if (!keepBanners[side]) continue;
+                    const int* r = side ? mine : enemy;
+                    Element stay = Crop(0, r[0], r[1], r[2] - r[0], r[3] - r[1]);
+                    stay.dx = r[0];
+                    stay.dy = r[1];
+                    stay.drop = (uint8_t)~banners;
+                    stay.crisp = true;
+                    stay.wideOnly = true;
+                    sc.items.push_back(stay);
+                }
             }
             bw2BoxesTop = sc.items[0];
             bw2Boxes.clear();
@@ -5389,6 +5449,21 @@ int main(int argc, char** argv)
                 }
             }
         }
+        else if (funcWatch.Ran(bw2.options, 2) || funcWatch.Ran(bw2.optionsInit, 24))
+        {
+            // The explanation of the chosen option (a box near the bottom of the other screen)
+            // above the list of options. (Boundless Black 2's Definitive Edition: its JUKEBOX's
+            // list of songs, or the keyboard to search it, in a panel over the middle of the
+            // other screen and played with the buttons: that screen whole while it is up.)
+            // From its start (ConfigPanel_Init, the screen loading for 18 frames after it before its
+            // main function runs), and ahead of the X menu and the overworld, which ran until it
+            // opened: the overworld alone showed for those frames, into the screen's fading in, and
+            // on the Definitive Edition's own page (R).
+            if (screens && Gen5Strip::OptionsPanel(screens[0]))
+                only("options-panel", 0);
+            else
+                sc = Stack("options", { Crop(0, 0, 146, 256, 44), Crop(1, 0, 0, 256, 192) }, false, viewWidth);
+        }
         else if (funcWatch.Ran(bw2.save, boundlessPresentation ? 16 : 8) ||
                  (funcWatch.Ran(bw2.saveWrite, boundlessPresentation ? 16 : 8) && !strcmp(lastKnownBw2.name, "save")))
         {
@@ -5406,11 +5481,15 @@ int main(int argc, char** argv)
             if (worldWide) sc.items[0].drop = LAYER_BG1; // the strip pointing at the other screen (as in the X menu)
             SaveScreenPieces(sc, wideView, viewRight, screens);
         }
-        else if (funcWatch.Ran(bw2.fieldMenu, 8)) // (it skips a few frames while the menu opens)
+        else if (funcWatch.Ran(bw2.fieldMenu, 8) || // (it skips a few frames while the menu opens)
+                 (funcWatch.Ran(bw2.fieldAppCall, 80) && (funcWatch.Ran(bw2.field, 16) || funcWatch.Ran(bw2.fieldOpen, 16))))
         {
             // The menu's buttons at the right edge, mostly beside the overworld, in the game's
             // own grid of two columns, so that the D-pad moves the highlight where it looks
-            // like it should.
+            // like it should. (And while the overworld fades out into one of its screens, or loads
+            // and fades in again after one, with the menu coming back over it: the overworld alone
+            // was shown for those frames, full size, between the menu and Options, as the Options
+            // opened and closed.)
             only("start-menu", 0);
             sc.wide = worldWide;
             sc.weatherObj = weatherParticles();
@@ -5477,10 +5556,6 @@ int main(int argc, char** argv)
         }
         else if (funcWatch.Ran(bw2.bag, 2))
             sc = BagScene(viewWidth, screens);
-        else if (funcWatch.Ran(bw2.options, 2))
-            // The explanation of the chosen option (a box near the bottom of the other screen)
-            // above the list of options.
-            sc = Stack("options", { Crop(0, 0, 146, 256, 44), Crop(1, 0, 0, 256, 192) }, false, viewWidth);
         else if (funcWatch.Ran(bw2.summary, 2))
             // Both pages (memo and details; stats and moves) use both screens.
             sc = Stack("summary", { Crop(0, 0, 0, 256, 192), Crop(1, 0, 0, 256, 192) }, true, viewWidth);
