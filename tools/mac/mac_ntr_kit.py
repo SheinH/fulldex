@@ -193,6 +193,13 @@ for name in spec["order"]:
     order.append(name)
 run(AR + ["rcs", os.path.join(out, "lib", "libfdapple.a"), fa])
 order.append("libfdapple.a")
+if IOS:
+    # FullDex's save states for these games (fdx_ntr_state.c: the game's memory, heap, files and threads; ntr_ios.py's
+    # FULLDEX_STATES hooks call it), an archive of its own; the builder lists the game's memory from the link map
+    so = os.path.join(objd, "fdx_ntr_state.o")
+    run(cc + ["-O2", "-c", os.path.join(HERE, "fdx_ntr_state.c"), "-o", so])
+    run(AR + ["rcs", os.path.join(out, "lib", "libfdstate.a"), so])
+    order.append("libfdstate.a")
 open(os.path.join(out, "lib", "order.txt"), "w").write("\n".join(order) + "\n")
 if IOS or ANDROID:
     # what the archives take from outside them (iOS, its libc++, FullDex's SDL2): names, for the PC's link stubs

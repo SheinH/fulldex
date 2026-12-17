@@ -2,3 +2,4 @@ _SDL_*
 _fdx_ntr_pause
 _fdx_ntr_setting
 _fdx_fast_lock
+_fdx_ntr_states

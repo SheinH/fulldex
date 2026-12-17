@@ -17,7 +17,7 @@ The game is a folder, the framework's: fulldex-native-platinum (the bundle; Full
 language.csv, firmware.bin, roms.txt. Prints "step: <name>" before each step and "done <folder>" at the end;
 "error: <what>" and a non-zero exit when something fails.
 """
-import argparse, concurrent.futures, json, os, shutil, subprocess, sys
+import re, argparse, concurrent.futures, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -179,6 +179,82 @@ def angle_obj(work, clang, ios_kit):
     return []
 
 
+# FullDex's save states (the kit's fdx_ntr_state.c): from the link's map, the game's writable memory (fdstate.ranges:
+# the variables of the game's code, of the SDK's libraries, and the DS's memory: libsim's sim_vars.c and ntr_io.s)
+# and its code (fdstate.text: whose allocations are the game's), "address size what" at the map's addresses. Not the
+# host's: the rest of libsim (the renderer, the menu, the sound output), the network's libraries, FullDex's own.
+STATE_HOST_LIBS = {"libsim.a", "libSDL2.a", "libenet.a", "libssl.a", "libsoc.a", "libcps.a", "libwm.a", "libwvr.a",
+                   "libmb.a", "libwbt.a", "libwcm.a", "libfdapple.a", "libfdstate.a"}
+STATE_FROM_SIM = ("sim_vars", "ntr_io")
+STATE_DATA = {("__DATA", "__data"), ("__DATA", "__bss"), ("__DATA", "__common"), ("__DATA", "__ntr_io")}
+# (the host's, in the SDK's libraries: libos's table of the threads and its lock, FullDex's list of them, the
+# threads' exit flags; libfs's ROM index and block cache)
+STATE_LEFT_OUT = {"osiThreadMutex", "s_threadList", "s_curThreadListIdx", "s_fdOsThreads", "s_fdOsEnded",
+                  "exitThreadStatus", "killThreadStatus"}
+STATE_LEFT_OUT_PREFIX = ("s_fdRom", "s_fdRc", "g_fdRc")
+
+
+def state_keep(src):
+    m = re.match(r"(.*?)([^/\\]+\.a)\((.*)\)$", src)
+    if m:
+        lib, member = m.group(2), m.group(3)
+        if lib.startswith("libdwc"):
+            return False
+        if lib == "libsim.a":
+            return member.split(".")[0].endswith(STATE_FROM_SIM)
+        return lib not in STATE_HOST_LIBS
+    base = re.split(r"[/\\]", src)[-1]
+    return base.endswith(".o") and not base.startswith(("fd_angle", "fdx_")) and "linker synthesized" not in src
+
+
+def state_ranges(mapfile, out):
+    files, sects, syms, mode = {}, [], [], None
+    for l in open(mapfile, errors="replace"):
+        l = l.strip()
+        if l.startswith("# Object files:"): mode = "f"; continue
+        if l.startswith("# Sections:"): mode = "s"; continue
+        if l.startswith("# Symbols:"): mode = "y"; continue
+        if l.startswith("# Dead Stripped"): mode = None; continue
+        if not l or l.startswith("#"): continue
+        if mode == "f":
+            m = re.match(r"\[\s*(\d+)\]\s+(.*)$", l)
+            if m: files[int(m.group(1))] = m.group(2)
+        elif mode == "s":
+            f = l.split()
+            if len(f) >= 4 and f[0].startswith("0x"): sects.append((int(f[0], 16), int(f[1], 16), f[2], f[3]))
+        elif mode == "y":
+            m = re.match(r"0x([0-9A-Fa-f]+)\s+0x([0-9A-Fa-f]+)\s+\[\s*(\d+)\]\s+(.*)$", l)
+            if m: syms.append((int(m.group(1), 16), int(m.group(2), 16), files.get(int(m.group(3)), "?"), m.group(4)))
+    def sect_of(a):
+        for lo, n, seg, sec in sects:
+            if lo <= a < lo + n: return (seg, sec), lo + n
+        return None, 0
+    data, text = [], []
+    syms.sort()
+    for i, (a, n, src, name) in enumerate(syms):
+        sec, end = sect_of(a)
+        bare = name[1:] if name.startswith("_") else name
+        if sec in STATE_DATA:
+            if not state_keep(src) or bare in STATE_LEFT_OUT or bare.startswith(STATE_LEFT_OUT_PREFIX):
+                continue
+            # (up to the next name, when it is the same object's: its unnamed data too)
+            nxt = syms[i + 1] if i + 1 < len(syms) else None
+            if nxt and nxt[2] == src and a + n < nxt[0] <= min(end, a + n + 4096): n = nxt[0] - a
+            if n: data.append((a, n))
+        elif sec == ("__TEXT", "__text"):
+            if state_keep(src) and not bare.startswith(("FD_Rom", "FD_Rc")) and n: text.append((a, n))
+    for what, regs in (("fdstate.ranges", data), ("fdstate.text", text)):
+        regs.sort(); merged = []
+        for a, n in regs:
+            if merged and a <= merged[-1][0] + merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][0] + merged[-1][1], a + n) - merged[-1][0])
+            else:
+                merged.append((a, n))
+        with open(os.path.join(out, what), "w") as o:
+            for a, n in merged: o.write("%x %x\n" % (a, n))
+        print("%s: %d regions, %d KiB" % (what, len(merged), sum(n for _, n in merged) >> 10), flush=True)
+
+
 def link(work, tree, groups, ai, kit, ios_kit, clang, lld, loader):
     step("link")
     if not os.path.isfile(loader):
@@ -196,13 +272,16 @@ def link(work, tree, groups, ai, kit, ios_kit, clang, lld, loader):
     env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
     # (a .tbd for the program: GitHub's check, which has no FullDex for iPhone, links against its names only)
     ldr = [loader] if loader.endswith(".tbd") else ["-Wl,-bundle_loader," + loader]
-    run_env([clang, TARGET, "-fuse-ld=lld", "-nostdlib", "-bundle", "-Wl,-dead_strip", "-o", made,
+    mapfile = os.path.join(work, "link_ios.map")
+    run_env([clang, TARGET, "-fuse-ld=lld", "-nostdlib", "-bundle", "-Wl,-dead_strip", "-Wl,-map," + mapfile, "-o", made,
              os.path.join(kit, "obj", "ntr_crt0.o"), "@" + rsp, ai] + angle_obj(work, clang, ios_kit) + libs +
             [os.path.join(kit, "lib", "libenet.a"), os.path.join(ios_kit, "libSystem.tbd"), os.path.join(ios_kit, "libc++.tbd")] + ldr,
             log, env)
     strip = os.path.join(os.path.dirname(clang), "llvm-strip" + EXE)
     if os.path.exists(strip):
         run([strip, "-x", made], log)
+    if os.path.exists(os.path.join(kit, "lib", "libfdstate.a")):
+        state_ranges(mapfile, out)
     shutil.copyfile(os.path.join(tree, "res", "pc_port", "header.bin"), os.path.join(out, "header.bin"))
     shutil.copyfile(os.path.join(tree, "language.csv"), os.path.join(out, "language.csv"))
     shutil.copyfile(os.path.join(tree, "res", "pc_port", "dwc_nv.bin"), os.path.join(out, "firmware.bin"))

@@ -40,6 +40,7 @@ extern "C" int eidos_fulldex_start(void* window, const char* game_lib, const cha
 extern "C" int fdx_ntr_pause(int, int, const void*, void* (*)(const char*)) __attribute__((weak));
 extern "C" int fdx_ntr_setting(const char*) __attribute__((weak));
 extern "C" int fdx_fast_lock(int) __attribute__((weak));
+extern "C" void fdx_ntr_states(void*, void*) __attribute__((weak));
 #endif
 namespace NativeIos
 {
@@ -235,8 +236,9 @@ inline bool PlayNtr(const std::string& dir, const std::string& lib, const Launch
     if (&fdx_ntr_pause && &fdx_ntr_setting && &fdx_fast_lock)
     {
         char fns[96];
-        snprintf(fns, sizeof fns, "%llx,%llx,%llx", (unsigned long long)(uintptr_t)&fdx_ntr_pause,
-                 (unsigned long long)(uintptr_t)&fdx_ntr_setting, (unsigned long long)(uintptr_t)&fdx_fast_lock);
+        snprintf(fns, sizeof fns, "%llx,%llx,%llx,%llx", (unsigned long long)(uintptr_t)&fdx_ntr_pause,
+                 (unsigned long long)(uintptr_t)&fdx_ntr_setting, (unsigned long long)(uintptr_t)&fdx_fast_lock,
+                 (unsigned long long)(uintptr_t)(&fdx_ntr_states ? &fdx_ntr_states : nullptr));
         setenv("FULLDEX_NTR_PAUSE", fns, 1);
     }
 #endif

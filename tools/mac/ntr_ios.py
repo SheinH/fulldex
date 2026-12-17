@@ -266,6 +266,7 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -280,6 +281,10 @@ typedef struct FdxMenuPlatform {
   int (*fast)(void *, int); void (*reset)(void *); void (*quit)(void *); const char *a_name, *b_name;
 } FdxMenuPlatform;
 namespace SIM::GUI { SDL_Window *FdWindow(); }
+#if defined(SDK_BUILD_IOS)
+extern "C" int fdx_ntr_state_copy(unsigned char **, size_t *); // (the kit's fdx_ntr_state.c)
+extern "C" int fdx_ntr_state_put(const unsigned char *, size_t);
+#endif
 static std::atomic_flag s_fdxMu = ATOMIC_FLAG_INIT; // (a spin lock: no libc++ symbol the game's link has not got)
 struct FdxLock { FdxLock() { while (s_fdxMu.test_and_set(std::memory_order_acquire)) {} } ~FdxLock() { s_fdxMu.clear(std::memory_order_release); } };
 static FdxMenuIn s_fdxIn;                 // (what the screen, keys and controller did since the menu last asked)
@@ -332,18 +337,18 @@ static void FD_FdxEvent(const SDL_Event *e) {
 // FullDex's menu wanted (libntr's menu opened): run by Render once the frame is drawn, the game's picture under it.
 static bool s_fdxWanted = false, s_fdxBroken = false;
 // The program's entry points (FullDex for iPhone's and Android's): by name where the program's names are seen (an
-// iPhone's), else as FULLDEX_NTR_PAUSE hands them over ("run,setting,lock", addresses: an Android app's library's
+// iPhone's), else as FULLDEX_NTR_PAUSE hands them over ("run,setting,lock,states", addresses: an Android app's library's
 // names are not seen from the game's).
-static void *s_fdxFn[3];
+static void *s_fdxFn[4];
 static void FD_FdxFns() {
   static bool done = false;
   if (done) return;
   done = true;
-  static const char *const names[3] = { "fdx_ntr_pause", "fdx_ntr_setting", "fdx_fast_lock" };
-  for (int i = 0; i < 3; i++) s_fdxFn[i] = dlsym(RTLD_DEFAULT, names[i]);
+  static const char *const names[4] = { "fdx_ntr_pause", "fdx_ntr_setting", "fdx_fast_lock", "fdx_ntr_states" };
+  for (int i = 0; i < 4; i++) s_fdxFn[i] = dlsym(RTLD_DEFAULT, names[i]);
   if (const char *e = getenv("FULLDEX_NTR_PAUSE")) {
     // (read here, hex: the game's link has no strtoull)
-    for (int i = 0; i < 3 && *e; i++) {
+    for (int i = 0; i < 4 && *e; i++) {
       unsigned long long a = 0;
       for (; *e && *e != ','; e++) {
         const char c = *e;
@@ -384,6 +389,11 @@ static bool FD_FullDexMenu() {
   FdxMenuPlatform p = {};
   p.input = FDX_Input; p.swap = FDX_Swap; p.window_fbo = (unsigned)fbo;
   p.fast = FDX_Fast; p.reset = FDX_Reset; p.quit = FDX_Quit; p.a_name = "A"; p.b_name = "B";
+#if defined(SDK_BUILD_IOS)
+  // (the game's save states: the kit's fdx_ntr_state.c, handed to the menu's SAVE STATE and LOAD STATE)
+  typedef void (*StatesFn)(void *, void *);
+  if (StatesFn states = (StatesFn)s_fdxFn[3]) states((void *)fdx_ntr_state_copy, (void *)fdx_ntr_state_put);
+#endif
   run(w, h, &p, (void *(*)(const char *))SDL_GL_GetProcAddress);
   if (lock) s_fdFfLock = lock(-1) != 0;
   if (setting) {
@@ -416,3 +426,33 @@ s = rd(p)
 if "SDL_Window *FdWindow() { return sWindow; }" not in s:
     s += "\n#if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID) /* FULLDEX_PAUSE: the window, for FullDex's menu */\nnamespace SIM::GUI { SDL_Window *FdWindow() { return sWindow; } }\n#endif\n"
     wr(p, s); print("sim_gui.cpp: FullDex's pause menu")
+
+# --- FULLDEX_STATES: save states (the kit's fdx_ntr_state.c, an iPhone's for now): what it needs of libntr --------
+# libfs's ROM index and its windows are the host's: their allocations not the game's heap; a window noted when
+# opened, and opened again by name after a LOAD. libos's message queues and mutexes noted when made. The game's
+# thread parked at the frame's end said (the menu's SAVE STATE and LOAD STATE wait for it), and the test hooks there.
+patch("libraries/fs/src/fs_file.c", "typedef struct { FILE *f; unsigned off, size; long pos; } FdRomWin;\n",
+      "typedef struct { FILE *f; unsigned off, size; long pos; } FdRomWin;\n"
+      "#if defined(SDK_BUILD_IOS) /* FULLDEX_STATES: the ROM's index and windows are the host's (fdx_ntr_state.c) */\n"
+      "extern void *fd_host_malloc(size_t), *fd_host_calloc(size_t, size_t), *fd_host_realloc(void *, size_t);\n"
+      "extern void fd_host_free(void *); extern char *fd_host_strdup(const char *);\n"
+      "#define malloc fd_host_malloc\n#define calloc fd_host_calloc\n#define realloc fd_host_realloc\n#define free fd_host_free\n#define strdup fd_host_strdup\n"
+      "#endif\n", "FULLDEX_STATES: the ROM's index")
+patch("libraries/fs/src/fs_file.c", "    FILE *r = fopencookie(w, \"rb\", io);\n    if (!r) { fclose(w->f); free(w); }\n    return r;\n  }\n  return NULL;\n}\n",
+      "    FILE *r = fopencookie(w, \"rb\", io);\n    if (!r) { fclose(w->f); free(w); }\n"
+      "#if defined(SDK_BUILD_IOS)\n    else { extern void FD_StateNoteRom(FILE *, const char *); FD_StateNoteRom(r, path); } /* FULLDEX_STATES */\n#endif\n"
+      "    return r;\n  }\n  return NULL;\n}\n"
+      "#if defined(SDK_BUILD_IOS) /* FULLDEX_STATES */\n#undef malloc\n#undef calloc\n#undef realloc\n#undef free\n#undef strdup\n"
+      "FILE *FD_RomOpenAgain(const char *path) { return FD_RomOpen(path); }\n#endif\n", "FD_RomOpenAgain")
+patch("libraries/os/src/os_message.c", "    mq->semaphore = SDL_CreateSemaphore(0);\n",
+      "    mq->semaphore = SDL_CreateSemaphore(0);\n"
+      "    #if defined(SDK_BUILD_IOS)\n    { extern void FD_StateNoteQueue(void *); FD_StateNoteQueue(mq); } /* FULLDEX_STATES */\n    #endif\n", "FD_StateNoteQueue")
+patch("libraries/os/src/os_mutex.c", "    mutex->sdlMutex = SDL_CreateMutex();\n",
+      "    mutex->sdlMutex = SDL_CreateMutex();\n"
+      "    #if defined(SDK_BUILD_IOS)\n    { extern void FD_StateNoteMutex(void *); FD_StateNoteMutex(mutex); } /* FULLDEX_STATES */\n    #endif\n", "FD_StateNoteMutex")
+patch("libraries/sim/src/sim_main.cpp", "void *SIM_Render(void *arg) {\n  g_fdFrameNo++;\n",
+      "#if defined(SDK_BUILD_IOS) /* FULLDEX_STATES (fdx_ntr_state.c) */\nextern \"C\" volatile int g_fdGameParked;\nextern \"C\" void FD_StateFrame(void);\n#endif\n"
+      "void *SIM_Render(void *arg) {\n  g_fdFrameNo++;\n#if defined(SDK_BUILD_IOS)\n  FD_StateFrame();\n#endif\n", "FD_StateFrame();")
+patch("libraries/sim/src/sim_main.cpp", "  Uint64 fdW0 = fdNs();\n  SDL_SemWait(s_fdDone);\n",
+      "  Uint64 fdW0 = fdNs();\n#if defined(SDK_BUILD_IOS)\n  g_fdGameParked = 1; /* FULLDEX_STATES: the menu's SAVE STATE and LOAD STATE wait for this */\n#endif\n"
+      "  SDL_SemWait(s_fdDone);\n#if defined(SDK_BUILD_IOS)\n  g_fdGameParked = 0;\n#endif\n", "g_fdGameParked = 1;")
