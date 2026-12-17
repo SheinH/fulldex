@@ -369,6 +369,7 @@ public:
     // view's lists are given more room).
     u32 PolygonLimit = 2048, VertexLimit = 6144;
     u64 VBlankCount = 0, LastFlushVBlank = 0;
+    u64 LastCaptureVBlank = 0; // ssrecomp: the last VBlank with a display capture armed (no in-between frame for 16 after)
     bool InterpPending = false;   // an in-between frame is ready to be shown
     bool InterpShowReal = false;  // the real frame must be drawn on the next display frame
     bool InterpDeferred = false;  // ssrecomp: the in-between frame is built at VCount215 (from the
