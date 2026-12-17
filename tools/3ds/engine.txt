@@ -1,4 +1,4 @@
 # The pocket-native commit every 3DS engine piece of this FullDex is built from (tools/3ds/build_engine.sh):
 # the PC programs in 3ds/program, the Switch and Android libraries, and the FullDex Builder kits.
 # tools/pc/build_all.sh refuses a 3ds/program folder whose engine-commit.txt says otherwise.
-f8c4eb740b18144c80eac77795445b95f0f8bc02 release-1.9.2: X/Y battle buttons (#262), Ultra Sun/Moon glow (#264), X/Y 30 fps battle bottom screen (#372)
+c8e38ff53336564386b7699ecf58cea7fe613c56 lead-387-oras-moves: release-1.9.2 + Omega Ruby and Alpha Sapphire moves with fewer than four on the merged layout (#387)
