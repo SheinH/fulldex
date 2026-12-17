@@ -15574,6 +15574,10 @@ int main(int argc, char** argv)
             }
         }
 
+        // TURBO A: held A let go every other 3 frames. Here, before the battle buttons, which take A as
+        // presses (#391: applied after them, a held A pressed a battle button once).
+        if (cfg.turboA && (frame / 3) % 2) keys &= ~(1u << KEY_A);
+
         // Mega is an extra cell at the end of the Boundless move grid. Other moves
         // continue to use the DS cursor; only the extra cell is handled here.
         if (boundlessPresentation)
@@ -15605,13 +15609,16 @@ int main(int argc, char** argv)
         {
             static uint32_t prevSmKeys = 0;
             static bool smWasShown = false;
-            static int smTouch = 0, smX = 0, smY = 0;
+            static int smTouch = 0, smX = 0, smY = 0, smRest = 0;
             SmButtons::State& sm = SmButtons::S();
             if (!paused && merged && SmButtons::Shown())
             {
                 if (!smWasShown) { prevSmKeys = keys; sm.sel = SmButtons::FIGHT; smWasShown = true; }
-                const uint32_t edge = keys & ~prevSmKeys;
+                uint32_t edge = keys & ~prevSmKeys;
                 prevSmKeys = keys;
+                // (A press while a touch is still held, or 2 frames after it, is not taken: a controller's
+                // turbo pressed again before the touch let go and the game saw one long touch. #391)
+                if (smTouch > 0 || smRest > 0) edge &= ~(1u << KEY_A);
                 const int keyOf[4] = { KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN };
                 for (int k = 0; k < 4; k++)
                     if (edge & (1u << keyOf[k])) sm.sel = SmButtons::Move(sm.sel, k);
@@ -15630,8 +15637,9 @@ int main(int argc, char** argv)
                 touching = true;
                 touchX = smX;
                 touchY = smY;
-                smTouch--;
+                if (--smTouch == 0) smRest = 2;
             }
+            else if (smRest > 0) smRest--;
         }
         // Battle buttons (the panel in the lower right; the single-screen build's strip): the
         // arrows move the outline and A presses the chosen button by touching it on the touch
@@ -15640,7 +15648,7 @@ int main(int argc, char** argv)
         {
             static std::string stripKind;
             static uint32_t prevStripKeys = 0;
-            static int stripTouch = 0, stripTouchX = 0, stripTouchY = 0;
+            static int stripTouch = 0, stripTouchX = 0, stripTouchY = 0, stripRest = 0;
             // (SUN AND MOON's command buttons have their own keys, below.)
             const bool cmd = merged && !strcmp(scene.name, "battle-cmd") && !SmButtons::Shown(), moves = merged && !strcmp(scene.name, "battle-moves");
             if (!paused && (cmd || moves))
@@ -15660,8 +15668,12 @@ int main(int argc, char** argv)
                     checkSel = moves;
                     prevStripKeys = keys; // a key still held from before does not count
                 }
-                const uint32_t edge = keys & ~prevStripKeys;
+                uint32_t edge = keys & ~prevStripKeys;
                 prevStripKeys = keys;
+                // (A or B while a button's touch is still held, or 2 frames after it, is not taken: a
+                // controller's turbo pressed again before the touch let go and the game saw one long
+                // touch, so turbo did nothing in the widescreen battle layout. #391)
+                if (stripTouch > 0 || stripRest > 0) edge &= ~((1u << KEY_A) | (1u << KEY_B));
                 static const int cmdX[4] = { 128, 39, 216, 128 }, cmdY[4] = { 84, 168, 168, 172 };
                 static const int movX[4] = { 64, 192, 64, 192 }, movY[4] = { 52, 52, 116, 116 };
                 // Empty move slots are skipped: theirs is a plain grey where a move's name is white.
@@ -15775,8 +15787,9 @@ int main(int argc, char** argv)
                 touching = true;
                 touchX = stripTouchX;
                 touchY = stripTouchY;
-                stripTouch--;
+                if (--stripTouch == 0) stripRest = 2;
             }
+            else if (stripRest > 0) stripRest--;
         }
 
         // SoulSilver and HeartGold's Running Shoes button (see shoesPix): its picture kept while the
@@ -16068,7 +16081,6 @@ int main(int argc, char** argv)
                 touchX = secondX;
                 touchY = secondY;
             }
-            if(cfg.turboA && (frame/3)%2)keys&=~(1u<<KEY_A);
             // FREE FLIGHT: B (a fresh press) lands; otherwise B is held for the game, running, and the frames go two at
             // a time. (Tests: SSR_TEST_FREEFLIGHT=<frame> takes off at that frame.)
             {
