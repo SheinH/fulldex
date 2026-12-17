@@ -4,8 +4,10 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <thread>
 
 namespace CloudAuto
@@ -16,6 +18,8 @@ std::shared_ptr<CloudSaves::Sync> g_sync;
 std::string g_save;
 std::thread g_job;
 std::atomic<bool> g_busy{ false };
+std::mutex g_waitMutex;
+std::condition_variable g_waitCv;
 bool g_pending = false;
 std::chrono::steady_clock::time_point g_last;
 
@@ -48,14 +52,21 @@ void Send()
     g_job = std::thread([sync, save] {
         const CloudSaves::Result r = sync->AfterPlay(save);
         fprintf(stderr, "[cloud] after a save: %s\n", r.message.c_str());
-        g_busy = false;
+        {
+            std::lock_guard<std::mutex> lk(g_waitMutex);
+            g_busy = false;
+        }
+        g_waitCv.notify_all();
     });
 }
 // (Waits up to `seconds` for the thread; true when it finished.)
 bool Wait(int seconds)
 {
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-    while (g_busy && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    {
+        std::unique_lock<std::mutex> lk(g_waitMutex);
+        if (g_busy)
+            g_waitCv.wait_for(lk, std::chrono::seconds(seconds), [] { return !g_busy.load(); });
+    }
     if (g_busy) return false;
     if (g_job.joinable()) g_job.join();
     return true;
@@ -74,7 +85,7 @@ std::string Start(const std::string& configDir, const std::string& savePath)
     g_sync.reset();
     g_pending = false;
     g_save.clear();
-    if (!Wait(5))
+    if (!Wait(3))
     {
         ReleaseThread(g_job);
         fprintf(stderr, "[cloud] still busy: this start is not synced\n");
@@ -125,9 +136,9 @@ void Tick()
 void Finish()
 {
     if (!g_sync) return;
-    if (!Wait(6)) { ReleaseThread(g_job); g_sync.reset(); g_pending = false; g_save.clear(); return; }
+    if (!Wait(3)) { ReleaseThread(g_job); g_sync.reset(); g_pending = false; g_save.clear(); return; }
     Send();
-    if (!Wait(6)) ReleaseThread(g_job);
+    if (!Wait(3)) ReleaseThread(g_job);
     g_sync.reset();
     g_pending = false;
     g_save.clear();

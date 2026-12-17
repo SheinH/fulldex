@@ -265,8 +265,26 @@ struct Game
     bool hasSave = false;
     bool hasIcon = false;
     uint32_t icon[32 * 32] = {}; // ARGB, transparent where the icon is
+    // Copy-on-write shared pixel buffer so copying Game objects avoids 196 KB deep copies.
+    struct SharedArt
+    {
+        std::shared_ptr<const std::vector<uint32_t>> ptr;
+        SharedArt() = default;
+        SharedArt(const std::vector<uint32_t>& v) { if (!v.empty()) ptr = std::make_shared<const std::vector<uint32_t>>(v); }
+        SharedArt(std::vector<uint32_t>&& v) { if (!v.empty()) ptr = std::make_shared<const std::vector<uint32_t>>(std::move(v)); }
+        SharedArt(std::shared_ptr<const std::vector<uint32_t>> p) : ptr(std::move(p)) {}
+        SharedArt& operator=(const std::vector<uint32_t>& v) { ptr = v.empty() ? nullptr : std::make_shared<const std::vector<uint32_t>>(v); return *this; }
+        SharedArt& operator=(std::vector<uint32_t>&& v) { ptr = v.empty() ? nullptr : std::make_shared<const std::vector<uint32_t>>(std::move(v)); return *this; }
+        bool empty() const { return !ptr || ptr->empty(); }
+        size_t size() const { return ptr ? ptr->size() : 0; }
+        const uint32_t* data() const { return ptr ? ptr->data() : nullptr; }
+        const uint32_t& operator[](size_t i) const { return (*ptr)[i]; }
+        void clear() { ptr.reset(); }
+        void assign(size_t n, uint32_t v) { ptr = n ? std::make_shared<const std::vector<uint32_t>>(n, v) : nullptr; }
+        operator const std::vector<uint32_t>&() const { static const std::vector<uint32_t> kEmpty; return ptr ? *ptr : kEmpty; }
+    };
     // A larger picture for the game, if the player has one (FindArt): ARGB, Art x Art pixels.
-    std::vector<uint32_t> art;
+    SharedArt art;
     // Set when the same game is also in another folder: this one's folder, shown under it.
     std::string where;
     // A game on its way (AddComingSoon): its tile says so and it cannot be played.
@@ -276,7 +294,7 @@ struct Game
     bool favourite = false;
     std::string customName; // the player's own name for it (Rename; fulldex-names.txt), empty: its own
     // Its own picture as found (art, hasIcon), kept so Change Picture can put it back (ApplyArt).
-    std::vector<uint32_t> ownArt;
+    SharedArt ownArt;
     bool ownIcon = false, ownKept = false;
     long long lastPlayed = 0;
     // (The ROMs page: taken off the list (fulldex-hidden.txt); the file's size.)
@@ -409,6 +427,41 @@ inline std::function<bool(const Game&)>& NativeBuiltHere() { static std::functio
 inline bool& PopupNativeBuilt() { static bool b = false; return b; }
 inline bool& PopupNativeDeletable() { static bool b = false; return b; } // (Android, Switch: no Put On This PC row to replace, so Delete Native Build gets item 14)
 inline bool& PlayWithEmulatorOnce() { static bool b = false; return b; } // (Play (Emulator): the next start of a DS game in the emulator)
+inline void SetPopupFlags(const Game& g)
+{
+#ifdef _WIN32 // (SSR_N3DS_PC is set by n3ds.h, after this)
+    // (Not for a ROM hack: the Switch and phone programs play only the games' own title ids.)
+    Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
+    PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g);
+    PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g);
+    PopupNativeDeletable() = false;
+#elif defined(FULLDEX_NATIVE_PC_LINUX)
+    // (Linux since 1.9.1: the same rows as Windows)
+    Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
+    PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g);
+    PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g);
+    PopupNativeDeletable() = false;
+#elif defined(FULLDEX_NATIVE_PC_MAC)
+    PopupNativeDs() = NativeDsMacBuildable(g);
+    PopupNativeBuilt() = g.platform == DS && NativeBuiltHere() && NativeBuiltHere()(g);
+    PopupNativeDeletable() = false;
+#else
+    PopupNativeBuilt() = g.platform == DS && NativeBuiltHere() && NativeBuiltHere()(g);
+#if defined(__ANDROID__) || defined(__SWITCH__)
+    PopupNativeDeletable() = PopupNativeBuilt() && PopupExtra() == 0;
+#else
+    PopupNativeDeletable() = false;
+#endif
+#endif
+}
+inline bool PopUtf8(std::string& s)
+{
+    size_t i = s.size();
+    while (i > 0 && ((unsigned char)s[i - 1] & 0xC0) == 0x80) i--;
+    if (i <= 1) return false;
+    s.resize(i - 1);
+    return true;
+}
 inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0) + (PopupNativeBuilt() ? 1 : 0) + (PopupNativeDeletable() ? 1 : 0); }
 // The game's menu in the order shown: Play, Manage Saves, Add To Home, Rename, Change Picture, Add To
 // Tab, Remove Game (row -> what it is, PopupLabel's numbers).
@@ -970,6 +1023,14 @@ inline bool LoadArt(const unsigned char* data, size_t size, std::vector<uint32_t
             out[(size_t)y * Art + x] = (sum[3] / count) << 24 | (sum[0] / count) << 16 | (sum[1] / count) << 8 | sum[2] / count;
         }
     stbi_image_free(px);
+    return true;
+}
+
+inline bool LoadArt(const unsigned char* data, size_t size, Game::SharedArt& out)
+{
+    std::vector<uint32_t> px;
+    if (!LoadArt(data, size, px)) return false;
+    out = std::move(px);
     return true;
 }
 
@@ -3719,9 +3780,16 @@ inline std::vector<uint8_t> RomFileFrom(FILE* f, std::string path)
     }
     return {};
 }
-struct MonIconSet { bool tried = false; Companion::Metadata meta; };
+struct MonIconSet
+{
+    bool tried = false;
+    Companion::Metadata meta;
+    struct Cached { uint64_t tick = 0; std::vector<uint32_t> px; };
+    std::map<int, Cached> cache;
+    uint64_t clock = 0;
+};
 inline MonIconSet& MonIcons() { static MonIconSet m; return m; }
-inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
+inline const std::vector<uint32_t>* MonIconCached(int species, bool egg)
 {
     MonIconSet& I = MonIcons();
     if (!I.tried)
@@ -3763,6 +3831,14 @@ inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
                 fprintf(stderr, "[hub] Pokemon icons from %s: %zu\n", pick->rom.c_str(), m.monIcons.size());
             }
     }
+    const int key = (species << 1) | (egg ? 1 : 0);
+    if (auto it = I.cache.find(key); it != I.cache.end())
+    {
+        it->second.tick = ++I.clock;
+        return it->second.px.empty() ? nullptr : &it->second.px;
+    }
+    std::vector<uint32_t> decoded;
+    bool ok = false;
     // (Kalos and Alola, #650 on, which no DS game has: a 3DS game's own box icons, the first of the player's 3DS
     // games that has them (Ultra Sun / Ultra Moon, Sun / Moon).)
     if (species >= 650 && !egg)
@@ -3783,9 +3859,26 @@ inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
                         break;
                     }
         }
-        if (Icons3ds::Icon(set3, species, out)) return true;
+        ok = Icons3ds::Icon(set3, species, decoded);
     }
-    return I.meta.MonIcon(species, egg, out);
+    if (!ok) ok = I.meta.MonIcon(species, egg, decoded);
+    if (I.cache.size() >= 256)
+    {
+        auto victim = I.cache.begin();
+        for (auto it = I.cache.begin(); it != I.cache.end(); ++it)
+            if (it->second.tick < victim->second.tick) victim = it;
+        I.cache.erase(victim);
+    }
+    auto& slot = I.cache[key];
+    slot.tick = ++I.clock;
+    if (ok) slot.px = std::move(decoded);
+    else slot.px.clear();
+    return slot.px.empty() ? nullptr : &slot.px;
+}
+inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
+{
+    if (const auto* px = MonIconCached(species, egg)) { out = *px; return true; }
+    return false;
 }
 inline void DrawMonIcon(Canvas& c, const std::vector<uint32_t>& ic, int x, int y, int size)
 {
@@ -6428,7 +6521,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 v = Shown(mon.nickname, MonName(mon.speciesName));
                 if (!mon.egg) spn = MonName(mon.speciesName);
                 if (s.mine.any && t.offerBox == mon.box && t.offerSlot == mon.slot) { chip = s.mine.gift ? "Sending" : "Offered"; chipCol = linkCol; }
-                if (MonIcon(mon.species, mon.egg, ic)) DrawMonIcon(c, ic, rx + (int)(2 * u), mid - (int)(21 * u), (int)(40 * u));
+                if (const auto* px = MonIconCached(mon.species, mon.egg)) DrawMonIcon(c, *px, rx + (int)(2 * u), mid - (int)(21 * u), (int)(40 * u));
                 if (mon.shiny) Glass::DrawIcon(c, Glass::I_SPARKLE, rx + 38 * u, mid - 12 * u, 6 * u, 0xFFF2C46Bu);
             }
 #endif
@@ -6469,7 +6562,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             GT(c, ix + (int)(14 * u), y + 16 * u, who, 12 * u, hint, true);
             std::vector<uint32_t> oi;
 #ifdef SSR_POKEMON_HUB
-            if (o.any && MonIcon(o.speciesId, false, oi)) DrawMonIcon(c, oi, ix + iw - (int)(70 * u), y + (int)(6 * u), (int)(64 * u));
+            if (o.any) if (const auto* px = MonIconCached(o.speciesId, false)) DrawMonIcon(c, *px, ix + iw - (int)(70 * u), y + (int)(6 * u), (int)(64 * u));
 #endif
             if (o.any)
             {
@@ -6582,9 +6675,8 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         else if (F.prow - TRADE_FIRST < (int)mons.size())
         {
             const PokemonHub::Mon& mon = mons[F.prow - TRADE_FIRST];
-            std::vector<uint32_t> big;
             const int bs = (int)(96 * u);
-            if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + iw - bs, y - (int)(18 * u), bs);
+            if (const auto* px = MonIconCached(mon.species, mon.egg)) DrawMonIcon(c, *px, ix + iw - bs, y - (int)(18 * u), bs);
             GT(c, ix, y + 14 * u, fit(Shown(mon.nickname, MonName(mon.speciesName)), 22 * u, true, iw - bs), 22 * u, text, true);
             GT(c, ix, y + 42 * u, (mon.egg ? std::string("Egg") : MonName(mon.speciesName)) + (mon.shiny ? "   \xC2\xB7   Shiny" : ""), 15 * u, mon.shiny ? 0xFFF2C46Bu : hint, true);
             y += (int)(72 * u);
@@ -7448,7 +7540,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 chip = ck.verdict == PokemonHub::Verdict::Ok ? (m.swapping ? (ck.evolvesTo ? "Can Swap, Evolves" : "Can Swap") : (ck.evolvesTo ? "Can Move, Evolves" : "Can Move"))
                                                              : (m.swapping ? "Can't Swap" : "Can't Move");
                 chipCol = col;
-                if (MonIcon(mon.species, mon.egg, ic)) DrawMonIcon(c, ic, rx + (int)(2 * u), mid - (int)(21 * u), (int)(40 * u));
+                if (const auto* px = MonIconCached(mon.species, mon.egg)) DrawMonIcon(c, *px, rx + (int)(2 * u), mid - (int)(21 * u), (int)(40 * u));
                 else Glass::Round(c, rx + (int)(14 * u), mid - (int)(4 * u), (int)(8 * u), (int)(8 * u), 4 * u, col);
                 if (mon.shiny) Glass::DrawIcon(c, Glass::I_SPARKLE, rx + 38 * u, mid - 12 * u, 6 * u, 0xFFF2C46Bu);
             }
@@ -7530,9 +7622,8 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         {
             const PokemonHub::Mon& mon = mons[F.prow - MOVER_FIRST];
             const PokemonHub::Check ck = check(mon);
-            std::vector<uint32_t> big;
             const int bs = (int)(96 * u);
-            if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + iw - bs, y - (int)(18 * u), bs);
+            if (const auto* px = MonIconCached(mon.species, mon.egg)) DrawMonIcon(c, *px, ix + iw - bs, y - (int)(18 * u), bs);
             GT(c, ix, y + 14 * u, fit(Shown(mon.nickname, MonName(mon.speciesName)), 22 * u, true, iw - bs), 22 * u, text, true);
             GT(c, ix, y + 42 * u, (mon.egg ? std::string("Egg") : MonName(mon.speciesName)) + (mon.shiny ? "   \xC2\xB7   Shiny" : ""), 15 * u, mon.shiny ? 0xFFF2C46Bu : hint, true);
             y += (int)(66 * u);
@@ -8283,7 +8374,11 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
         const std::string sub = !g.known && !g.comingSoon ? NotPlayableWhy(g) : tag;
         const int room = iw - GW(sub, 13 * u, true) - (int)(14 * u);
         while (npx > 10 * u && GW(name, npx, true) > room) npx -= u;
-        while (name.size() > 4 && GW(name, npx, true) > room) name = name.substr(0, name.size() - 3) + "..";
+        if (GW(name, npx, true) > room)
+        {
+            while (GW(name + "..", npx, true) > room && PopUtf8(name)) {}
+            name += "..";
+        }
         GT(c, ix + (int)(4 * u), cy, name, npx, text, true);
         GT(c, ix + iw - (int)(4 * u) - GW(sub, 13 * u, true), cy, sub, 13 * u, !g.known && !g.comingSoon ? 0xFFF2A08Au : hint, true);
         if (g.favourite) Glass::DrawIcon(c, Glass::I_SPARKLE, ix + iw - 14 * u, iy + 14 * u, 7 * u, 0xFFFFFFFFu);
@@ -9093,26 +9188,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
         {
             static const int icons[] = { Glass::I_PLAY, Glass::I_POKEBALL, Glass::I_SPARKLE, Glass::I_WINDOW, Glass::I_SAVE, Glass::I_LAYERS, Glass::I_BACK, Glass::I_GLOBE, Glass::I_PAD, Glass::I_SCREENS, Glass::I_SCREENS, Glass::I_SPARKLE, Glass::I_PLAY, Glass::I_PLAY, Glass::I_BACK };
             const Game& g = games[mg];
-#ifdef _WIN32 // (SSR_N3DS_PC is set by n3ds.h, after this)
-            // (Not for a ROM hack: the Switch and phone programs play only the games' own title ids.)
-            Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
-            PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g); PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g); PopupNativeDeletable() = false;
-#elif defined(FULLDEX_NATIVE_PC_LINUX)
-            // (Linux since 1.9.1: the same rows as Windows)
-            Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
-            PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g); PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g); PopupNativeDeletable() = false;
-#elif defined(FULLDEX_NATIVE_PC_MAC)
-            PopupNativeDs() = NativeDsMacBuildable(g);
-            PopupNativeBuilt() = g.platform == DS && NativeBuiltHere() && NativeBuiltHere()(g);
-            PopupNativeDeletable() = false;
-#else
-            PopupNativeBuilt() = g.platform == DS && NativeBuiltHere() && NativeBuiltHere()(g);
-#if defined(__ANDROID__) || defined(__SWITCH__)
-            PopupNativeDeletable() = PopupNativeBuilt() && PopupExtra() == 0;
-#else
-            PopupNativeDeletable() = false;
-#endif
-#endif
+            SetPopupFlags(g);
             const int n = PopupCount(), rowH = (int)(44 * u), rg = (int)(4 * u), pad = (int)(8 * u), pw = (int)(250 * u);
             const int ph = n * rowH + (n - 1) * rg + 2 * pad;
             int px, py;
@@ -9490,7 +9566,11 @@ inline void DrawClassic(Canvas& c, const std::vector<Game>& games, int tab, int 
         int ns = Canvas::TextWidth(name, s) <= tile ? s : std::max(1, s - 1);
         // (A hack's name is its file's, which can be long: cut to fit.)
         if (Canvas::TextWidth(name, ns) > tile && ns > 1 && (g.hack || !g.problem.empty())) ns--;
-        while ((g.hack || !g.problem.empty()) && name.size() > 4 && Canvas::TextWidth(name, ns) > tile) name = name.substr(0, name.size() - 3) + "..";
+        if ((g.hack || !g.problem.empty()) && Canvas::TextWidth(name, ns) > tile)
+        {
+            while (Canvas::TextWidth(name + "..", ns) > tile && PopUtf8(name)) {}
+            name += "..";
+        }
         c.Text(x + (tile - Canvas::TextWidth(name, ns)) / 2, y + tile + 3 * s, name, ns, sel ? th.nameSel : th.name);
         if (sel && th.selBar) c.Fill(x + tile / 4, y + tile + (UiLang::Tall() ? 31 : 19) * s, tile / 2, s, th.selBar);
         std::string sub = g.comingSoon ? (g.addRom ? "ADD ROM" : "COMING SOON") : !g.problem.empty() ? "PATCH PROBLEM" : g.encryptedDump ? "NEEDS DECRYPTING" : !g.known ? "NOT PLAYABLE"

@@ -88,7 +88,8 @@ struct HgEngine
     }
     bool Load(const Bytes& rom,const std::vector<Bytes>& personal,const std::vector<Bytes>& learnsetFiles,
               const std::vector<std::string>& names,size_t moveCount,const std::vector<std::string>& items,
-              size_t abilityCount,const std::vector<Bytes>& msg)
+              size_t abilityCount,const std::vector<Bytes>& msg,
+              const std::vector<Bytes>* preloadedAddons=nullptr,const std::vector<Bytes>* preloadedEggs=nullptr)
     {
         on=false;
         // (The engine's: many more personal records than the 508 HeartGold has. Its level-up moves
@@ -128,7 +129,8 @@ struct HgEngine
         formStart=count;
         for(int id=newStart;id<count&&id<(int)names.size();id++)if(Placeholder(names[id])){formStart=id;break;}
         nationalCount=493+formStart-newStart;
-        const auto addons=Narc(RomFile(rom,"a/0/2/8"));
+        std::vector<Bytes> ownAddons;
+        const std::vector<Bytes>& addons=preloadedAddons?*preloadedAddons:(ownAddons=NarcFromRom(rom,"a/0/2/8"));
         auto u16=[](const Bytes& b,size_t i){return (unsigned)U16(b.data()+i*2);};
         // Forms: the species each is a form of, one u16 for each form (0 for an unused one; a few
         // a form of another form, as a regional form's own forms).
@@ -329,7 +331,8 @@ struct HgEngine
             learnsets.assign(stride*learnsetFiles.size(),0xFF);learnStride=stride;
             for(size_t i=0;i<learnsetFiles.size();i++)if(!learnsetFiles[i].empty())memcpy(learnsets.data()+i*stride,learnsetFiles[i].data(),learnsetFiles[i].size());
         }
-        const auto eggFiles=Narc(RomFile(rom,"a/2/2/9"));
+        std::vector<Bytes> ownEggFiles;
+        const std::vector<Bytes>& eggFiles=preloadedEggs?*preloadedEggs:(ownEggFiles=NarcFromRom(rom,"a/2/2/9"));
         // (Earlier builds keep HeartGold's own list, 20000 + the species before each one's moves.)
         if(rowLearnsets&&eggFiles.size()==1)
         {

@@ -51,16 +51,26 @@ inline std::vector<std::vector<ItemSpot>> FindItemSpots(const std::vector<ItemSp
     }
     // Hidden items: {u16 item, u8 quantity, u8, u16, u16 index} each; the index is the hidden item's
     // script, less 8000. (HG-Engine keeps them with its code addons; HeartGold in its ARM9.)
+    std::vector<uint32_t> seenEpoch(65536,0);
+    uint32_t epoch=0;
+    auto nextEpoch=[&]()
+    {
+        if(++epoch==0){std::fill(seenEpoch.begin(),seenEpoch.end(),0);epoch=1;}
+        return epoch;
+    };
     const Bytes* hidden=nullptr;
     for(const auto& m:addons)
     {
         if(m.size()<8*50||m.size()%8)continue;
-        bool ok=true;std::vector<bool> used(65536);
+        const unsigned firstItem=u16(m,0),firstCount=m[2];
+        if(!firstItem||firstItem>=itemCount||firstCount<1||firstCount>99)continue;
+        const uint32_t ep=nextEpoch();
+        bool ok=true;
         for(size_t e=0;e<m.size()&&ok;e+=8)
         {
             const unsigned item=u16(m,e),index=u16(m,e+6);
-            ok=item&&item<itemCount&&m[e+2]>=1&&m[e+2]<=99&&!used[index];
-            if(ok)used[index]=true;
+            ok=item&&item<itemCount&&m[e+2]>=1&&m[e+2]<=99&&seenEpoch[index]!=ep;
+            if(ok)seenEpoch[index]=ep;
         }
         if(ok){hidden=&m;break;}
     }
@@ -69,12 +79,15 @@ inline std::vector<std::vector<ItemSpot>> FindItemSpots(const std::vector<ItemSp
     if(!hidden&&!arm9.empty())
         for(size_t start=0;Range(arm9.size(),start,8*100)&&ownTable.empty();start+=2)
         {
-            size_t n=0;std::vector<bool> used(65536);
+            const unsigned firstItem=u16(arm9,start),firstCount=arm9[start+2];
+            if(!firstItem||firstItem>=itemCount||firstCount<1||firstCount>99)continue;
+            const uint32_t ep=nextEpoch();
+            size_t n=0;
             for(;Range(arm9.size(),start+n*8,8);n++)
             {
                 const unsigned item=u16(arm9,start+n*8),index=u16(arm9,start+n*8+6),count=arm9[start+n*8+2];
-                if(!item||item>=itemCount||count<1||count>99||used[index])break;
-                used[index]=true;
+                if(!item||item>=itemCount||count<1||count>99||seenEpoch[index]==ep)break;
+                seenEpoch[index]=ep;
             }
             if(n>=100)ownTable.assign(arm9.begin()+start,arm9.begin()+start+n*8);
         }

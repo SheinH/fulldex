@@ -2727,7 +2727,7 @@ int main(int argc, char** argv)
     const std::string companionCode=boundlessPresentation?BaseGameCode(gameCode):gameCode;
     Companion::Profile companionProfile=Companion::ProfileFor(companionCode,companionRevision);
     Companion::Metadata companionMetadata;
-    companionMetadata.Load(rom,companionCode,companionProfile);
+    companionMetadata.Load(rom,companionCode,companionProfile,opt.rom);
     // (A Black 2 hack with more Pokemon, as Boundless Black 2: its Pokemon to its highest, the later
     // ones' Pokedex flags where it keeps them.)
     if(companionMetadata.gen5&&!companionMetadata.gen5National.empty())

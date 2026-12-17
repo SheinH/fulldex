@@ -551,9 +551,51 @@ std::vector<std::string> BesideAppFolders(const Folders& fo)
     return out;
 }
 
+// Lightweight directory mtime stamp used to gate periodic 5-second ROM rescans.
+uint64_t RomFoldersStamp(const Folders& fo)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    uint64_t h = 0xcbf29ce484222325ull;
+    auto mixBytes = [&](const void* data, size_t len) {
+        const auto* p = static_cast<const uint8_t*>(data);
+        for (size_t i = 0; i < len; i++) { h ^= p[i]; h *= 0x100000001b3ull; }
+    };
+    auto mixU64 = [&](uint64_t v) { mixBytes(&v, sizeof v); };
+    auto mixDir = [&](const std::string& dir, bool walkChildren) {
+        if (dir.empty()) return;
+        const fs::path p = fs::u8path(dir);
+        mixBytes(dir.data(), dir.size());
+        const auto t = fs::last_write_time(p, ec);
+        if (ec) { ec.clear(); mixU64(0); return; }
+        mixU64((uint64_t)t.time_since_epoch().count());
+        if (!walkChildren) return;
+        std::vector<std::pair<std::string, uint64_t>> subs;
+        for (const auto& entry : fs::directory_iterator(p, ec))
+        {
+            if (ec) break;
+            std::error_code ec2;
+            if (!entry.is_directory(ec2)) continue;
+            const auto st = fs::last_write_time(entry.path(), ec2);
+            subs.push_back({ entry.path().filename().u8string(), ec2 ? 0ull : (uint64_t)st.time_since_epoch().count() });
+        }
+        ec.clear();
+        std::sort(subs.begin(), subs.end());
+        for (const auto& s : subs) { mixBytes(s.first.data(), s.first.size()); mixU64(s.second); }
+    };
+    mixDir(fo.roms, true);
+    mixDir(fo.saves, false);
+    if (fo.art != fo.roms) mixDir(fo.art, false);
+    for (const std::string& d : fo.moreRoms) mixDir(d, true);
+    for (const std::string& d : BesideAppFolders(fo)) mixDir(d, false);
+    return h;
+}
+
 // The ROMs in the roms folder (and any left beside the program), their saves in saves/.
 std::vector<Launcher::Game> FindGames(const Folders& fo, std::map<std::string, std::vector<uint32_t>>& artCache)
 {
+    static std::map<std::string, Launcher::Game::SharedArt> sharedArtCache;
+    if (artCache.empty()) sharedArtCache.clear();
     std::vector<Launcher::Game> games;
     std::set<std::string> seen;
     // (Each DS ROM checked against the clean releases, in the background the first time: a hack
@@ -561,8 +603,9 @@ std::vector<Launcher::Game> FindGames(const Folders& fo, std::map<std::string, s
     Launcher::BeginScan(fo.settings);
     // A picture of the player's own (icons/IREO.jpg, or Black 2.jpg beside Black 2.nds), read once.
     auto artFor = [&](Launcher::Game& g) {
-        auto it = artCache.find(g.rom);
-        if (it == artCache.end())
+        const std::string cacheKey = fo.art + "|" + g.rom;
+        auto it = sharedArtCache.find(cacheKey);
+        if (it == sharedArtCache.end())
         {
             Launcher::FindArt(g, fo.art);
 #ifdef SSR_PC_ART
@@ -571,7 +614,7 @@ std::vector<Launcher::Game> FindGames(const Folders& fo, std::map<std::string, s
             if (g.art.empty())
                 if (const unsigned char* data = BuiltInArt(g.code.c_str(), size)) Launcher::LoadArt(data, size, g.art);
 #endif
-            it = artCache.emplace(g.rom, g.art).first;
+            it = sharedArtCache.emplace(cacheKey, g.art).first;
         }
         g.art = it->second;
     };
@@ -728,8 +771,9 @@ std::vector<Launcher::Game> FindGames(const Folders& fo, std::map<std::string, s
         // (Games on their way, and the 3DS games: their art by their code, as for any game when the
         // player has one, else the box art built into the program.)
         if (!g.comingSoon && g.platform != Launcher::N3DS) continue;
-        auto it = artCache.find("coming-soon:" + g.code);
-        if (it == artCache.end())
+        const std::string cacheKey = fo.art + "|coming-soon:" + g.code;
+        auto it = sharedArtCache.find(cacheKey);
+        if (it == sharedArtCache.end())
         {
             Launcher::FindArt(g, fo.art);
 #ifdef SSR_PC_ART
@@ -737,7 +781,7 @@ std::vector<Launcher::Game> FindGames(const Folders& fo, std::map<std::string, s
             if (g.art.empty())
                 if (const unsigned char* data = BuiltInArt(g.code.c_str(), size)) Launcher::LoadArt(data, size, g.art);
 #endif
-            it = artCache.emplace("coming-soon:" + g.code, g.art).first;
+            it = sharedArtCache.emplace(cacheKey, g.art).first;
         }
         g.art = it->second;
     }
@@ -1564,6 +1608,15 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     // Held directions repeat, as on the Switch.
     int held = 0, heldDir = 0;
     Uint32 lastScan = SDL_GetTicks();
+    uint64_t lastFoldersStamp = RomFoldersStamp(fo);
+    bool forceRescan = false;
+    std::string glassKey;
+    bool forceRedraw = true, needPresent = true, prevBgTask = false, wasGuide = false;
+    bool settingsLabelsDirty = true, displayCfgDirty = true;
+    int lastSettingsGroup = -999;
+    size_t lastSettingsItems = 0;
+    std::string lastSettingsQuery;
+    uint64_t gamesEpoch = 0, lookEpoch = 0;
     bool quit = false, appBackgrounded = false;
     // The settings page (Launcher::SettingsPage): H, F1 or a controller's Y; Esc or B back.
     // (Touch: a finger pressed at downY, dragged far enough to scroll the page.)
@@ -1587,7 +1640,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     auto toggleGuide = [&]() {
         guide = !guide;
         onBack = false;
-        if (guide) page.Open(fo.cfg);
+        if (guide) { page.Open(fo.cfg); settingsLabelsDirty = true; }
+        forceRedraw = true;
     };
     // (SSR_LIST_GUIDE=n: the settings open, on group n (-1: the list of groups), for the test picture.)
     if (const char* gd = getenv("SSR_LIST_GUIDE")) { guide = true; page.Open(fo.cfg); if (atoi(gd) >= 0) page.Enter(atoi(gd)); }
@@ -1766,7 +1820,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     Launcher::LoadLook(fo.cfg, fo.art, theme, background);
     auto change = [&](int d) {
         const char* key = page.Change(d);
-        if (key && !strncmp(key, "list_", 5)) Launcher::LoadLook(fo.cfg, fo.art, theme, background);
+        settingsLabelsDirty = true;
+        displayCfgDirty = true;
+        forceRedraw = true;
+        if (key && !strncmp(key, "list_", 5)) { Launcher::LoadLook(fo.cfg, fo.art, theme, background); lookEpoch++; }
         if(key && !strcmp(key,"list_sort"))reorderLibrary();
         if(key && !strcmp(key,"!favourite"))toggleFavourite();
         if (key && (!strcmp(key, "!settings_export") || !strcmp(key, "!settings_import")))
@@ -1779,7 +1836,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 page.Open(fo.cfg, true);
                 if (g == Launcher::SettingsPage::kSearchGroup) page.Search(Launcher::SettingsQuery()); else page.Enter(g);
                 page.selected = std::max(0, std::min(sel, (int)page.items.size() - 1));
-                Launcher::LoadLook(fo.cfg, fo.art, theme, background); reorderLibrary();
+                Launcher::LoadLook(fo.cfg, fo.art, theme, background); lookEpoch++; reorderLibrary();
             }
             if (page.selected < (int)page.items.size() && !page.items[page.selected].values.empty()) page.items[page.selected].values[0].second = said;
             return;
@@ -2148,30 +2205,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 {
                     F.banner = 2;
                     F.popup = 0;
-#ifdef _WIN32
-                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (its rows before it is drawn)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::PopupNativeIos() = Launcher::NativeDsIosBuildable(games[selected]); Launcher::PopupNativePhone() = Launcher::NativeDsPhoneBuildable(games[selected]);
-#elif defined(FULLDEX_NATIVE_PC_LINUX)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (HD Texture Pack, #266)
-#elif defined(FULLDEX_NATIVE_PC_MAC)
-                if (selected >= 0 && selected < (int)games.size())
-                {
-                    Launcher::PopupNativeDs() = Launcher::NativeDsMacBuildable(games[selected]);
-                    Launcher::PopupNativeBuilt() = games[selected].platform == Launcher::DS && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::PopupNativeDeletable() = false;
-                }
-#else
-                if (selected >= 0 && selected < (int)games.size())
-                {
-                    Launcher::PopupNativeBuilt() = games[selected].platform == Launcher::DS && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-#ifdef __ANDROID__
-                    Launcher::PopupNativeDeletable() = Launcher::PopupNativeBuilt() && Launcher::PopupExtra() == 0;
-#else
-                    Launcher::PopupNativeDeletable() = false;
-#endif
-                }
-#endif
+                    if (selected >= 0 && selected < (int)games.size()) Launcher::SetPopupFlags(games[selected]);
 #ifdef __ANDROID__
                     Launcher::PopupGl() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && JavaBool("threeDsCanForceOpenGl");
 #endif
@@ -2430,30 +2464,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             else if (!direct && !onTabs && !onSettings && selected >= 0 && selected < (int)games.size() && games[selected].known && !games[selected].comingSoon)
             {
                 F.popup = 0; // (A on a game: its menu, Play first)
-#ifdef _WIN32
-                Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (its rows before it is drawn)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::PopupNativeIos() = Launcher::NativeDsIosBuildable(games[selected]); Launcher::PopupNativePhone() = Launcher::NativeDsPhoneBuildable(games[selected]);
-#elif defined(FULLDEX_NATIVE_PC_LINUX)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (HD Texture Pack, #266)
-#elif defined(FULLDEX_NATIVE_PC_MAC)
-                if (selected >= 0 && selected < (int)games.size())
-                {
-                    Launcher::PopupNativeDs() = Launcher::NativeDsMacBuildable(games[selected]);
-                    Launcher::PopupNativeBuilt() = games[selected].platform == Launcher::DS && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::PopupNativeDeletable() = false;
-                }
-#else
-                if (selected >= 0 && selected < (int)games.size())
-                {
-                    Launcher::PopupNativeBuilt() = games[selected].platform == Launcher::DS && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-#ifdef __ANDROID__
-                    Launcher::PopupNativeDeletable() = Launcher::PopupNativeBuilt() && Launcher::PopupExtra() == 0;
-#else
-                    Launcher::PopupNativeDeletable() = false;
-#endif
-                }
-#endif
+                if (selected >= 0 && selected < (int)games.size()) Launcher::SetPopupFlags(games[selected]);
 #ifdef __ANDROID__
                 Launcher::PopupGl() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && JavaBool("threeDsCanForceOpenGl");
 #endif
@@ -3139,12 +3150,20 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 continue;
             }
             if (e.type == SDL_APP_WILLENTERBACKGROUND) appBackgrounded = true;
-            if (e.type == SDL_APP_DIDENTERFOREGROUND) appBackgrounded = false;
+            if (e.type == SDL_APP_DIDENTERFOREGROUND) { appBackgrounded = false; forceRescan = true; settingsLabelsDirty = true; displayCfgDirty = true; }
+            if (e.type == SDL_WINDOWEVENT)
+            {
+                if (e.window.event == SDL_WINDOWEVENT_EXPOSED) needPresent = true;
+                else if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e.window.event == SDL_WINDOWEVENT_RESIZED) { forceRedraw = true; needPresent = true; }
+                else if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) { forceRescan = true; needPresent = true; settingsLabelsDirty = true; }
+            }
             if (e.type == SDL_RENDER_DEVICE_RESET || e.type == SDL_RENDER_TARGETS_RESET || e.type == SDL_APP_DIDENTERFOREGROUND)
             {
                 // Android can replace its GL surface while choosing a folder or resuming.
                 if (texture) SDL_DestroyTexture(texture);
                 texture = nullptr;
+                forceRedraw = true;
+                needPresent = true;
                 fprintf(stderr, "[launcher] render surface reset; recreating launcher texture\n");
             }
             // (RETROACHIEVEMENTS' LOG IN takes the keyboard, the buttons and taps while it is up.)
@@ -4187,20 +4206,31 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 
 #endif
         // ROMs put in the folder (or taken out) show up by themselves.
-        if (SDL_GetTicks() - lastScan > 5000)
+        // Gate the 5-second rescan on directory mtime changes (or explicit focus/folder/import triggers)
+        // so an idle launcher does not re-open every ROM and sync saves on the UI thread every 5 s.
+        if (lastScan == 0 || SDL_GetTicks() - lastScan > 5000)
         {
+            const bool forced = lastScan == 0 || forceRescan;
             lastScan = SDL_GetTicks();
-            const std::string current = selected < 0 || selected >= (int)games.size() ? std::string() : games[selected].rom;
-            games = FindGames(fo, artCache);
-            Launcher::BuildRomList(games, fo.settings);
-            // (KEEP_SCROLL_ON_RESCAN: the list stays where a finger or the wheel put it)
-            const int keepScroll = scroll; const bool keepFollow = follow;
-            reorderLibrary();
-            scroll = keepScroll; follow = keepFollow;
-            selected = -1;
-            for (size_t i = 0; i < games.size(); i++)
-                if (games[i].rom == current) selected = (int)i;
-            if (selected < 0 || view().SpotOf(selected) < 0) selected = Launcher::FirstIn(view());
+            const uint64_t stamp = RomFoldersStamp(fo);
+            if (forced || stamp != lastFoldersStamp)
+            {
+                forceRescan = false;
+                lastFoldersStamp = stamp;
+                const std::string current = selected < 0 || selected >= (int)games.size() ? std::string() : games[selected].rom;
+                games = FindGames(fo, artCache);
+                Launcher::BuildRomList(games, fo.settings);
+                gamesEpoch++;
+                forceRedraw = true;
+                // (KEEP_SCROLL_ON_RESCAN: the list stays where a finger or the wheel put it)
+                const int keepScroll = scroll; const bool keepFollow = follow;
+                reorderLibrary();
+                scroll = keepScroll; follow = keepFollow;
+                selected = -1;
+                for (size_t i = 0; i < games.size(); i++)
+                    if (games[i].rom == current) selected = (int)i;
+                if (selected < 0 || view().SpotOf(selected) < 0) selected = Launcher::FirstIn(view());
+            }
         }
 
         if (appBackgrounded) { gridMotion.Stop(); SDL_Delay(50); continue; }
@@ -4257,7 +4287,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef SSR_PHONE
         // Bound software composition work on high density phone displays. (Drawn at 1280 on the long side and
         // stretched 2.3 times on a 2992 wide phone, the writing and icons were soft: 1920 is sharper, 1.6 times.)
-        const double scale = std::min(1.0, 3200.0 / std::max(ow, oh)); // (the phone's own pixels: as sharp as the screen can show)
+        const double scale = std::min(1.0, 1920.0 / std::max(ow, oh));
         ow = std::max(1, (int)(ow * scale));
         oh = std::max(1, (int)(oh * scale));
 #endif
@@ -4266,6 +4296,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             canvas.Resize(ow, oh);
             if (texture) SDL_DestroyTexture(texture);
             texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ow, oh);
+            forceRedraw = true;
+            needPresent = true;
         }
         if (follow || setMenu.open || guide || Launcher::Focus().page >= 0 || Launcher::Focus().dialog || Launcher::Focus().popup >= 0)
             gridMotion.Stop();
@@ -4279,32 +4311,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         // (SSR_LIST_ITEM: once the canvas has its size, so the glass launcher's menu is there to use.)
         if (testItem && selected >= 0)
         {
-#ifdef _WIN32
-            if (selected < (int)games.size()) // (its rows first, as Game Options sets them: ITEM_ROWS)
-            {
-                Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack;
-                Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::PopupNativeIos() = Launcher::NativeDsIosBuildable(games[selected]); Launcher::PopupNativePhone() = Launcher::NativeDsPhoneBuildable(games[selected]);
-            }
-#elif defined(FULLDEX_NATIVE_PC_LINUX)
-            if (selected < (int)games.size()) { Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; }
-#elif defined(FULLDEX_NATIVE_PC_MAC)
-                if (selected >= 0 && selected < (int)games.size())
-                {
-                    Launcher::PopupNativeDs() = Launcher::NativeDsMacBuildable(games[selected]);
-                    Launcher::PopupNativeBuilt() = games[selected].platform == Launcher::DS && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::PopupNativeDeletable() = false;
-                }
-#else
-                if (selected >= 0 && selected < (int)games.size())
-                {
-                    Launcher::PopupNativeBuilt() = games[selected].platform == Launcher::DS && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-#ifdef __ANDROID__
-                    Launcher::PopupNativeDeletable() = Launcher::PopupNativeBuilt() && Launcher::PopupExtra() == 0;
-#else
-                    Launcher::PopupNativeDeletable() = false;
-#endif
-                }
-#endif
+            if (selected < (int)games.size()) Launcher::SetPopupFlags(games[selected]);
             Launcher::Focus().popup = atoi(testItem); testItem = nullptr; choose();
         }
         // A controller's buttons named as it has them (PlayStation's CROSS, TRIANGLE, ...) and as
@@ -4337,81 +4344,63 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                                    : padIn ? "UP / DOWN: CHOOSE    LEFT / RIGHT / " + btn(Controls::A) + ": CHANGE    " + btn(Controls::B) + ": BACK"
                                            : std::string("UP / DOWN: CHOOSE    LEFT / RIGHT / ENTER: CHANGE    ESC: BACK");
 #endif
+        if (wasGuide && !guide) { SettingsArt::ClearRowCache(); forceRedraw = true; }
+        wasGuide = guide;
         if (guide)
         {
+            const bool raWasBusy = raState->busy;
             raPoll();
-            for (Launcher::Setting& it : page.items)
+            if (raWasBusy && !raState->busy) settingsLabelsDirty = true;
+            const bool pageChanged = page.group != lastSettingsGroup || page.items.size() != lastSettingsItems || Launcher::SettingsQuery() != lastSettingsQuery;
+            if (settingsLabelsDirty || pageChanged || raState->busy)
             {
-                if (it.key && !strcmp(it.key, "!ra_login") && !it.values.empty()) it.values[0].second = raAccountShown();
-                if (it.key && !strcmp(it.key, "!roms_folder") && !it.values.empty() && it.values[0].second == "CHOOSE" && !fo.roms.empty())
+                lastSettingsGroup = page.group;
+                lastSettingsItems = page.items.size();
+                lastSettingsQuery = Launcher::SettingsQuery();
+                settingsLabelsDirty = false;
+                const std::string raLabel = raAccountShown();
+                const std::string coverLabel = CoverArt::Key(Launcher::ConfigValue(fo.cfg, "sgdb_key"), fo.dir).empty() ? "ADD" : "SET";
+                const std::string savesCfg = Launcher::ConfigValue(fo.cfg, "saves_folder");
+                for (Launcher::Setting& it : page.items)
                 {
-                    // (The folder's own name: a whole path ran over the row's name. The preview shows it all.)
-                    std::string p = fo.roms;
-                    while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
-                    const size_t cut = p.find_last_of("/\\");
-                    it.values[0].second = cut == std::string::npos ? p : p.substr(cut + 1);
-                }
-                if (it.key && !strcmp(it.key, "!folders") && !it.values.empty() && it.values[0].second == "TIDY") it.values[0].second = FoldersShown(fo);
-                if (it.key && !strcmp(it.key, "!cover_key") && !it.values.empty()) it.values[0].second = CoverArt::Key(Launcher::ConfigValue(fo.cfg, "sgdb_key"), fo.dir).empty() ? "ADD" : "SET";
-                if (it.key && !strcmp(it.key, "!more_roms") && !it.values.empty() && !fo.moreRoms.empty()) it.values[0].second = UiLang::F("{0} ADDED", { std::to_string(fo.moreRoms.size()) });
-                if (it.key && (!strcmp(it.key, "!states_folder") || !strcmp(it.key, "!cheats_folder") || !strcmp(it.key, "!settings_folder")) && !it.values.empty() && it.values[0].second == "FULLDEX'S") it.values[0].second = OwnFolderShown(fo, it.key);
+                    if (it.key && !strcmp(it.key, "!ra_login") && !it.values.empty()) it.values[0].second = raLabel;
+                    if (it.key && !strcmp(it.key, "!roms_folder") && !it.values.empty() && it.values[0].second == "CHOOSE" && !fo.roms.empty())
+                    {
+                        // (The folder's own name: a whole path ran over the row's name. The preview shows it all.)
+                        std::string p = fo.roms;
+                        while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+                        const size_t cut = p.find_last_of("/\\");
+                        it.values[0].second = cut == std::string::npos ? p : p.substr(cut + 1);
+                    }
+                    if (it.key && !strcmp(it.key, "!folders") && !it.values.empty() && it.values[0].second == "TIDY") it.values[0].second = FoldersShown(fo);
+                    if (it.key && !strcmp(it.key, "!cover_key") && !it.values.empty()) it.values[0].second = coverLabel;
+                    if (it.key && !strcmp(it.key, "!more_roms") && !it.values.empty() && !fo.moreRoms.empty()) it.values[0].second = UiLang::F("{0} ADDED", { std::to_string(fo.moreRoms.size()) });
+                    if (it.key && (!strcmp(it.key, "!states_folder") || !strcmp(it.key, "!cheats_folder") || !strcmp(it.key, "!settings_folder")) && !it.values.empty() && it.values[0].second == "FULLDEX'S") it.values[0].second = OwnFolderShown(fo, it.key);
 #ifdef __ANDROID__
-                if (it.key && !strcmp(it.key, "!saves_folder") && !it.values.empty() && it.values[0].second == "FULLDEX'S") it.values[0].second = OwnFolderShown(fo, it.key);
-                if (it.key && PendingPick().empty() && !it.values.empty() && it.values[0].second == "CHOOSE THE FOLDER...") it.values[0].second = OwnFolderShown(fo, it.key);
+                    if (it.key && !strcmp(it.key, "!saves_folder") && !it.values.empty() && it.values[0].second == "FULLDEX'S") it.values[0].second = OwnFolderShown(fo, it.key);
+                    if (it.key && PendingPick().empty() && !it.values.empty() && it.values[0].second == "CHOOSE THE FOLDER...") it.values[0].second = OwnFolderShown(fo, it.key);
 #endif
-                if (it.key && !strcmp(it.key, "!saves_folder") && !it.values.empty() && it.values[0].second == "BESIDE THE ROMS") { const std::string sf = Launcher::ConfigValue(fo.cfg, "saves_folder"); if (!sf.empty()) it.values[0].second = sf; }
-            }
-            if (Launcher::Glassy(canvas))
-            {
-                // (The pause menu's glass settings pages, ui_settings.h, over the chosen game's picture blurred.)
-                setMenu.touchRows = Launcher::PhoneUi() && !Launcher::LargeUi() ? 1.5f : 1.0f; // (a phone: rows big enough for a finger, the page larger)
-                setMenu.laneK = Launcher::PhoneUi() ? std::max(0.42f, Launcher::GU(canvas) * (480.0f / 720.0f) * 0.94f * 1.3f) : 0.0f; // (by the launcher's own unit: right upright too)
-                { static int lastSel = -99; if (page.selected != lastSel) { lastSel = page.selected; setMenu.freeScroll = false; } }
-                Launcher::BuildSettingsMenu(setMenu, setMap, page, onBack);
-                Launcher::PreviewFrames(canvas, games);
-                Launcher::DrawSettingsPage(canvas, setMenu, games, tab, scroll, Launcher::SettingsPageTitle(page),
-                                           padIn ? btn(Controls::A) + (page.group < 0 ? ": OPEN    " : ": CHANGE    ") + btn(Controls::B) + ": BACK"
-                                                 : std::string(page.group < 0 ? "ENTER: OPEN    ESC: BACK" : "ENTER: CHANGE    ESC: BACK"), theme);
-            }
-            else page.Draw(canvas, pageHint, theme);
-            if (raOpen)
-                raMenu.Draw(canvas, "RETROACHIEVEMENTS: LOG IN",
-                            raField == 0 ? "TYPE YOUR USER NAME, THEN ENTER" : raField == 1 ? "TYPE YOUR PASSWORD, THEN ENTER" : "ENTER: LOG IN   ESC: CANCEL",
-                            raNote);
-            if (keysOpen)
-            {
-                std::string kh = keysCapture >= 0 ? (keysKeyboard ? "ESC: LEAVE IT AS IT WAS" : "OR WAIT 5 SECONDS: AS IT WAS")
-                               : padIn ? btn(Controls::A) + ": CHANGE   " + btn(Controls::B) + ": BACK" : std::string("ENTER: CHANGE   ESC: BACK");
-                if (keysCapture < 0 && keysMenu.selected == 0) kh = "CHANGE: KEYBOARD OR CONTROLLER";
-                else if (keysCapture < 0)
-                    if (const char* h = Controls::ActionHint(keysMenu.selected - keysFirst)) kh = h;
-                keysMenu.Draw(canvas, "KEYS AND BUTTONS", kh);
+                    if (it.key && !strcmp(it.key, "!saves_folder") && !it.values.empty() && it.values[0].second == "BESIDE THE ROMS") { if (!savesCfg.empty()) it.values[0].second = savesCfg; }
+                }
+                forceRedraw = true;
             }
         }
-        else if (!guide && Launcher::Focus().dialog == 3 && Launcher::Glassy(canvas))
-        {
-            // (Rename: the pause menu's keyboard page over the whole screen.)
-            if (!kb.open) { kbLayer = 0; kbBuild(); }
-            Launcher::GlassBackdrop(canvas, selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr); // (the game's picture, blurred)
-            kb.Draw(canvas, Launcher::KbTitle(), padIn ? btn(Controls::A) + ": TYPE    " + btn(Controls::X) + ": DELETE    START: SAVE    " + btn(Controls::B) + ": CANCEL"
-                                          : std::string("TYPE OR CLICK THE KEYS    ENTER: SAVE    ESC: CANCEL"));
-        }
-        else
+        else if (!guide && !(Launcher::Focus().dialog == 3 && Launcher::Glassy(canvas)))
         {
             FillUpdateStatus();
 #ifdef __ANDROID__
-        {
-            // (A page opened on a phone held upright: the screen turns sideways for it, back again when it closes.)
-            static int lastLand = 0;
-            static const bool forceLand = getenv("SSR_ANDROID_LANDSCAPE") != nullptr; // (test)
-            const int wantLand = forceLand ? 1 : 0; // (the pages stay upright now: they have their own upright layouts)
-            if (wantLand != lastLand) { lastLand = wantLand; JavaVoid(wantLand ? "showPageOrientation" : "showLauncherOrientation"); }
-            // Launcher > Camera Cutout: told to Android when it changes (and once at the start).
-            static int lastCut = -1;
-            Launcher::LookLoad();
-            const int wantCut = Launcher::Look().avoidCutout ? 1 : 0;
-            if (wantCut != lastCut) { lastCut = wantCut; JavaBoolArg("setAvoidCutout", wantCut != 0); }
-        }
+            {
+                // (A page opened on a phone held upright: the screen turns sideways for it, back again when it closes.)
+                static int lastLand = 0;
+                static const bool forceLand = getenv("SSR_ANDROID_LANDSCAPE") != nullptr; // (test)
+                const int wantLand = forceLand ? 1 : 0; // (the pages stay upright now: they have their own upright layouts)
+                if (wantLand != lastLand) { lastLand = wantLand; JavaVoid(wantLand ? "showPageOrientation" : "showLauncherOrientation"); }
+                // Launcher > Camera Cutout: told to Android when it changes (and once at the start).
+                static int lastCut = -1;
+                Launcher::LookLoad();
+                const int wantCut = Launcher::Look().avoidCutout ? 1 : 0;
+                if (wantCut != lastCut) { lastCut = wantCut; JavaBoolArg("setAvoidCutout", wantCut != 0); }
+            }
 #endif
             // NOW PLAYING: the music app's song, now and then, for the bar on the home screen (SSR_LIST_NOWPLAYING: a made-up song, for the test picture).
             {
@@ -4429,7 +4418,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 MB.blind = np.needAccess; MB.playing = np.playing; MB.canPrev = np.canPrev; MB.canNext = np.canNext;
                 MB.title = np.title; MB.artist = np.artist; MB.app = np.app;
                 static unsigned artSeen = ~0u;
-                if (np.artVersion != artSeen) { artSeen = np.artVersion; MB.art = np.art; MB.artW = np.artW; MB.artH = np.artH; }
+                if (np.artVersion != artSeen) { artSeen = np.artVersion; MB.art = np.art; MB.artW = np.artW; MB.artH = np.artH; forceRedraw = true; }
                 if (MB.action >= 0) { if (!fake) NowPlaying::Command(MB.action); MB.action = -1; }
             }
 #if defined(SSR_N3DS_PC) && (defined(_WIN32) || defined(FULLDEX_NATIVE_PC_LINUX) || defined(FULLDEX_NATIVE_PC_MAC))
@@ -4473,7 +4462,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     const bool busy3ds = JavaBool("threeDsBusy");
                     // (Built, or code from a PC taken: the tile and menu say so.)
                     for (Launcher::Game& g : games)
-                        if (g.platform == Launcher::N3DS && !busy3ds) g.built = JavaBoolStringArg("threeDsBuilt", N3ds::IdOf(g));
+                        if (g.platform == Launcher::N3DS && !busy3ds)
+                        {
+                            const bool builtNow = JavaBoolStringArg("threeDsBuilt", N3ds::IdOf(g));
+                            if (builtNow != g.built) { g.built = builtNow; gamesEpoch++; }
+                        }
                     // (Back from a game: its save copied to the saves folder.)
                     if (!busy3ds)
                         for (const Launcher::Game& g : games)
@@ -4513,6 +4506,122 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 if (Launcher::HandOpened()) { Launcher::HandOpened() = false; tab = Launcher::TAB_ALL; scroll = 0; onTabs = false; const Launcher::View hv = view(); if (hv.SpotOf(selected) < 0) selected = Launcher::FirstIn(hv); }
                 if (!Launcher::HandAll() && onTabs) { onTabs = false; Launcher::Focus().onSort = false; const Launcher::View hv = view(); if (hv.SpotOf(selected) < 0 && Launcher::FirstIn(hv) >= 0) selected = Launcher::FirstIn(hv); }
             }
+        }
+        {
+            // (FIND ARTWORK ONLINE's answer: the cover kept as the game's picture, as an imported one is.)
+            CoverArt::Answer ca;
+            if (CoverArt::Take(ca))
+            {
+                fprintf(stderr, "[cover] %s: %s\n", ca.rom.c_str(), ca.ok ? "found" : ca.error.c_str());
+                if (ca.ok)
+                {
+                    const std::string tmp = fo.settings + "/steamgriddb-cover.tmp";
+                    if (FILE* f = fopen(tmp.c_str(), "wb")) { fwrite(ca.image.data(), 1, ca.image.size(), f); fclose(f); }
+                    importPicture(ca.rom, tmp);
+                    remove(tmp.c_str());
+                    if (note == "PICTURE CHANGED") note = UiLang::F("COVER {0} OF {1} FROM STEAMGRIDDB: FIND IT AGAIN FOR ANOTHER", { std::to_string(ca.index + 1), std::to_string(ca.total) });
+                }
+                else note = ca.error;
+                forceRedraw = true;
+            }
+            // (Tests: SSR_TEST_COVER=a game code, its cover looked for once at the start.)
+            static int testCover = 0; // (tried each pass until the game is listed under that name: a hack's name comes a moment after)
+            if (const char* tc = getenv("SSR_TEST_COVER"); tc && testCover >= 0 && testCover++ < 400)
+                for (const auto& g : games)
+                    if (g.code == tc || Launcher::ShortName(g) == tc) { CoverArt::Start(g.rom, Launcher::ShortName(g), CoverArt::Key(Launcher::ConfigValue(fo.cfg, "sgdb_key"), fo.dir)); testCover = -1; break; }
+        }
+        // (Tests: SSR_TEST_BGTASK=words: a background job of that name going from the start, for a picture of the strip.)
+        if (const char* bt = getenv("SSR_TEST_BGTASK")) { static bool begun = false; if (!begun) { begun = true; BgTasks::Begin(bt); } }
+        int bgOthers = 0; float bgSec = 0;
+        const bool bgTaskActive = !BgTasks::Shown(bgOthers, bgSec).empty();
+        bool animated = !Launcher::Glassy(canvas) || forceRedraw || bgTaskActive || prevBgTask || Launcher::SnowNow() ||
+            gridMotion.Active() || dragging || (Launcher::TilesHome() && (Launcher::Carousel().active || Launcher::Carousel().drag != 0)) ||
+            (guide && (raOpen || keysOpen)) || Launcher::Focus().dialog == 21;
+#ifdef SSR_UPDATER
+        if (updateMenu.open) animated = true;
+#endif
+#ifdef SSR_N3DS_PC
+        if (n3dsPrep.active) animated = true;
+#endif
+        auto makeGlassKey = [&]() -> std::string {
+            const Launcher::GlassFocus& F = Launcher::Focus();
+            const Launcher::MusicBar& MB = Launcher::Music();
+            bool hasCountdown = false;
+            for (const auto& g : games) if (g.comingSoon && g.soonAt > 0) { hasCountdown = true; break; }
+            std::string k;
+            k.reserve(512);
+            k += std::to_string(canvas.w) + "x" + std::to_string(canvas.h) + "|" + std::to_string(guide) + "," + std::to_string(onBack) + "," + std::to_string(padIn) + "|";
+            k += std::to_string(F.side) + "," + std::to_string(F.banner) + "," + std::to_string(F.popup) + "," + std::to_string(F.dialog) + "," +
+                 std::to_string(F.drow) + "," + std::to_string(F.page) + "," + std::to_string(F.prow) + "," + std::to_string(F.upState) + F.upText + "," +
+                 std::to_string(F.nScroll) + "," + std::to_string(F.rScroll) + "," + std::to_string(F.dScroll) + "," + std::to_string(F.onSort) + "," +
+                 std::to_string(F.tool) + "," + std::to_string(F.pact) + "," + std::to_string(F.kbFor) + "," + std::to_string(F.dItems.size()) + "|" +
+                 F.text + "|" + F.dTitle + "|" + F.dMsg + "|";
+            k += Launcher::SortKey() + "|" + Launcher::SearchText() + "|" + Launcher::TabsSig() + "|" + Launcher::HubSig() + "|" +
+                 std::to_string(Launcher::RomList().size()) + "," +
+                 std::to_string(std::count_if(Launcher::RomList().begin(), Launcher::RomList().end(), [](const Launcher::Game& g) { return g.hidden; })) + "|" +
+                 std::to_string(kb.open) + "," + std::to_string(kb.selected) + "," + std::to_string(kbLayer) + "|" +
+                 std::to_string(games.size()) + "," + std::to_string(gamesEpoch) + "," + std::to_string(lookEpoch) + "|" +
+                 Launcher::BackdropRom() + "|" + std::to_string(tab) + "," + std::to_string(selected) + "," + std::to_string(scroll) + "," +
+                 std::to_string(follow) + "," + std::to_string(onTabs) + "," + std::to_string(onSettings) + "," +
+                 std::to_string(Launcher::HandAll()) + "," + std::to_string(Launcher::TilesOn()) + "," + std::to_string(UiLang::lang) + "," +
+                 std::to_string(UiScale()) + "|" + note + "|" + hint + "|";
+            k += std::to_string(MB.shown) + "," + std::to_string(MB.idle) + "," + std::to_string(MB.blind) + "," + std::to_string(MB.playing) + "|" +
+                 MB.title + "|" + MB.artist + "|" + MB.app + "|";
+            if (guide)
+            {
+                k += "G:" + std::to_string(page.group) + "," + std::to_string(page.selected) + "," + std::to_string(page.scroll) + "," +
+                     std::to_string(setMenu.selected) + "," + std::to_string(setMenu.scrollPx) + "," + std::to_string(raState->busy) + "|" +
+                     Launcher::SettingsQuery() + "|";
+                for (const std::string& l : page.lines) { k += l; k += '\n'; }
+                for (const Launcher::Setting& it : page.items)
+                    if (it.key && it.key[0] == '!' && !it.values.empty()) { k += it.values[0].second; k += '|'; }
+            }
+            if (hasCountdown) k += "|T:" + std::to_string((long long)(time(nullptr) / 60));
+            return k;
+        };
+        const std::string keyNow = animated ? std::string() : makeGlassKey();
+        const bool needRedraw = animated || keyNow != glassKey;
+        if (needRedraw)
+        {
+        if (guide)
+        {
+            if (Launcher::Glassy(canvas))
+            {
+                // (The pause menu's glass settings pages, ui_settings.h, over the chosen game's picture blurred.)
+                setMenu.touchRows = Launcher::PhoneUi() && !Launcher::LargeUi() ? 1.5f : 1.0f; // (a phone: rows big enough for a finger, the page larger)
+                setMenu.laneK = Launcher::PhoneUi() ? std::max(0.42f, Launcher::GU(canvas) * (480.0f / 720.0f) * 0.94f * 1.3f) : 0.0f; // (by the launcher's own unit: right upright too)
+                { static int lastSel = -99; if (page.selected != lastSel) { lastSel = page.selected; setMenu.freeScroll = false; } }
+                Launcher::BuildSettingsMenu(setMenu, setMap, page, onBack);
+                Launcher::PreviewFrames(canvas, games);
+                Launcher::DrawSettingsPage(canvas, setMenu, games, tab, scroll, Launcher::SettingsPageTitle(page),
+                                           padIn ? btn(Controls::A) + (page.group < 0 ? ": OPEN    " : ": CHANGE    ") + btn(Controls::B) + ": BACK"
+                                                 : std::string(page.group < 0 ? "ENTER: OPEN    ESC: BACK" : "ENTER: CHANGE    ESC: BACK"), theme);
+            }
+            else page.Draw(canvas, pageHint, theme);
+            if (raOpen)
+                raMenu.Draw(canvas, "RETROACHIEVEMENTS: LOG IN",
+                            raField == 0 ? "TYPE YOUR USER NAME, THEN ENTER" : raField == 1 ? "TYPE YOUR PASSWORD, THEN ENTER" : "ENTER: LOG IN   ESC: CANCEL",
+                            raNote);
+            if (keysOpen)
+            {
+                std::string kh = keysCapture >= 0 ? (keysKeyboard ? "ESC: LEAVE IT AS IT WAS" : "OR WAIT 5 SECONDS: AS IT WAS")
+                               : padIn ? btn(Controls::A) + ": CHANGE   " + btn(Controls::B) + ": BACK" : std::string("ENTER: CHANGE   ESC: BACK");
+                if (keysCapture < 0 && keysMenu.selected == 0) kh = "CHANGE: KEYBOARD OR CONTROLLER";
+                else if (keysCapture < 0)
+                    if (const char* h = Controls::ActionHint(keysMenu.selected - keysFirst)) kh = h;
+                keysMenu.Draw(canvas, "KEYS AND BUTTONS", kh);
+            }
+        }
+        else if (!guide && Launcher::Focus().dialog == 3 && Launcher::Glassy(canvas))
+        {
+            // (Rename: the pause menu's keyboard page over the whole screen.)
+            if (!kb.open) { kbLayer = 0; kbBuild(); }
+            Launcher::GlassBackdrop(canvas, selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr); // (the game's picture, blurred)
+            kb.Draw(canvas, Launcher::KbTitle(), padIn ? btn(Controls::A) + ": TYPE    " + btn(Controls::X) + ": DELETE    START: SAVE    " + btn(Controls::B) + ": CANCEL"
+                                          : std::string("TYPE OR CLICK THE KEYS    ENTER: SAVE    ESC: CANCEL"));
+        }
+        else
+        {
             const bool bannerOnly = (!Launcher::TilesOn() || Launcher::HandOn()) && (onSettings || onTabs || Launcher::Focus().side >= 0 || Launcher::Focus().banner);
             const int gridSelected = bannerOnly ? -1 : selected;
             const int menuGame = Launcher::Focus().popup >= 0 ? selected : -1;
@@ -4739,92 +4848,80 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             else n3dsReadyAt = 0;
         }
 #endif
-        {
-            // (FIND ARTWORK ONLINE's answer: the cover kept as the game's picture, as an imported one is.)
-            CoverArt::Answer ca;
-            if (CoverArt::Take(ca))
-            {
-                fprintf(stderr, "[cover] %s: %s\n", ca.rom.c_str(), ca.ok ? "found" : ca.error.c_str());
-                if (ca.ok)
-                {
-                    const std::string tmp = fo.settings + "/steamgriddb-cover.tmp";
-                    if (FILE* f = fopen(tmp.c_str(), "wb")) { fwrite(ca.image.data(), 1, ca.image.size(), f); fclose(f); }
-                    importPicture(ca.rom, tmp);
-                    remove(tmp.c_str());
-                    if (note == "PICTURE CHANGED") note = UiLang::F("COVER {0} OF {1} FROM STEAMGRIDDB: FIND IT AGAIN FOR ANOTHER", { std::to_string(ca.index + 1), std::to_string(ca.total) });
-                }
-                else note = ca.error;
-            }
-            // (Tests: SSR_TEST_COVER=a game code, its cover looked for once at the start.)
-            static int testCover = 0; // (tried each pass until the game is listed under that name: a hack's name comes a moment after)
-            if (const char* tc = getenv("SSR_TEST_COVER"); tc && testCover >= 0 && testCover++ < 400)
-                for (const auto& g : games)
-                    if (g.code == tc || Launcher::ShortName(g) == tc) { CoverArt::Start(g.rom, Launcher::ShortName(g), CoverArt::Key(Launcher::ConfigValue(fo.cfg, "sgdb_key"), fo.dir)); testCover = -1; break; }
-        }
-        // (Tests: SSR_TEST_BGTASK=words: a background job of that name going from the start, for a picture of the strip.)
-        if (const char* bt = getenv("SSR_TEST_BGTASK")) { static bool begun = false; if (!begun) { begun = true; BgTasks::Begin(bt); } }
         Launcher::DrawBackgroundTasks(canvas); // (BACKGROUND PROGRESS: a cover, the Theme Gallery, the cloud saves)
         Launcher::DrawSnowFlakes(canvas); // (CHRISTMAS SNOW: falling, behind whatever is drawn)
-        SDL_SetRenderDrawColor(renderer, 16, 16, 16, 255);
-        if (!texture || SDL_UpdateTexture(texture, nullptr, canvas.px.data(), canvas.w * 4) != 0 ||
-            SDL_RenderClear(renderer) != 0 || SDL_RenderCopy(renderer, texture, nullptr,
+        glassKey = animated ? std::string() : keyNow;
+        forceRedraw = false;
+        prevBgTask = bgTaskActive;
+        needPresent = true;
+        }
+        if (needPresent)
+        {
+            SDL_SetRenderDrawColor(renderer, 16, 16, 16, 255);
+            if (!texture || (needRedraw && SDL_UpdateTexture(texture, nullptr, canvas.px.data(), canvas.w * 4) != 0) ||
+                SDL_RenderClear(renderer) != 0 || SDL_RenderCopy(renderer, texture, nullptr,
 #ifdef SSR_IOS
-                                                    safeDst.w > 0 ? &safeDst : nullptr
+                                                        safeDst.w > 0 ? &safeDst : nullptr
 #else
-                                                    nullptr
+                                                        nullptr
 #endif
-                                                    ) != 0)
-        {
-            fprintf(stderr, "[launcher] drawing failed: %s\n", SDL_GetError());
-            if (renderInfo.flags & SDL_RENDERER_SOFTWARE)
+                                                        ) != 0)
             {
-                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon Fulldex", "The launcher could not draw. Restart the app. Details are in game.log.", window);
-                break;
-            }
-            // A driver can accept renderer creation but fail its first texture or draw.
-            SDL_DestroyRenderer(renderer);
-            texture = nullptr;
-            renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-            if (!renderer)
-            {
-                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon Fulldex", "The launcher could not start its graphics. Details are in game.log.", window);
-                break;
-            }
-            SDL_GetRendererInfo(renderer, &renderInfo);
-            fprintf(stderr, "[launcher] switched to software renderer\n");
-            continue;
-        }
-        if(SDL_GetTicks()-libraryDisplayCheck>=500 || libraryDisplayCheck==0)
-        {
-            libraryDisplayCheck=SDL_GetTicks();
-            const bool enabled=Launcher::ConfigValue(fo.cfg,"extra_second_artwork")=="1";
-            if(enabled&&!libraryDisplay)libraryDisplay=std::make_unique<AndroidSecondScreen>(true);
-            else if(!enabled&&libraryDisplay)libraryDisplay.reset();
-        }
-        const uint64_t libraryState=libraryDisplay?libraryDisplay->State():0;
-        if(libraryState & DsDisplayState::AcceptingFrames)
-        {
-            const Launcher::Game* g=selected>=0&&selected<(int)games.size()?&games[selected]:nullptr;
-            const std::string key=g?g->rom+std::to_string(g->favourite)+std::to_string(g->lastPlayed):"empty";
-            if(key!=libraryCardKey)
-            {
-                libraryCardKey=key;libraryCard.Clear();libraryCard.Fill(0,0,640,480,0xFF101722);
-                libraryCard.Text(18,16,"POKEMON FULLDEX",3,0xFFFFD75E);
-                if(g)
+                fprintf(stderr, "[launcher] drawing failed: %s\n", SDL_GetError());
+                if (renderInfo.flags & SDL_RENDERER_SOFTWARE)
                 {
-                    auto picture=Launcher::GamePicture(*g,320);
-                    if(picture.size()==320*320)for(int y=0;y<320;y++)for(int x=0;x<320;x++)
-                        libraryCard.px[(size_t)(y+66)*640+x+160]=picture[(size_t)y*320+x]|0xFF000000;
-                    std::string title=g->name;if(title.size()>48)title=title.substr(0,47)+".";
-                    libraryCard.Text(18,400,title,2,0xFFFFFFFF);
-                    libraryCard.Text(18,432,g->comingSoon?(g->addRom?"ADD ROM":"COMING SOON"):g->hasSave?"SAVE FOUND":"READY TO PLAY",2,0xFFB9C9DD);
-                    if(g->favourite)libraryCard.Text(500,432,"FAVOURITE",1,0xFFFFD75E);
+                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon Fulldex", "The launcher could not draw. Restart the app. Details are in game.log.", window);
+                    break;
                 }
-                else libraryCard.Text(18,100,"CHOOSE A GAME ON THE MAIN SCREEN",2,0xFFFFFFFF);
+                // A driver can accept renderer creation but fail its first texture or draw.
+                SDL_DestroyRenderer(renderer);
+                texture = nullptr;
+                forceRedraw = true;
+                renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+                if (!renderer)
+                {
+                    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Pokemon Fulldex", "The launcher could not start its graphics. Details are in game.log.", window);
+                    break;
+                }
+                SDL_GetRendererInfo(renderer, &renderInfo);
+                fprintf(stderr, "[launcher] switched to software renderer\n");
+                continue;
             }
-            libraryDisplay->Submit(libraryCard.px.data(),640,480);
+            SDL_RenderPresent(renderer);
+            needPresent = false;
         }
-        SDL_RenderPresent(renderer);
+        if (displayCfgDirty || libraryDisplayCheck == 0)
+        {
+            libraryDisplayCheck = SDL_GetTicks();
+            displayCfgDirty = false;
+            const bool enabled = Launcher::ConfigValue(fo.cfg, "extra_second_artwork") == "1";
+            if (enabled && !libraryDisplay) libraryDisplay = std::make_unique<AndroidSecondScreen>(true);
+            else if (!enabled && libraryDisplay) { libraryDisplay.reset(); libraryCardKey.clear(); }
+        }
+        const uint64_t libraryState = libraryDisplay ? libraryDisplay->State() : 0;
+        if (libraryState & DsDisplayState::AcceptingFrames)
+        {
+            const Launcher::Game* g = selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr;
+            const std::string key = g ? g->rom + std::to_string(g->favourite) + std::to_string(g->lastPlayed) : "empty";
+            if (key != libraryCardKey)
+            {
+                libraryCardKey = key; libraryCard.Clear(); libraryCard.Fill(0, 0, 640, 480, 0xFF101722);
+                libraryCard.Text(18, 16, "POKEMON FULLDEX", 3, 0xFFFFD75E);
+                if (g)
+                {
+                    auto picture = Launcher::GamePicture(*g, 320);
+                    if (picture.size() == 320 * 320) for (int y = 0; y < 320; y++) for (int x = 0; x < 320; x++)
+                        libraryCard.px[(size_t)(y + 66) * 640 + x + 160] = picture[(size_t)y * 320 + x] | 0xFF000000;
+                    std::string title = g->name; if (title.size() > 48) title = title.substr(0, 47) + ".";
+                    libraryCard.Text(18, 400, title, 2, 0xFFFFFFFF);
+                    libraryCard.Text(18, 432, g->comingSoon ? (g->addRom ? "ADD ROM" : "COMING SOON") : g->hasSave ? "SAVE FOUND" : "READY TO PLAY", 2, 0xFFB9C9DD);
+                    if (g->favourite) libraryCard.Text(500, 432, "FAVOURITE", 1, 0xFFFFD75E);
+                }
+                else libraryCard.Text(18, 100, "CHOOSE A GAME ON THE MAIN SCREEN", 2, 0xFFFFFFFF);
+                libraryDisplay->Submit(libraryCard.px.data(), 640, 480);
+            }
+        }
+        else libraryCardKey.clear();
 #ifdef SSR_IOS
         if (!loggedPresent)
         {
@@ -4971,6 +5068,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         }
     }
     if(libraryDisplay)libraryDisplay->Stop();
+    SettingsArt::ClearRowCache();
     lastTab = tab;
     SetConfigValues(fo.cfg, {{"launcher_tab2", std::to_string(tab)}});
     for (SDL_GameController* p : pads) SDL_GameControllerClose(p);

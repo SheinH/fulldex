@@ -197,7 +197,7 @@ void Worker()
         {
             std::unique_lock<std::mutex> lock(g_queueMutex);
             g_queueWake.wait(lock, [] { return g_quit || !g_requests.empty(); });
-            if (g_requests.empty()) return; // (quit, and nothing left to send)
+            if (g_quit || g_requests.empty()) return; // (quit, or nothing left to send)
             r = std::move(g_requests.front());
             g_requests.pop_front();
             g_busy = true;
@@ -540,9 +540,26 @@ void EndSession()
     const bool close = g_closeOnEnd;
     ClearGame();
     if (!close) return;
-    // (An unlock that has not gone yet is sent before the client is closed. A connection that
-    // never answers is given up after the request's own wait.)
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(40);
+    // Drop queued badge downloads immediately on exit; only pending rc_client requests (unlocks) need draining.
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        for (auto it = g_requests.begin(); it != g_requests.end(); )
+        {
+            if (!it->callback)
+            {
+                if (auto* name = static_cast<std::string*>(it->data))
+                {
+                    auto b = g_badges.find(*name);
+                    if (b != g_badges.end() && b->second.state == 1) b->second.state = 0;
+                    delete name;
+                }
+                it = g_requests.erase(it);
+            }
+            else ++it;
+        }
+    }
+    // (An unlock that has not gone yet is sent before the client is closed, bounded so exit cannot stall for 40 s.)
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     for (;;)
     {
         Pump(true);
@@ -554,6 +571,9 @@ void EndSession()
     {
         std::lock_guard<std::mutex> lock(g_queueMutex);
         g_quit = true;
+        for (auto& r : g_requests)
+            if (!r.callback && r.data) delete static_cast<std::string*>(r.data);
+        g_requests.clear();
     }
     g_queueWake.notify_all();
     if (g_worker.joinable()) g_worker.join();
@@ -561,6 +581,10 @@ void EndSession()
     {
         // (Anything still queued belongs to this client, which is about to go.)
         std::lock_guard<std::mutex> lock(g_queueMutex);
+        for (auto& r : g_requests)
+            if (!r.callback && r.data) delete static_cast<std::string*>(r.data);
+        for (auto& r : g_responses)
+            if (!r.callback && r.data) delete static_cast<std::string*>(r.data);
         g_requests.clear();
         g_responses.clear();
     }
