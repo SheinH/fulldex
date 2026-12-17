@@ -264,12 +264,15 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
 #if defined(SDK_BUILD_IOS) || defined(SDK_BUILD_ANDROID) /* FULLDEX_PAUSE */
 #include <dlfcn.h>
 #include <atomic>
+#include <stdint.h>
+#include <stdlib.h>
 typedef struct FdxMenuIn { int up, down, left, right, accept, back; int touch, tx, ty; int quit; } FdxMenuIn;
 typedef struct FdxMenuPlatform {
   void *user; void (*input)(void *, FdxMenuIn *); void (*swap)(void *); unsigned window_fbo;
@@ -327,8 +330,29 @@ static void FD_FdxEvent(const SDL_Event *e) {
 }
 // FullDex's menu wanted (libntr's menu opened): run by Render once the frame is drawn, the game's picture under it.
 static bool s_fdxWanted = false, s_fdxBroken = false;
+// The program's entry points (FullDex for iPhone's and Android's): by name where the program's names are seen (an
+// iPhone's), else as FULLDEX_NTR_PAUSE hands them over ("run,setting,lock", addresses: an Android app's library's
+// names are not seen from the game's).
+static void *s_fdxFn[3];
+static void FD_FdxFns() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  static const char *const names[3] = { "fdx_ntr_pause", "fdx_ntr_setting", "fdx_fast_lock" };
+  for (int i = 0; i < 3; i++) s_fdxFn[i] = dlsym(RTLD_DEFAULT, names[i]);
+  if (const char *e = getenv("FULLDEX_NTR_PAUSE")) {
+    for (int i = 0; i < 3 && *e; i++) {
+      char *end = nullptr;
+      const unsigned long long a = strtoull(e, &end, 16);
+      if (!s_fdxFn[i] && a) s_fdxFn[i] = (void *)(uintptr_t)a;
+      if (!end || *end != ',') break;
+      e = end + 1;
+    }
+  }
+}
 static bool FD_FullDexWanted() {
-  static void *run = dlsym(RTLD_DEFAULT, "fdx_ntr_pause");
+  FD_FdxFns();
+  void *run = s_fdxFn[0];
   if (!run || s_fdxBroken || getenv("FULLDEX_NTR_MENU")) return false;
   s_fdxWanted = true;
   return true;
@@ -338,9 +362,10 @@ static bool FD_FullDexMenu() {
   typedef int (*RunFn)(int, int, const FdxMenuPlatform *, void *(*)(const char *));
   typedef int (*IntFn)(const char *);
   typedef int (*LockFn)(int);
-  static RunFn run = (RunFn)dlsym(RTLD_DEFAULT, "fdx_ntr_pause");
-  static IntFn setting = (IntFn)dlsym(RTLD_DEFAULT, "fdx_ntr_setting");
-  static LockFn lock = (LockFn)dlsym(RTLD_DEFAULT, "fdx_fast_lock");
+  FD_FdxFns();
+  RunFn run = (RunFn)s_fdxFn[0];
+  IntFn setting = (IntFn)s_fdxFn[1];
+  LockFn lock = (LockFn)s_fdxFn[2];
   if (!run || getenv("FULLDEX_NTR_MENU")) return false;
   SDL_Window *win = SIM::GUI::FdWindow();
   int w = 0, h = 0;
