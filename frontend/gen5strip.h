@@ -440,10 +440,12 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
     std::vector<Slot> slots;
     int rows = 0;
     auto at = [&](int x, int y) { return px[y * 256 + x] & 0xFFFFFF; };
-    // Only while the bar has its cross (x 229-242, rows 174-185) over its plain colour: the game puts the
-    // bar away first as the menu closes, two frames before the buttons slide off, their icons left behind
-    // in a frame between (drawn, the icons were on the wrong buttons).
-    const bool up = px && at(235, 180) != at(0, 180) && at(220, 180) == at(0, 180);
+    // Only while the bar has its cross (x 229-242, rows 174-185) over its plain colour, and its shading
+    // (lighter on row 170 than on row 180): the game puts the bar away first as the menu closes, flat for a
+    // frame (its cross still on it; drawn, the bar went flat under the menu) and then gone, two frames before
+    // the buttons slide off, their icons left behind in a frame between (drawn, the icons were on the wrong
+    // buttons).
+    const bool up = px && at(235, 180) != at(0, 180) && at(220, 180) == at(0, 180) && at(0, 170) != at(0, 180);
     for (int row = 0; row < 3 && up; row++)
         for (int col = 0; col < 2; col++)
         {
