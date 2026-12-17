@@ -35,6 +35,12 @@
 extern "C" int eidos_fulldex_start(void* window, const char* game_lib, const char* dir, const char* rom, const char* save,
                                    const char* lang, const char* log);
 
+#if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_BW)
+// (the native DS kit's host: FullDex's pause menu for libntr's games; weak, for a kit without it)
+extern "C" int fdx_ntr_pause(int, int, const void*, void* (*)(const char*)) __attribute__((weak));
+extern "C" int fdx_ntr_setting(const char*) __attribute__((weak));
+extern "C" int fdx_fast_lock(int) __attribute__((weak));
+#endif
 namespace NativeIos
 {
 // (n3ds_setup.h's, which is the PC's: one framework per game, whatever the ROM's language)
@@ -223,6 +229,17 @@ inline bool PlayNtr(const std::string& dir, const std::string& lib, const Launch
     setenv("FULLDEX_SAVE", save.c_str(), 1);
     setenv("FULLDEX_LANG", lang, 1);
     setenv("FULLDEX_TITLE", g.name.c_str(), 1);
+#if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_BW)
+    // FullDex's own pause menu for the game (the native DS kit's host: libntr's sim_gui.cpp takes these addresses,
+    // as an Android app's library's names are not seen from the game's)
+    if (&fdx_ntr_pause && &fdx_ntr_setting && &fdx_fast_lock)
+    {
+        char fns[96];
+        snprintf(fns, sizeof fns, "%llx,%llx,%llx", (unsigned long long)(uintptr_t)&fdx_ntr_pause,
+                 (unsigned long long)(uintptr_t)&fdx_ntr_setting, (unsigned long long)(uintptr_t)&fdx_fast_lock);
+        setenv("FULLDEX_NTR_PAUSE", fns, 1);
+    }
+#endif
     if (chdir(dir.c_str()) != 0) { fprintf(stderr, "[native] %s: no folder %s\n", g.name.c_str(), dir.c_str()); return false; }
     fprintf(stderr, "[native] %s: playing with %s\n", g.name.c_str(), lib.c_str());
     fflush(stderr);
