@@ -1,6 +1,6 @@
 diff -ruN a/exports.txt b/exports.txt
 --- a/exports.txt	2026-12-09 09:29:51.000000000 +0000
-+++ b/exports.txt	2026-12-17 00:13:09.375854929 +0000
++++ b/exports.txt	2026-12-17 00:44:40.694841832 +0000
 @@ -6,3 +6,6 @@
  _wasm_rt_*
  _fdx_watch_hit
@@ -10,7 +10,7 @@ diff -ruN a/exports.txt b/exports.txt
 +_fdx_fast_lock
 diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
 --- a/host/fdx_menu.cpp	2026-12-07 22:22:20.000000000 +0000
-+++ b/host/fdx_menu.cpp	2026-12-17 00:13:09.373817866 +0000
++++ b/host/fdx_menu.cpp	2026-12-17 00:44:40.692556067 +0000
 @@ -19,6 +19,15 @@
  
  extern std::atomic<bool> g_pauseReady;
@@ -76,7 +76,7 @@ diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
 +}
 diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
 --- a/host/fdx_native.cpp	2026-12-08 13:08:46.000000000 +0000
-+++ b/host/fdx_native.cpp	2026-12-17 00:13:09.374306041 +0000
++++ b/host/fdx_native.cpp	2026-12-17 00:44:40.692788549 +0000
 @@ -201,5 +201,9 @@
      }
  }
@@ -90,8 +90,17 @@ diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
  #endif
 diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
 --- a/host/fdx_pause/fdx_pause.cpp	2026-12-16 23:26:12.752545422 +0000
-+++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 00:13:09.375764038 +0000
-@@ -85,6 +85,7 @@
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 00:44:40.695444238 +0000
+@@ -79,12 +79,16 @@
+ #include "fdx_pause_env.h"
+ 
+ #include "fdx_pause.h"
++#if defined(__APPLE__)
++#include <TargetConditionals.h>
++#endif
+ #ifndef SSR_RA_VERSION
+ #define SSR_RA_VERSION FULLDEX_VERSION
+ #endif
  
  // The menu's calls, each run inside FullDex's code (its statics) by FdxPause's command.
  static FdxPauseIo* io = nullptr;
@@ -99,7 +108,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
  static bool g_ready = false;
  
  // Main RAM as one block, for what FullDex reads straight from melonDS's (nds->MainRAM): copied from
-@@ -144,10 +145,18 @@
+@@ -144,15 +148,28 @@
              M_ZOOM, M_ZOOM_TEXT, M_LAYOUT,
              M_LARGE, M_FULLSCREEN, M_LIVE_GLASS, M_CONTROLS, M_SHORTCUTS, M_WIDELINES, M_AUTODETAIL, M_WIDEGPU,
              M_GPU3D, M_EMULATION, M_FFLOWRES, M_SECOND_SCREEN, M_TOUCHLAYOUT, M_DIAGNOSTICS };
@@ -118,7 +127,27 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
          };
          if (cmd == FDX_PAUSE_STEP || cmd == FDX_PAUSE_DRAW) grey();
      }
-@@ -552,7 +561,7 @@
+     if (cmd == FDX_PAUSE_OPEN)
+     {
++#if defined(__ANDROID__) || (defined(__APPLE__) && defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
++        // (a phone's: a finger's hints first, as its on-screen buttons opened the menu)
++        static bool firstOpen = true;
++        if (firstOpen) { firstOpen = false; touchPadUsed = true; }
++#endif
+         // As FullDex's toggleMenu: the menu open on its tiles, over the game blurred.
+         // (FULLDEX_PERF_LOG: its parts' times)
+         static const bool perfOpen = getenv("FULLDEX_PERF_LOG") != nullptr;
+@@ -199,6 +216,9 @@
+     if (cmd == FDX_PAUSE_STEP)
+     {
+         Achievements::Pump(true);
++        // (the hints as the last input was: a finger's, or the keys' and controller's)
++        if (io->tap) touchPadUsed = true;
++        else if (nav.up || nav.down || nav.left || nav.right || nav.accept || nav.back) touchPadUsed = false;
+         if (io->tap)
+         {
+             if (getenv("FDX_PAUSE_DEBUG"))
+@@ -552,7 +572,7 @@
      }
      // RetroAchievements (main.cpp): the game found from the ROM itself, its memory the native game's.
      const std::string romFingerprint = Achievements::Available() ? Achievements::Fingerprint(rom) : std::string();
@@ -127,7 +156,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
      {
          const size_t cs = opt.config.find_last_of("/\\");
          Achievements::SetBadgeFolder((cs == std::string::npos ? std::string(".") : opt.config.substr(0, cs)) + "/ra-badges");
-@@ -577,7 +586,7 @@
+@@ -577,7 +597,7 @@
          autoStatePath = AutoState::Path(quickState, CRC32(probe.data(), (int)probe.size()), rom.size());
      }
      // RESUME ON START: the automatic state put back at the game's first safe point
@@ -136,7 +165,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
      {
          uint32_t f = 0;
          if (ReadSnapshot(*nds, autoStatePath, &f, nullptr)) autoStateNote = "AUTO STATE RESUMED - IN-GAME SAVE KEPT";
-@@ -600,7 +609,7 @@
+@@ -600,7 +620,7 @@
          companionProfile.gen5Battle = black.gen5Battle;
      }
      companionMetadata.Load(rom, gameCode, companionProfile);
@@ -147,7 +176,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
      fprintf(stderr, "[fdx-pause] %s: companion %s\n", gameCode.c_str(), companionProfile.supported ? "on" : "off");
 diff -ruN a/host/sdl.c b/host/sdl.c
 --- a/host/sdl.c	2026-12-16 23:26:12.756499207 +0000
-+++ b/host/sdl.c	2026-12-17 00:13:09.374191390 +0000
++++ b/host/sdl.c	2026-12-17 00:44:40.692711688 +0000
 @@ -1399,8 +1399,10 @@
  }
  
