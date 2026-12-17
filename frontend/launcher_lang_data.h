@@ -998,6 +998,9 @@ Play (Emulator)	Spielen (Emulator)
 Delete Native Build	Native Version löschen
 Delete {}'s Native Build?	Native Version von {} löschen?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex spielt {} wieder im Emulator, wie vor dem Erstellen. Dein Spielstand bleibt. Mit „Auf diesen PC“ kannst du es jederzeit neu erstellen.
+THE PATCH IS TOO LARGE	DER PATCH IST ZU GROSS
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	KEINE IHRER ROMS IST DER DUMP, FÜR DEN DIESER PATCH ERSTELLT WURDE
+Patch: {}	PATCH: {}
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -1996,6 +1999,9 @@ Play (Emulator)	Jugar (emulador)
 Delete Native Build	Borrar versión nativa
 Delete {}'s Native Build?	¿Borrar la versión nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex vuelve a jugar a {} en el emulador, como antes de crearlo. Tu partida se conserva. Poner en este PC lo vuelve a crear cuando quieras.
+THE PATCH IS TOO LARGE	EL PARCHE ES DEMASIADO GRANDE
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NINGUNA DE TUS ROMS ES EL VOLCADO PARA EL QUE SE HIZO ESTE PARCHE
+Patch: {}	PARCHE: {}
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -2994,6 +3000,9 @@ Play (Emulator)	Jouer (émulateur)
 Delete Native Build	Supprimer la version native
 Delete {}'s Native Build?	Supprimer la version native de {} ?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex rejoue à {} dans l'émulateur, comme avant sa compilation. Votre sauvegarde est conservée. Mettre sur ce PC le recompile quand vous voulez.
+THE PATCH IS TOO LARGE	LE PATCH EST TROP VOLUMINEUX
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	AUCUNE DE VOS ROMS N'EST LE DUMP POUR LEQUEL CE PATCH A ÉTÉ CRÉÉ
+Patch: {}	PATCH : {}
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -3992,6 +4001,9 @@ Play (Emulator)	Gioca (emulatore)
 Delete Native Build	Elimina versione nativa
 Delete {}'s Native Build?	Eliminare la versione nativa di {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex torna a giocare a {} nell'emulatore, come prima della compilazione. Il salvataggio resta. Metti su questo PC lo ricompila quando vuoi.
+THE PATCH IS TOO LARGE	LA PATCH È TROPPO GRANDE
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NESSUNA DELLE TUE ROM È IL DUMP PER CUI È STATA FATTA QUESTA PATCH
+Patch: {}	PATCH: {}
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -4990,6 +5002,9 @@ Play (Emulator)	プレイ（エミュレーター）
 Delete Native Build	ネイティブ版を削除
 Delete {}'s Native Build?	{} のネイティブ版を削除しますか？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex は {} をビルド前と同じくエミュレーターでプレイするように戻ります。セーブデータは残ります。「このPCに入れる」でいつでも再ビルドできます。
+THE PATCH IS TOO LARGE	パッチが大きすぎます
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	このパッチの元になったダンプがROMの中にありません
+Patch: {}	パッチ: {}
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -5988,6 +6003,9 @@ Play (Emulator)	플레이 (에뮬레이터)
 Delete Native Build	네이티브 버전 삭제
 Delete {}'s Native Build?	{}의 네이티브 버전을 삭제할까요?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex가 빌드하기 전처럼 {}을(를) 에뮬레이터로 플레이합니다. 세이브는 그대로 남습니다. '이 PC에 넣기'로 언제든 다시 빌드할 수 있습니다.
+THE PATCH IS TOO LARGE	패치가 너무 큽니다
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	이 패치를 만든 원본 덤프가 ROM 중에 없습니다
+Patch: {}	패치: {}
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -6971,6 +6989,9 @@ Play (Emulator)	Jogar (emulador)
 Delete Native Build	Apagar versão nativa
 Delete {}'s Native Build?	Apagar a versão nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	O FullDex volta a jogar {} no emulador, como antes de ser compilado. Seu save continua. Colocar neste PC compila de novo quando quiser.
+THE PATCH IS TOO LARGE	O PATCH É GRANDE DEMAIS
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NENHUMA DAS SUAS ROMS É O DUMP PARA O QUAL ESTE PATCH FOI FEITO
+Patch: {}	PATCH: {}
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -7969,6 +7990,9 @@ Play (Emulator)	开始游戏（模拟器）
 Delete Native Build	删除原生版本
 Delete {}'s Native Build?	删除 {} 的原生版本？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex 会像构建前一样用模拟器游玩 {}。存档会保留。随时可以用“放到这台电脑上”重新构建。
+THE PATCH IS TOO LARGE	补丁过大
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	你的 ROM 中没有此补丁所对应的转储
+Patch: {}	补丁: {}
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {

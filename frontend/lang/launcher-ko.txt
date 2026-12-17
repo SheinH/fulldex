@@ -995,3 +995,6 @@ Play (Emulator)	플레이 (에뮬레이터)
 Delete Native Build	네이티브 버전 삭제
 Delete {}'s Native Build?	{}의 네이티브 버전을 삭제할까요?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex가 빌드하기 전처럼 {}을(를) 에뮬레이터로 플레이합니다. 세이브는 그대로 남습니다. '이 PC에 넣기'로 언제든 다시 빌드할 수 있습니다.
+THE PATCH IS TOO LARGE	패치가 너무 큽니다
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	이 패치를 만든 원본 덤프가 ROM 중에 없습니다
+Patch: {}	패치: {}

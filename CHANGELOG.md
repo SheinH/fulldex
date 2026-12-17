@@ -1,10 +1,6 @@
 # Changelog
 
 
-## Unreleased
-
-- **Pokémon Boundless Black 2's xdelta makes its hack.** A patch is read up to 256 MiB (a window's own cap): a hack that rewrites most of its ROM, as Boundless Black 2 does, is mostly new data in its patch, and its 73 MiB was turned away as "CAN'T READ THE PATCH" by the 64 MiB cap. Put `boundless-black-2-v1.1.0.xdelta` beside your clean Black 2 (USA, Europe) ROM as usual. The patch needs the exact dump it was made for (No-Intro's, CRC-32 `D4427FD1`): an older dump whose DSi area was read wrong (a 2012 frieNDS Black 2 among them) is turned away, and the list now says NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR instead of claiming no ROM was added. A patch over 256 MiB says THE PATCH IS TOO LARGE instead of CAN'T READ THE PATCH.
-
 ## FullDex 1.9.3 (15 December 2026)
 
 - **Native DS Builder:** The launcher automatically downloads the repaired tools when building a game. Fixes Windows and Linux builds for this PC and for Switch.
@@ -82,6 +78,7 @@
 - **3DS games on PC: FPS COUNTER and SMOOTH SCALING shared** with the DS and GBA games, both ways.
 - **The Hub's Pokédex: which saves it counts (Show and View), an entry for each Pokémon, and each region counted, with tiles, completion bars and region cards** (ideas from #169 by Coolman4128).
 - **Pause menu: the buttons' hint is the same size on every page** (DS and GBA).
+- **Pokémon Boundless Black 2's xdelta makes its hack.** A patch is read up to 256 MiB (a window's own cap): a hack that rewrites most of its ROM, as Boundless Black 2 does, is mostly new data in its patch, and its 73 MiB was turned away as "CAN'T READ THE PATCH" by the 64 MiB cap. Put `boundless-black-2-v1.1.0.xdelta` beside your clean Black 2 (USA, Europe) ROM as usual. The patch needs the exact dump it was made for (No-Intro's, CRC-32 `D4427FD1`): an older dump whose DSi area was read wrong (a 2012 frieNDS Black 2 among them) is turned away, and the list now says NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR instead of claiming no ROM was added. A patch over 256 MiB says THE PATCH IS TOO LARGE instead of CAN'T READ THE PATCH. Its messages are in every language.
 
 ## FullDex 1.9 (8 December 2026)
 
