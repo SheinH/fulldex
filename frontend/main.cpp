@@ -3771,7 +3771,6 @@ int main(int argc, char** argv)
         int battleYesNoPoll = -1;
         int setupSingle = -1, setupDouble = -1, setupTriple = -1, setupRotation = -1;
         std::vector<int> setupOther; // the other kinds of battle (multi, link), where named
-        int fieldmap = -1;           // the overworld, every frame
         int save = -1, saveWrite = -1;
         int saveCrc = -1;            // the save's checksums, worked out before it is written
         std::vector<int> levelUpWin; // the level-up window in a battle (BtlvCore_Wait*LevelUp*)
@@ -3845,7 +3844,6 @@ int main(int argc, char** argv)
         for (const char* f : { "BtlMain_SetupAloneMulti", "BtlMain_SetupCommSingle", "BtlMain_SetupCommDouble",
                                "BtlMain_SetupCommTriple", "BtlMain_SetupCommRotation" })
             bw2.setupOther.push_back(bw2Find(f));
-        bw2.fieldmap = bw2Find("FieldmapProc_Update");
         bw2.save = bw2Find("EventSave_Callback");       // SAVE from the X menu, until it is done
         // Waits for the save memory: while the game writes its save it does nothing else, for
         // over a second, not even the overworld (see the save layout).
@@ -5040,7 +5038,8 @@ int main(int argc, char** argv)
                 uint32_t* px = const_cast<uint32_t*>(screens[0].pixels);
                 for (int y = 0; y < 192; y++) { px[y * 256] = px[y * 256 + 1]; px[y * 256 + 255] = px[y * 256 + 254]; }
             }
-            if (getenv("SSR_LAYER_HIST") && frame % 60 == 0 && screens && screens[0].flags)
+            static const bool layerHist = getenv("SSR_LAYER_HIST") != nullptr;
+            if (layerHist && frame % 60 == 0 && screens && screens[0].flags)
             {
                 int n[16] = {}, edge[16] = {};
                 for (int i = 0; i < 256 * 192; i++) { const int c = LayerClass(screens[0].flags[i]) & 15; n[c]++; if ((i & 255) < 8 || (i & 255) > 247) edge[c]++; }
@@ -5164,7 +5163,7 @@ int main(int argc, char** argv)
             // A setup from before the overworld last ran was an earlier battle's: this one started
             // some other way (Black and White's multi battles, with a partner, have no named setup)
             // and is told by its boxes below, not taken for the last battle's kind (GitHub #112).
-            if (kind && funcWatch.LastFrame(bw2.fieldmap) > seen) kind = 0;
+            if (kind && funcWatch.LastFrame(bw2.field) > seen) kind = 0;
             if (!kind && screens && screens[0].flags)
                 // Not seen: told by its boxes (a single battle has one at each of their places).
                 kind = Gen5Strip::BattleKindByBoxes(screens[0].flags);
@@ -5637,10 +5636,6 @@ int main(int argc, char** argv)
             sc.redrawUnscroll[0] = 2;     // the list whole, also when the game has scrolled it
             sc.redrawSkip[1] = 1 << 2;   // the cards without the stripes (BG2)
         }
-        else if (funcWatch.Ran(bw2.nameEntry, 2))
-            // The keyboard, below the question it answers ("Your name?", in the message box at
-            // the bottom of the other screen).
-            sc = Stack("naming", { Crop(0, 0, 144, 256, 48), Crop(1, 0, 0, 256, 192) }, false, viewWidth);
         else if (funcWatch.Ran(bw2.intro, boundlessPresentation ? 16 : 2))
         {
             // A new game's introduction: everything (the professor, the questions, the choice
@@ -6428,35 +6423,58 @@ int main(int argc, char** argv)
                 std::vector<std::pair<int, uint32_t>> ruling;
                 {
                     // Sampled from the empty area between the picture and the description.
-                    std::map<uint32_t, int> count;
+                    // Flat open-addressed histogram (18 * 92 = 1656 pixels max) instead of std::map.
+                    static constexpr int TabMask = 4095;
+                    uint32_t tabKey[TabMask + 1];
+                    int tabVal[TabMask + 1] = {};
+                    uint16_t used[18 * 92];
+                    int nUsed = 0;
                     for (int y = 113; y < 131; y++)
-                        for (int x = 4; x < 96; x++) count[screens[0].pixels[y * 256 + x] & 0xFFFFFF]++;
-                    int best = 0;
-                    for (auto& c : count)
-                        if (c.second > best)
+                        for (int x = 4; x < 96; x++)
                         {
-                            best = c.second;
-                            paper = c.first;
+                            const uint32_t c = screens[0].pixels[y * 256 + x] & 0xFFFFFF;
+                            int h = (int)((c * 2654435761u) >> 20) & TabMask;
+                            while (tabVal[h] && tabKey[h] != c) h = (h + 1) & TabMask;
+                            if (!tabVal[h]) { tabKey[h] = c; used[nUsed++] = (uint16_t)h; }
+                            tabVal[h]++;
                         }
+                    int best = 0;
+                    for (int i = 0; i < nUsed; i++)
+                    {
+                        const uint32_t col = tabKey[used[i]];
+                        const int n = tabVal[used[i]];
+                        if (n > best || (n == best && col < paper))
+                        {
+                            best = n;
+                            paper = col;
+                        }
+                    }
                     uint32_t line = paper;
                     int lineCount = 0;
-                    for (auto& c : count)
-                        if (c.first != paper && c.second > lineCount)
+                    for (int i = 0; i < nUsed; i++)
+                    {
+                        const uint32_t col = tabKey[used[i]];
+                        const int n = tabVal[used[i]];
+                        if (col != paper && (n > lineCount || (n == lineCount && col < line)))
                         {
-                            lineCount = c.second;
-                            line = c.first;
+                            lineCount = n;
+                            line = col;
                         }
+                    }
                     // The ruling also has lighter greys where lines cross; those are between
                     // the line colour and the paper, and losing one inside a picture would
                     // hardly show.
-                    count.clear();
+                    const uint32_t lo = line & 0xFF, hi = paper & 0xFF;
+                    int greyCount[256] = {};
                     for (int y = 24; y < 126; y++)
-                        for (int x = 4; x < 100; x++) count[screens[0].pixels[y * 256 + x] & 0xFFFFFF]++;
-                    for (auto& c : count)
-                    {
-                        uint32_t r = (c.first >> 16) & 0xFF, g = (c.first >> 8) & 0xFF, bl = c.first & 0xFF;
-                        if (r == g && g == bl && r > (line & 0xFF) && r < (paper & 0xFF)) ruling.push_back({ -c.second, c.first });
-                    }
+                        for (int x = 4; x < 100; x++)
+                        {
+                            const uint32_t c = screens[0].pixels[y * 256 + x] & 0xFFFFFF;
+                            const uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, bl = c & 0xFF;
+                            if (r == g && g == bl && r > lo && r < hi) greyCount[r]++;
+                        }
+                    for (uint32_t v = lo + 1; v < hi; v++)
+                        if (greyCount[v]) ruling.push_back({ -greyCount[v], (v << 16) | (v << 8) | v });
                     std::sort(ruling.begin(), ruling.end());
                     if (ruling.size() > 3) ruling.resize(3);
                     if (line != paper) ruling.push_back({ 0, line });
@@ -6663,17 +6681,19 @@ int main(int argc, char** argv)
                 const float ease = slide * slide * (3 - 2 * slide);
                 const float picX = L * ease;
                 sc.items[0].dx = picX;
-                for (float x = picX - 2; x > L - 2; x -= 2)
+                if (picX > L)
                 {
                     Element strip = Crop(0, 0, 0, 2, 192);
-                    strip.dx = x;
+                    strip.dx = L;
+                    strip.stretchX = (picX - L) / 2.0f;
                     strip.crisp = true;
                     sc.items.push_back(strip);
                 }
-                for (float x = picX + 256; x < R; x += 2)
+                if (picX + 256 < R)
                 {
                     Element strip = Crop(0, 0, 0, 2, 192);
-                    strip.dx = x;
+                    strip.dx = picX + 256;
+                    strip.stretchX = (R - (picX + 256)) / 2.0f;
                     strip.crisp = true;
                     sc.items.push_back(strip);
                 }
@@ -7300,7 +7320,8 @@ int main(int argc, char** argv)
         if(!opt.noSave && !nuzlocke.Observe(companionSnapshot))nuzlockeWriteFailed=true;
         if(!opt.noSave && !shinyHunt.Observe(companionSnapshot))shinyHuntWriteFailed=true;
         static int companionDiagnosticLive=-1;
-        if(getenv("SSR_COMPANION_DIAGNOSTICS") && (companionDiagnosticReady!=(int)companionSnapshot.ready || companionDiagnosticCount!=(int)companionSnapshot.party.size() || companionDiagnosticLive!=(int)companionSnapshot.locationLive))
+        static const bool companionDiagnostics=getenv("SSR_COMPANION_DIAGNOSTICS")!=nullptr;
+        if(companionDiagnostics && (companionDiagnosticReady!=(int)companionSnapshot.ready || companionDiagnosticCount!=(int)companionSnapshot.party.size() || companionDiagnosticLive!=(int)companionSnapshot.locationLive))
         {
             companionDiagnosticReady=companionSnapshot.ready;companionDiagnosticCount=(int)companionSnapshot.party.size();companionDiagnosticLive=(int)companionSnapshot.locationLive;
             fprintf(stderr,"[companion] ready=%d party=%zu invalid=%d bag=%zu dex=%d map=%d (%s) money=%lld badges=%d live=%d battlers=%zu first=%s Lv%d %s\n",companionDiagnosticReady,companionSnapshot.party.size(),companionSnapshot.invalidSlots,companionSnapshot.items.size(),companionSnapshot.dexReady,
@@ -11454,6 +11475,7 @@ int main(int argc, char** argv)
         // fast forwarding.)
         void Keep(bool severalFrames)
         {
+            if (!merged) return;
             for (int i = 0; i < 2; i++)
             {
                 ScreenImage& sc = screens[i];
@@ -11805,6 +11827,12 @@ int main(int argc, char** argv)
         else if (DsDisplayState::Mode(secondDisplay.State()) == 2 && j.bot)
         {
             // (DS SPLIT: the touch screen or the Companion Window, the bar with the button to swap them under it.)
+            static int splitSubmittedFor = -1;
+            static uint64_t splitLastState = 0;
+            static std::vector<uint32_t> splitLastBot;
+            const uint64_t curState = secondDisplay.State();
+            const bool stateChanged = curState != splitLastState || splitSubmittedFor != (int)splitCompanion;
+            bool splitDirty = stateChanged;
             splitPx.resize((size_t)SPLIT_W * (SPLIT_H + SPLIT_BAR));
             if (splitCompanion)
             {
@@ -11818,16 +11846,27 @@ int main(int argc, char** argv)
                     Glass::Backdrop(splitCanvas);
                     CompanionWindow(splitCanvas, liveView, liveTab, splitTabRects, nullptr, true);
                     splitDrawnVersion = liveViewVersion; splitDrawnTab = liveTab;
+                    splitDirty = true;
                 }
-                for (size_t i = 0; i < splitCanvas.px.size(); i++) splitPx[i] = splitCanvas.px[i] | 0xFF000000u;
+                if (splitDirty)
+                    for (size_t i = 0; i < splitCanvas.px.size(); i++) splitPx[i] = splitCanvas.px[i] | 0xFF000000u;
             }
             else
-                for (int y = 0; y < SPLIT_H; y++)
+            {
+                if (splitLastBot.size() != 256 * 192 || memcmp(splitLastBot.data(), j.bot, 256 * 192 * 4) != 0)
                 {
-                    const uint32_t* s = j.bot + (size_t)(y / 3) * 256;
-                    uint32_t* d = &splitPx[(size_t)y * SPLIT_W];
-                    for (int x = 0; x < SPLIT_W; x++) d[x] = s[x / 3] | 0xFF000000u;
+                    splitLastBot.assign(j.bot, j.bot + 256 * 192);
+                    splitDirty = true;
                 }
+                if (splitDirty)
+                    for (int y = 0; y < SPLIT_H; y++)
+                    {
+                        const uint32_t* s = j.bot + (size_t)(y / 3) * 256;
+                        uint32_t* d = &splitPx[(size_t)y * SPLIT_W];
+                        for (int x = 0; x < SPLIT_W; x++) d[x] = s[x / 3] | 0xFF000000u;
+                    }
+            }
+            bool barDirty = stateChanged;
             if (splitBarFor != (int)splitCompanion || splitBar.w != SPLIT_W)
             {
                 // (The bar: one button, COMPANION under the touch screen, TOUCH SCREEN under the window.)
@@ -11840,9 +11879,16 @@ int main(int argc, char** argv)
                 Glass::Round(splitBar, bx, by, bw, bh, bh * 0.5f, 0x1AFFFFFF, 0x40FFFFFF, 1.5f);
                 Glass::DrawIcon(splitBar, splitCompanion ? Glass::I_SCREENS : Glass::I_PEOPLE, bx + 38.0f, by + bh * 0.5f, 13.0f, Menu::GlassText);
                 SettingsArt::T(splitBar, bx + 66, by + bh / 2 + 9, label, ts, Menu::GlassText, true);
+                barDirty = true;
             }
-            for (size_t i = 0; i < splitBar.px.size(); i++) splitPx[(size_t)SPLIT_W * SPLIT_H + i] = splitBar.px[i] | 0xFF000000u;
-            secondDisplay.Submit(splitPx.data(), SPLIT_W, SPLIT_H + SPLIT_BAR);
+            if (splitDirty || barDirty)
+            {
+                if (barDirty)
+                    for (size_t i = 0; i < splitBar.px.size(); i++) splitPx[(size_t)SPLIT_W * SPLIT_H + i] = splitBar.px[i] | 0xFF000000u;
+                secondDisplay.Submit(splitPx.data(), SPLIT_W, SPLIT_H + SPLIT_BAR);
+                splitSubmittedFor = (int)splitCompanion;
+                splitLastState = curState;
+            }
         }
         else secondDisplay.Submit(DsDisplayState::Swapped(secondDisplay.State()) ? j.top : j.bot);
         // (The widened battle picture, from what was grabbed after the frame: made here, beside
@@ -11860,7 +11906,11 @@ int main(int argc, char** argv)
             // uses the compositor of the headless tests instead, for comparing the two.
             if (!cpuCompose)
             {
-                if (!gpuCompose) gpuCompose = new GpuCompositor(renderer);
+                if (!gpuCompose)
+                {
+                    gpuCompose = new GpuCompositor(renderer);
+                    gpuCompose->Profile = SsrProf::On || perfOn;
+                }
                 gpuCompose->Draw(j.scene, j.screens, j.outW, j.outH, cfg.smooth, &j.wide);
                 // (ASPECT RATIO: black beside the view.)
                 int ax0, ax1;
@@ -12321,7 +12371,7 @@ int main(int argc, char** argv)
         if (!aheadCount) return false;
         uint64_t t = SDL_GetPerformanceCounter();
         if (!now && t < nextTick) return false;
-        const uint64_t ft = (uint64_t)(paceTime * perfFreq);
+        const uint64_t ft = (uint64_t)(paceTime * ffRefreshes * perfFreq);
         if (t > nextTick + perfFreq / 500) aheadLate++; // (over 2 ms after its time)
         aheadShown++;
         DrawJob& j = aheadJobs[aheadHead];
@@ -12355,10 +12405,6 @@ int main(int argc, char** argv)
         return t < nextTick ? (double)(nextTick - t) / perfFreq : 0.0;
     };
 
-    std::vector<uint32_t> heldWorldPx;
-    WideImage heldWorld;
-    int heldCount = 0;
-    uint32_t heldFrame = 0, narrowFrame = 0;
     while (running && !Host::StopRequested)
     {
         ffPictureTimed = false; // (frames run with no picture after them: not a picture's measure)
@@ -15471,15 +15517,44 @@ int main(int argc, char** argv)
                 static std::vector<uint32_t> besidePx;
                 const ScreenImage topImage = { nds->GPU.Framebuffer[nds->GPU.FrontBuffer][singleView() ? 1 : 0].get(),
                     static_cast<GPU2D::SoftRenderer&>(nds->GPU.GetRenderer2D()).LayerFlags[0] };
+#if defined(__ANDROID__) && defined(SSR_GPU3D)
+                if (WideZc && wideImage.zcStale && topImage.flags)
+                {
+                    const u32 disp = nds->GPU.GPU2D_A.DispCnt;
+                    const int dmode = disp & 7;
+                    if (dmode <= 1 && ((disp >> 16) & 3) == 1 && !(disp & 0x80))
+                    {
+                        int edgeRows[4] = {};
+                        for (int y = 0; y < 192; y++)
+                            for (int side = 0; side < 2; side++)
+                            {
+                                const uint8_t c = LayerClass(topImage.flags[y * 256 + (side ? 255 : 0)]);
+                                for (int b = 0; b < 4; b++)
+                                    if (c == (1 << b)) edgeRows[b]++;
+                            }
+                        bool maybeBeside = false;
+                        for (int b = 0; b < 4; b++)
+                            if ((disp & (0x100 << b)) && !(b == 0 && (disp & 8)) && !(b == 3 && dmode == 1) && edgeRows[b] >= 128)
+                                maybeBeside = true;
+                        if (maybeBeside && WideZc->EnsurePixels(renderer, wideImage.pixels, wideImage.w, wideImage.h))
+                            wideImage.zcStale = false;
+                    }
+                }
+#endif
                 if (const uint8_t layers = Bw2WideBg::Build(*nds, topImage, wideImage, MergedMakeView(outW, outH).width, besidePx))
                 {
                     wideImage.pixels = besidePx.data();
                     wideImage.serial = 0;
+                    wideImage.zcTex = nullptr;
+                    wideImage.zcSlot = -1;
+                    wideImage.zcStale = false;
                     scene.besideBg = layers;
                 }
             }
             static std::vector<uint32_t> heldWorldPx;
             static WideImage heldWorld;
+            static uint32_t heldCopySerial = 0;
+            static int heldCopyW = 0, heldCopyH = 0;
             static int heldCount = 0;
             static uint32_t heldFrame = 0, narrowFrame = 0;
             auto drawnAtEdges = [&]() {
@@ -15501,11 +15576,12 @@ int main(int argc, char** argv)
             const bool bg2 = (u.DispCnt & 0x0400) && ((dmode == 5 && (u.BGCnt[2] & 0x80)) || dmode == 6);
             const bool liveOver = funcWatchOn && scene.wide && topUnitOf() == 0 && (u.DispCnt & 0x0108) == 0x0108 && (bg3 || bg2) &&
                 (u.BGCnt[0] & 3) <= (u.BGCnt[bg3 ? 3 : 2] & 3);
+            const bool inBattleScene = scene.name && !strncmp(scene.name, "battle", 6);
             // (Not again until half a second after a still picture: a trainer's cut-in flashes white for a quarter of a
             // second between its pictures, the 3D white across the view, which was held instead of the room. Nor while
             // the 3D is in front of such a picture: that 3D is the cut-in's or the badge's, not the world, and the
-            // badge's case was held instead of the field.)
-            if (scene.wide && !scene.narrow && wideImage.pixels && !wideImage.placed && !wideImage.centerOnly && wideImage.w > 0 && wideImage.h > 0 &&
+            // badge's case was held instead of the field. Nor during battles, which never use a held world.)
+            if (scene.wide && !scene.narrow && !inBattleScene && wideImage.pixels && !wideImage.placed && !wideImage.centerOnly && wideImage.w > 0 && wideImage.h > 0 &&
                 (!narrowFrame || frame - narrowFrame > 30) && !liveOver)
             {
                 if (heldFrame != frame && (!wideImage.serial || wideImage.serial != heldWorld.serial) &&
@@ -15520,7 +15596,14 @@ int main(int argc, char** argv)
 #endif
                     if (!wideImage.zcStale)
                     {
-                        heldWorldPx.assign(wideImage.pixels, wideImage.pixels + (size_t)wideImage.w * wideImage.h);
+                        if (!wideImage.serial || wideImage.serial != heldCopySerial || wideImage.w != heldCopyW || wideImage.h != heldCopyH ||
+                            heldWorldPx.size() != (size_t)wideImage.w * wideImage.h)
+                        {
+                            heldWorldPx.assign(wideImage.pixels, wideImage.pixels + (size_t)wideImage.w * wideImage.h);
+                            heldCopySerial = wideImage.serial;
+                            heldCopyW = wideImage.w;
+                            heldCopyH = wideImage.h;
+                        }
                         pixels = heldWorldPx.data();
                     }
                     heldWorld = WideImage();
@@ -15549,13 +15632,22 @@ int main(int argc, char** argv)
             {
                 heldWorldPx.resize((size_t)heldWorld.w * heldWorld.h);
                 if (WideZc->ReadHeld(renderer, heldWorldPx.data(), heldWorld.w, heldWorld.h))
+                {
                     heldWorld.pixels = heldWorldPx.data();
+                    heldCopySerial = heldWorld.serial;
+                    heldCopyW = heldWorld.w;
+                    heldCopyH = heldWorld.h;
+                }
             }
 #endif
             if (!boundlessPresentation && scene.wide && scene.narrow && heldWorld.pixels)
             {
                 if (frame - narrowFrame > 1) heldCount++;
                 narrowFrame = frame;
+#if defined(__ANDROID__) && defined(SSR_GPU3D)
+                if (WideZc && wideImage.zcStale && WideZc->EnsurePixels(renderer, wideImage.pixels, wideImage.w, wideImage.h))
+                    wideImage.zcStale = false;
+#endif
                 const int mode = wideImage.fadeMode, f = wideImage.fade;
                 const WideImage live = wideImage;
                 wideImage = heldWorld;
@@ -15573,6 +15665,9 @@ int main(int argc, char** argv)
                         {
                             wideImage.pixels = px;
                             wideImage.serial = 0; // (a new picture every frame)
+                            wideImage.zcTex = nullptr;
+                            wideImage.zcSlot = -1;
+                            wideImage.zcStale = false;
                         }
                     }
                     else if (live.pixels && !live.placed)
@@ -15592,6 +15687,9 @@ int main(int argc, char** argv)
                         {
                             wideImage.pixels = px;
                             wideImage.serial = 0;
+                            wideImage.zcTex = nullptr;
+                            wideImage.zcSlot = -1;
+                            wideImage.zcStale = false;
                         }
                 }
                 wideImage.fadeMode = mode;
@@ -15881,7 +15979,8 @@ int main(int argc, char** argv)
                     std::abs((int)(p & 255) - (int)(c & 255)) < 14;
             };
             const bool menuOpenNow = probeActive(probeStartMenu);
-            if (getenv("SSR_SHOES_DEBUG") && frame % 50 == 0)
+            static const bool shoesDebug = getenv("SSR_SHOES_DEBUG") != nullptr;
+            if (shoesDebug && frame % 50 == 0)
                 fprintf(stderr, "[shoes] frame %u: field %d menu %d px %06x %06x %06x scene %s\n", frame, fieldActive(), menuOpenNow,
                     tb ? tb[100 * 256 + 183] & 0xFFFFFF : 0, tb ? tb[100 * 256 + 186] & 0xFFFFFF : 0, tb ? tb[93 * 256 + 230] & 0xFFFFFF : 0, scene.name);
             // (Its dark outline, its orange rim and the orange top of its face: on or off.)
@@ -16377,7 +16476,8 @@ int main(int argc, char** argv)
                             memcpy(nds->MainRAM + ((mo + 0x8C) & nds->MainRAMMask), &y, 4);
                         }
                     }
-                    if (getenv("SSR_FF_LOG") && frame % 20 == 0)
+                    static const bool ffLog = getenv("SSR_FF_LOG") != nullptr;
+                    if (ffLog && frame % 20 == 0)
                     {
                         const uint32_t fs = ffFieldSystem(), mm = fs && freeFlight.family < 3 ? ffRead32(fs + freeFlight.offMatrix) : 0;
                         fprintf(stderr, "[freeflight] frame %u at %d,%d landing %d keys %03X matrix %dx%d up-inside %d\n", (unsigned)frame, px, pz, freeFlight.landing, (unsigned)keys,
@@ -16621,7 +16721,7 @@ int main(int argc, char** argv)
             static const unsigned firstSeen=frame;
             // (SSR_TEST_CLONE_AT=-1: once the first Pokemon's Exp. has gone up, a battle won.)
             static uint32_t firstExp=0;if(!firstExp&&!companionSnapshot.party.empty())firstExp=companionSnapshot.party[0].experience;
-            const bool afterExp=getenv("SSR_TEST_CLONE_AT")&&atoi(getenv("SSR_TEST_CLONE_AT"))<0;
+            static const bool afterExp=getenv("SSR_TEST_CLONE_AT")&&atoi(getenv("SSR_TEST_CLONE_AT"))<0;
             const bool cloneNow=afterExp?(!companionSnapshot.party.empty()&&companionSnapshot.party[0].experience!=firstExp):frame-firstSeen>=cloneAt;
             if(clone>1&&clone<=6&&!cloned&&cloneNow&&companionSnapshot.saveBase&&!companionSnapshot.party.empty()&&!companionSnapshot.heartGoldSave)
             {
@@ -16707,7 +16807,8 @@ int main(int argc, char** argv)
         // word of the console's memory, following pointers (each > reads the word at the address
         // so far and adds the offset after it), for test scripts that follow the game's state.
         static const char* peekSpec = getenv("SSR_PEEK");
-        if (peekSpec && frame % (getenv("SSR_PEEK_EVERY") ? (uint32_t)atoi(getenv("SSR_PEEK_EVERY")) : 60u) == 0)
+        static const uint32_t peekEvery = getenv("SSR_PEEK_EVERY") ? (uint32_t)atoi(getenv("SSR_PEEK_EVERY")) : 60u;
+        if (peekSpec && frame % peekEvery == 0)
         {
             auto word = [&](uint32_t a) -> uint32_t {
                 if (a < 0x02000000 || a >= 0x03000000) return 0;
@@ -17127,8 +17228,10 @@ int main(int argc, char** argv)
                         unscroll = r2d.LineScroll[unitNum][0][scene.redrawUnscroll[s] & 3][1] & 511;
                         if (unscroll >= 256) unscroll -= 512;
                     }
-                    std::vector<uint32_t> again((size_t)256 * (192 + extra));
-                    std::vector<uint8_t> againFlags((size_t)256 * (192 + extra));
+                    static std::vector<uint32_t> again;
+                    static std::vector<uint8_t> againFlags;
+                    again.resize((size_t)256 * (192 + extra));
+                    againFlags.resize((size_t)256 * (192 + extra));
                     if (RenderScreenRows(*nds, unitNum, 0, 192 + extra, again.data(), againFlags.data(), skip, unscroll))
                     {
                         const size_t n = again.size();
@@ -17161,11 +17264,8 @@ int main(int argc, char** argv)
                                 againFlags[i] = spriteSeenFlags[s][i];
                             }
                         }
-                        for (size_t i = 0; i < n; i++)
-                        {
-                            px[i] = again[i];
-                            fl[i] = againFlags[i];
-                        }
+                        memcpy(px.data(), again.data(), n * sizeof(uint32_t));
+                        memcpy(fl.data(), againFlags.data(), n);
                     }
                 }
                 else if (!RenderBelowScreen(*nds, unitNum, extra, px.data() + 256 * 192, fl.data() + 256 * 192))
@@ -17636,11 +17736,35 @@ int main(int argc, char** argv)
             const int t = std::max(1, (int)(view.unit * 6 / 8.0f + 0.5f));
             canvas.Fill(ox - t, oy - t, std::min(ow + 2 * t, vx1 - (ox - t)), oh + 2 * t, 0xFF282830u);
             const float k = sc * view.unit;
-            for (int py = 0; py < oh; py++)
+            const int x0 = std::max(0, ox), y0 = std::max(0, oy);
+            const int x1 = std::min(canvas.w, ox + ow), y1 = std::min(canvas.h, oy + oh);
+            if (x1 > x0 && y1 > y0)
             {
-                const int sy = std::min(bh - 1, (int)(py / k));
-                for (int px = 0; px < ow; px++)
-                    canvas.Fill(ox + px, oy + py, 1, 1, bar[(size_t)sy * bw + std::min(bw - 1, (int)(px / k))] | 0xFF000000u);
+                if (x0 < canvas.x0d) canvas.x0d = x0;
+                if (y0 < canvas.y0d) canvas.y0d = y0;
+                if (x1 > canvas.x1d) canvas.x1d = x1;
+                if (y1 > canvas.y1d) canvas.y1d = y1;
+                const int rw = x1 - x0;
+                static std::vector<int> colMap;
+                colMap.resize(rw);
+                for (int i = 0; i < rw; i++)
+                    colMap[i] = std::min(bw - 1, (int)((x0 + i - ox) / k));
+                int prevSy = -1;
+                const uint32_t* prevRow = nullptr;
+                for (int yy = y0; yy < y1; yy++)
+                {
+                    const int sy = std::min(bh - 1, (int)((yy - oy) / k));
+                    uint32_t* drow = &canvas.px[(size_t)yy * canvas.w + x0];
+                    if (sy == prevSy && prevRow)
+                        memcpy(drow, prevRow, (size_t)rw * sizeof(uint32_t));
+                    else
+                    {
+                        const uint32_t* srow = &bar[(size_t)sy * bw];
+                        for (int i = 0; i < rw; i++) drow[i] = srow[colMap[i]] | 0xFF000000u;
+                        prevSy = sy;
+                        prevRow = drow;
+                    }
+                }
             }
             const int tsc = std::max(1, (int)(outH * UiScale() / 360));
             const std::string label = std::string(pads.Empty() ? Controls::KeyName(cfg.controls.Key(Controls::Y))
@@ -18070,7 +18194,8 @@ int main(int argc, char** argv)
                 if (elapsed < 220) alpha = elapsed * 255 / 220;
                 else if (elapsed > total - 500) alpha = (total - elapsed) * 255 / 500;
                 const int lift = elapsed < 220 ? (int)((220 - elapsed) * 18 / 220) : 0;
-                const bool classic = cfg.raClassicBanner || getenv("SSR_TEST_CLASSIC") || !Menu::UseClean();
+                static const bool testClassic = getenv("SSR_TEST_CLASSIC") != nullptr;
+                const bool classic = cfg.raClassicBanner || testClassic || !Menu::UseClean();
                 if (!classic)
                 {
                     // (FullDex's own card: the menus' glass and lettering, the badge large at its left.
@@ -18878,7 +19003,7 @@ int main(int argc, char** argv)
             // (SSR_WIDE_ZEROCOPY: a top screen with backdrop over the world reads the world's
             // picture under it, MergedWideCovers: read back now, between frames, rather than in
             // the middle of drawing one.)
-            if (WideZc && wideImage.zcStale && GpuTopHasBackdrop(scene, screenImages) &&
+            if (WideZc && wideImage.zcStale && (wideImage.liveOver || GpuTopHasBackdrop(scene, screenImages)) &&
                 WideZc->EnsurePixels(renderer, wideImage.pixels, wideImage.w, wideImage.h))
                 wideImage.zcStale = false;
 #endif
@@ -18958,7 +19083,9 @@ int main(int argc, char** argv)
         const bool cloudDirty = !opt.noSave && flushNow && Host::SaveIsDirty;
         if (!autoStateNote.empty()) { say(autoStateNote); autoStateNote.clear(); }
         static uint32_t testPcFrames = 0; testPcFrames++;
-        if (const char* tp = getenv("SSR_TEST_PCENTER"); tp && testPcFrames == (uint32_t)atoi(tp))
+        static const char* testPcenterEnv = getenv("SSR_TEST_PCENTER");
+        static const uint32_t testPcenterAt = testPcenterEnv ? (uint32_t)atoi(testPcenterEnv) : 0u;
+        if (testPcenterEnv && testPcFrames == testPcenterAt)
         {
             // (Tests: the first Pokemon hurt and poisoned by hand, then POKEMON CENTER, then the party read again.)
             auto read=[&](uint32_t at,void* out,size_t count){const size_t o=at-0x02000000;if(!Companion::MainRange(at,count)||o+count>(size_t)nds->MainRAMMask+1)return false;memcpy(out,nds->MainRAM+o,count);return true;};
@@ -18979,7 +19106,9 @@ int main(int argc, char** argv)
             fprintf(stderr,"[test pcenter] healed %d; after: hp %d/%d status %u, bad slots %d\n",healed,companionSnapshot.party.empty()?-1:companionSnapshot.party[0].hp,companionSnapshot.party.empty()?-1:companionSnapshot.party[0].maxHp,companionSnapshot.party.empty()?0u:companionSnapshot.party[0].status,companionSnapshot.invalidSlots);
             for(const auto& m:companionSnapshot.party)fprintf(stderr,"[test pcenter]   species %d hp %d/%d pp %d %d %d %d\n",m.species,m.hp,m.maxHp,m.pp[0],m.pp[1],m.pp[2],m.pp[3]);
         }
-        if (const char* tr = getenv("SSR_TEST_RELEARN"); tr && testPcFrames == (uint32_t)atoi(tr) && !companionSnapshot.party.empty())
+        static const char* testRelearnEnv = getenv("SSR_TEST_RELEARN");
+        static const uint32_t testRelearnAt = testRelearnEnv ? (uint32_t)atoi(testRelearnEnv) : 0u;
+        if (testRelearnEnv && testPcFrames == testRelearnAt && !companionSnapshot.party.empty())
         {
             // (Tests: the first Pokemon's first move it could relearn put in its last slot, then the party read again.)
             const auto mon=companionSnapshot.party[0];
@@ -19110,7 +19239,8 @@ int main(int argc, char** argv)
                 WebCompanion::Publish(j, std::move(files));
             }
         }
-        if (const char* te = getenv("SSR_TEST_EDIT"); te && !companionSnapshot.party.empty())
+        static const char* testEditEnv = getenv("SSR_TEST_EDIT");
+        if (const char* te = testEditEnv; te && !companionSnapshot.party.empty())
         {
             // (Tests: "frame,change,dir;..." each a SAVE EDITOR change to the first Pokemon (100: the money,
             // 101: the bag's first item), its state before and after.)
@@ -19236,6 +19366,10 @@ int main(int argc, char** argv)
     melonDS::WideWait();
     melonDS::WideShutdown();
     melonDS::WideGpuStop();
+#if defined(__ANDROID__) && defined(SSR_GPU3D)
+    if (WideZc) { delete WideZc; WideZc = nullptr; }
+#endif
+    if (gpuCompose) { gpuCompose->Reset(); delete gpuCompose; gpuCompose = nullptr; }
     if (!WideGpuMarker.empty()) remove(WideGpuMarker.c_str());
     melonDS::Wide.Owner = nullptr;
 #ifdef SSR_GPU3D

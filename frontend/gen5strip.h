@@ -1208,16 +1208,22 @@ inline void Black2MegaButton(Scene& sc, const ScreenImage& touch, int windowX, f
         { 0x11, 0x10, 0x11, 0x11 }, { 0x11, 0x1F, 0x0F, 0x11 }
     };
     const float unit = w / 28, labelX = x + (w - 23 * unit) / 2, labelY = y + h - 8 * unit;
+    const uint32_t labelColor = focused ? 0xA4F0FF : 0xE8E8E8;
     for (int row = 0; row < 5; row++)
         for (int letter = 0; letter < 4; letter++)
-            for (int col = 0; col < 5; col++)
-                if (label[row][letter] & (0x10u >> col))
-                {
-                    Element dot = FillRect(labelX + (letter * 6 + col) * unit, labelY + row * unit, 1, 1,
-                                           focused ? 0xA4F0FF : 0xE8E8E8);
-                    dot.scale = unit;
-                    sc.items.push_back(dot);
-                }
+        {
+            const unsigned bits = label[row][letter];
+            for (int col = 0; col < 5;)
+            {
+                if (!(bits & (0x10u >> col))) { col++; continue; }
+                int run = 1;
+                while (col + run < 5 && (bits & (0x10u >> (col + run)))) run++;
+                Element bar = FillRect(labelX + (letter * 6 + col) * unit, labelY + row * unit, run, 1, labelColor);
+                bar.scale = unit;
+                sc.items.push_back(bar);
+                col += run;
+            }
+        }
     Element k = Crop(1, windowX, 144, 32, 32);
     const float iconH = labelY - y;
     k.scale = std::min({ 2.0f * s, (w - 6 * s) / 32, (iconH - 4 * s) / 32 });

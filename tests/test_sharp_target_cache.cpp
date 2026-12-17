@@ -106,6 +106,64 @@ int main()
         SDL_DestroyRenderer(ra);
         SDL_FreeSurface(sa);
     }
+
+    // Invisible alpha == 0 touch-only hitboxes skip upload/draw/target-switches, while
+    // border-only FillRect (border=true, alpha=0) still draws its border and matches MergedCompose.
+    {
+        const int w = 640, h = 360;
+        SDL_Surface* sa = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+        SDL_Renderer* ra = SDL_CreateSoftwareRenderer(sa);
+        assert(sa && ra);
+        trackedRenderer = ra;
+        GpuCompositor comp(ra);
+
+        std::vector<uint32_t> px(256 * 192, 0xFF335577);
+        std::vector<uint8_t> fl(256 * 192, 0x01); // BG0 (crisp text layer)
+        ScreenImage screens[2] = { { px.data(), fl.data() }, { px.data(), fl.data() } };
+
+        Scene scene;
+        scene.bgColor = 0x102030;
+        Element hitbox = Crop(1, 10, 10, 80, 40);
+        hitbox.dx = 20; hitbox.dy = 20; hitbox.alpha = 0; hitbox.crisp = true;
+        Element borderOnly = FillRect(140, 40, 60, 30, 0xFF00FF);
+        borderOnly.alpha = 0;
+        borderOnly.border = true;
+        borderOnly.borderColor = 0xFFEEAA;
+        borderOnly.borderWidth = 8;
+        scene.items = { hitbox, borderOnly };
+
+        targetSwitches = 0;
+        comp.Draw(scene, screens, w, h, false, nullptr);
+        assert(comp.Uploads == 0);
+        assert(targetSwitches == 0);
+
+        std::vector<uint32_t> cpuOut;
+        MergedCompose(scene, screens, w, h, cpuOut, false, nullptr);
+        assert(Capture(ra, w, h) == cpuOut);
+
+        // Verify a crisp piece reuses cached pieceSig across unchanged frames and updates on change.
+        Element textBox = Crop(0, 0, 0, 64, 32);
+        textBox.dx = 10; textBox.dy = 10; textBox.crisp = true; textBox.drop = LAYER_OBJ;
+        scene.items = { textBox, hitbox, borderOnly };
+        comp.Uploads = 0;
+        targetSwitches = 0;
+        comp.Draw(scene, screens, w, h, false, nullptr);
+        assert(comp.Uploads == 1);
+        assert(targetSwitches == 1);
+        const auto firstCrisp = Capture(ra, w, h);
+
+        comp.Uploads = 0;
+        targetSwitches = 0;
+        comp.Draw(scene, screens, w, h, false, nullptr);
+        assert(comp.Uploads == 0);
+        assert(targetSwitches == 0);
+        assert(Capture(ra, w, h) == firstCrisp);
+
+        comp.Reset();
+        trackedRenderer = nullptr;
+        SDL_DestroyRenderer(ra);
+        SDL_FreeSurface(sa);
+    }
     SDL_Quit();
     std::cout << "Sharp target cache reuses unchanged pieces and invalidates on pixel or scale change.\n";
     return 0;

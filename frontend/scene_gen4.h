@@ -672,35 +672,58 @@ struct Gen4ScenePicker : Gen4PickerEnv
                 std::vector<std::pair<int, uint32_t>> ruling;
                 {
                     // Sampled from the empty area between the picture and the description.
-                    std::map<uint32_t, int> count;
+                    // Flat open-addressed histogram (18 * 92 = 1656 pixels max) instead of std::map.
+                    static constexpr int TabMask = 4095;
+                    uint32_t tabKey[TabMask + 1];
+                    int tabVal[TabMask + 1] = {};
+                    uint16_t used[18 * 92];
+                    int nUsed = 0;
                     for (int y = 113; y < 131; y++)
-                        for (int x = 4; x < 96; x++) count[screens[0].pixels[y * 256 + x] & 0xFFFFFF]++;
-                    int best = 0;
-                    for (auto& c : count)
-                        if (c.second > best)
+                        for (int x = 4; x < 96; x++)
                         {
-                            best = c.second;
-                            paper = c.first;
+                            const uint32_t c = screens[0].pixels[y * 256 + x] & 0xFFFFFF;
+                            int h = (int)((c * 2654435761u) >> 20) & TabMask;
+                            while (tabVal[h] && tabKey[h] != c) h = (h + 1) & TabMask;
+                            if (!tabVal[h]) { tabKey[h] = c; used[nUsed++] = (uint16_t)h; }
+                            tabVal[h]++;
                         }
+                    int best = 0;
+                    for (int i = 0; i < nUsed; i++)
+                    {
+                        const uint32_t col = tabKey[used[i]];
+                        const int n = tabVal[used[i]];
+                        if (n > best || (n == best && col < paper))
+                        {
+                            best = n;
+                            paper = col;
+                        }
+                    }
                     uint32_t line = paper;
                     int lineCount = 0;
-                    for (auto& c : count)
-                        if (c.first != paper && c.second > lineCount)
+                    for (int i = 0; i < nUsed; i++)
+                    {
+                        const uint32_t col = tabKey[used[i]];
+                        const int n = tabVal[used[i]];
+                        if (col != paper && (n > lineCount || (n == lineCount && col < line)))
                         {
-                            lineCount = c.second;
-                            line = c.first;
+                            lineCount = n;
+                            line = col;
                         }
+                    }
                     // The ruling also has lighter greys where lines cross; those are between
                     // the line colour and the paper, and losing one inside a picture would
                     // hardly show.
-                    count.clear();
+                    const uint32_t lo = line & 0xFF, hi = paper & 0xFF;
+                    int greyCount[256] = {};
                     for (int y = 24; y < 126; y++)
-                        for (int x = 4; x < 100; x++) count[screens[0].pixels[y * 256 + x] & 0xFFFFFF]++;
-                    for (auto& c : count)
-                    {
-                        uint32_t r = (c.first >> 16) & 0xFF, g = (c.first >> 8) & 0xFF, bl = c.first & 0xFF;
-                        if (r == g && g == bl && r > (line & 0xFF) && r < (paper & 0xFF)) ruling.push_back({ -c.second, c.first });
-                    }
+                        for (int x = 4; x < 100; x++)
+                        {
+                            const uint32_t c = screens[0].pixels[y * 256 + x] & 0xFFFFFF;
+                            const uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, bl = c & 0xFF;
+                            if (r == g && g == bl && r > lo && r < hi) greyCount[r]++;
+                        }
+                    for (uint32_t v = lo + 1; v < hi; v++)
+                        if (greyCount[v]) ruling.push_back({ -greyCount[v], (v << 16) | (v << 8) | v });
                     std::sort(ruling.begin(), ruling.end());
                     if (ruling.size() > 3) ruling.resize(3);
                     if (line != paper) ruling.push_back({ 0, line });
@@ -907,17 +930,19 @@ struct Gen4ScenePicker : Gen4PickerEnv
                 const float ease = slide * slide * (3 - 2 * slide);
                 const float picX = L * ease;
                 sc.items[0].dx = picX;
-                for (float x = picX - 2; x > L - 2; x -= 2)
+                if (picX > L)
                 {
                     Element strip = Crop(0, 0, 0, 2, 192);
-                    strip.dx = x;
+                    strip.dx = L;
+                    strip.stretchX = (picX - L) / 2.0f;
                     strip.crisp = true;
                     sc.items.push_back(strip);
                 }
-                for (float x = picX + 256; x < R; x += 2)
+                if (picX + 256 < R)
                 {
                     Element strip = Crop(0, 0, 0, 2, 192);
-                    strip.dx = x;
+                    strip.dx = picX + 256;
+                    strip.stretchX = (R - (picX + 256)) / 2.0f;
                     strip.crisp = true;
                     sc.items.push_back(strip);
                 }

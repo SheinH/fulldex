@@ -46,7 +46,6 @@ struct Gen5Funcs
     int battleYesNoPoll = -1;
     int setupSingle = -1, setupDouble = -1, setupTriple = -1, setupRotation = -1;
     std::vector<int> setupOther; // the other kinds of battle (multi, link), where named
-    int fieldmap = -1;           // the overworld, every frame
     int save = -1, saveWrite = -1;
     int saveCrc = -1;            // the save's checksums, worked out before it is written
     std::vector<int> levelUpWin; // the level-up window in a battle (BtlvCore_Wait*LevelUp*)
@@ -110,7 +109,6 @@ struct Gen5Funcs
         for (const char* f : { "BtlMain_SetupAloneMulti", "BtlMain_SetupCommSingle", "BtlMain_SetupCommDouble",
                                "BtlMain_SetupCommTriple", "BtlMain_SetupCommRotation" })
             bw2.setupOther.push_back(bw2Find(f));
-        bw2.fieldmap = bw2Find("FieldmapProc_Update");
         bw2.save = bw2Find("EventSave_Callback");       // SAVE from the X menu, until it is done
         // Waits for the save memory: while the game writes its save it does nothing else, for
         // over a second, not even the overworld (see the save layout).
@@ -495,7 +493,8 @@ struct Gen5ScenePicker
                 uint32_t* px = const_cast<uint32_t*>(screens[0].pixels);
                 for (int y = 0; y < 192; y++) { px[y * 256] = px[y * 256 + 1]; px[y * 256 + 255] = px[y * 256 + 254]; }
             }
-            if (getenv("SSR_LAYER_HIST") && frame % 60 == 0 && screens && screens[0].flags)
+            static const bool layerHist = getenv("SSR_LAYER_HIST") != nullptr;
+            if (layerHist && frame % 60 == 0 && screens && screens[0].flags)
             {
                 int n[16] = {}, edge[16] = {};
                 for (int i = 0; i < 256 * 192; i++) { const int c = LayerClass(screens[0].flags[i]) & 15; n[c]++; if ((i & 255) < 8 || (i & 255) > 247) edge[c]++; }
@@ -619,7 +618,7 @@ struct Gen5ScenePicker
             // A setup from before the overworld last ran was an earlier battle's: this one started
             // some other way (Black and White's multi battles, with a partner, have no named setup)
             // and is told by its boxes below, not taken for the last battle's kind (GitHub #112).
-            if (kind && funcWatch.LastFrame(bw2.fieldmap) > seen) kind = 0;
+            if (kind && funcWatch.LastFrame(bw2.field) > seen) kind = 0;
             if (!kind && screens && screens[0].flags)
                 // Not seen: told by its boxes (a single battle has one at each of their places).
                 kind = Gen5Strip::BattleKindByBoxes(screens[0].flags);
@@ -1092,10 +1091,6 @@ struct Gen5ScenePicker
             sc.redrawUnscroll[0] = 2;     // the list whole, also when the game has scrolled it
             sc.redrawSkip[1] = 1 << 2;   // the cards without the stripes (BG2)
         }
-        else if (funcWatch.Ran(bw2.nameEntry, 2))
-            // The keyboard, below the question it answers ("Your name?", in the message box at
-            // the bottom of the other screen).
-            sc = Stack("naming", { Crop(0, 0, 144, 256, 48), Crop(1, 0, 0, 256, 192) }, false, viewWidth);
         else if (funcWatch.Ran(bw2.intro, boundlessPresentation ? 16 : 2))
         {
             // A new game's introduction: everything (the professor, the questions, the choice
