@@ -2199,7 +2199,12 @@ struct App
         if (key[SDL_SCANCODE_K]) sy = 1;
         camera.stickX = paused ? 0 : sx;
         camera.stickY = paused ? 0 : sy;
-        const PkWideCamera::Window w = camera.Frame(pk_wide_scene(), (int64_t)SDL_GetPerformanceCounter() * 1000000000LL / (int64_t)SDL_GetPerformanceFrequency());
+        // (Now in nanoseconds, without overflowing: the counter times a billion went past 64 bits 9 seconds after
+        // a Linux machine started (its counter is already in nanoseconds), so the camera's clock jumped back every
+        // 18 seconds or so and a zoomed-out view pulled in to 1x and out again on its own: #356, a Steam Deck.)
+        const uint64_t counter = SDL_GetPerformanceCounter(), perSecond = SDL_GetPerformanceFrequency();
+        const int64_t nowNanos = (int64_t)(counter / perSecond * 1000000000ULL + counter % perSecond * 1000000000ULL / perSecond);
+        const PkWideCamera::Window w = camera.Frame(pk_wide_scene(), nowNanos);
         // (The plain 1x view on the player: the widescreen picture as it is, WIDE only noting the memory.)
         const bool inside = w.valid && w.x >= -e && w.y >= 0 && w.x + w.w <= GbaW + e && w.y + w.h <= GbaH;
         // (Tests: GBAW_ZOOM_LOG=file, the camera every 30 frames.)
