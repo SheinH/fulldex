@@ -243,6 +243,11 @@ def state_ranges(mapfile, out):
             if n: data.append((a, n))
         elif sec == ("__TEXT", "__text"):
             if state_keep(src) and not bare.startswith(("FD_Rom", "FD_Rc")) and n: text.append((a, n))
+    # (the game's save, for FullDex's companion: the decomp's sSaveDataPtr, the game's own)
+    save = [a for a, n, src, name in syms if name == "_sSaveDataPtr" and state_keep(src)]
+    with open(os.path.join(out, "fdstate.save"), "w") as o:
+        if save: o.write("%x\n" % save[0])
+    print("fdstate.save: %s" % ("%x" % save[0] if save else "not found"), flush=True)
     for what, regs in (("fdstate.ranges", data), ("fdstate.text", text)):
         regs.sort(); merged = []
         for a, n in regs:
