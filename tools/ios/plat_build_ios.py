@@ -245,8 +245,10 @@ def state_ranges(mapfile, out):
             if state_keep(src) and not bare.startswith(("FD_Rom", "FD_Rc")) and n: text.append((a, n))
     # (the game's save, for FullDex's companion: the decomp's sSaveDataPtr, the game's own)
     save = [a for a, n, src, name in syms if name == "_sSaveDataPtr" and state_keep(src)]
+    # (and its buttons, for the cheats' conditions: libsim's KEYINPUT)
+    keys = [a for a, n, src, name in syms if name == "_s_reg_PAD_KEYINPUT"]
     with open(os.path.join(out, "fdstate.save"), "w") as o:
-        if save: o.write("%x\n" % save[0])
+        if save: o.write("%x\n%x\n" % (save[0], keys[0] if keys else 0))
     print("fdstate.save: %s" % ("%x" % save[0] if save else "not found"), flush=True)
     for what, regs in (("fdstate.ranges", data), ("fdstate.text", text)):
         regs.sort(); merged = []
