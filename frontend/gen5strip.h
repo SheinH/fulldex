@@ -271,13 +271,17 @@ enum
     FieldMenuMostTrim = 38,
 };
 
-// The face of an X menu button with nothing on it at (x, y) of its slot, where icons go (x 3-35, rows 3-37):
-// along the top the tab's lines (rows 3-5; the chosen button's icon reaches into them), as they are at x 36,
-// right of every icon; below them the face and the frame's column down x 3, as they are on row 38, below
-// every icon.
+// The face of an X menu button with nothing on it at (x, y) of its slot, where icons go (x 3-35, rows 3-39),
+// as it is at x 36, right of every icon: along the top the tab's lines (rows 3-5), along the foot the frame's
+// inner line (row 39), and between them the face's dark colour from x 4 (as on row 38, plain left of the
+// face's stripe) and the frame's inner line down x 3 (as along row 39). The chosen button's icon bobs from a
+// row above where it is otherwise to two below: into the tab's lines, and the Pokedex's (the tallest) over
+// rows 38 and 39, where the face was once read (its own colours then taken for the face's: the icon left out,
+// or drawn without its outline over stripes of its colours).
 inline uint32_t FieldMenuFace(const ScreenImage& touch, int bx, int by, int x, int y)
 {
-    return touch.pixels[(by + (y < 6 ? y : 38)) * 256 + bx + (y < 6 ? 36 : x)] & 0xFFFFFF;
+    const int row = y >= 6 && y <= 38 ? (x == 3 ? 39 : 38) : y;
+    return touch.pixels[(by + row) * 256 + bx + 36] & 0xFFFFFF;
 }
 
 // Black 2's six X menu icons, each completed by hand. The game draws every icon as if it ran on under the
@@ -377,7 +381,7 @@ inline bool FieldMenuPlanFor(const ScreenImage& touch, int bx, int by, int8_t& k
         {
             if (LayerClass(touch.flags[(by + y) * 256 + bx + x]) == LAYER_BG2)
                 x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y);
-            else if (x >= 3 && x < 36 && y >= 3 && y < 38 && at(x, y) != FieldMenuFace(touch, bx, by, x, y))
+            else if (x >= 3 && x < 36 && y >= 3 && y < 40 && at(x, y) != FieldMenuFace(touch, bx, by, x, y))
                 iy0 = std::min(iy0, y), ix1 = std::max(ix1, x), iy1 = std::max(iy1, y);
         }
     if (x1 < 0 || y0 < 12) return false;
@@ -564,22 +568,23 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
         word.drop = (uint8_t)~LAYER_BG2;
         sc.items.push_back(word);
         if (!plan.icon) continue;
-        // The face over where the icon was: a row at a time across the tab's lines, below them a column of a
-        // colour at a time.
+        // The face over where the icon was: a row at a time across the tab's lines and the frame's line along
+        // the foot, between them a column of a colour at a time.
         auto face = [&](int fx, int fy, int w, int h, uint32_t rgb) {
             Element f = FillRect(x + fx * s, y + fy * s, w, h, rgb);
             f.scale = s;
             f.alpha = alpha;
             sc.items.push_back(f);
         };
-        const int faceFrom = std::max(plan.iy, 6), iconEnd = plan.iy + plan.ih;
-        for (int r = plan.iy; r < std::min(6, iconEnd); r++) face(3, r, plan.iw, 1, FieldMenuFace(touch, bx, by, 3, r));
-        for (int c = 3; faceFrom < iconEnd && c < 3 + plan.iw;)
+        const int faceFrom = std::max(plan.iy, 6), iconEnd = plan.iy + plan.ih, faceTo = std::min(iconEnd, 39);
+        for (int r = plan.iy; r < iconEnd; r++)
+            if (r < 6 || r >= 39) face(3, r, plan.iw, 1, FieldMenuFace(touch, bx, by, 3, r));
+        for (int c = 3; faceFrom < faceTo && c < 3 + plan.iw;)
         {
             const uint32_t rgb = FieldMenuFace(touch, bx, by, c, faceFrom);
             int run = 1;
             while (c + run < 3 + plan.iw && FieldMenuFace(touch, bx, by, c + run, faceFrom) == rgb) run++;
-            face(c, faceFrom, run, iconEnd - faceFrom, rgb);
+            face(c, faceFrom, run, faceTo - faceFrom, rgb);
             c += run;
         }
         // The icon, and left of it what completes it (and its own first column again), a run of a colour at a
