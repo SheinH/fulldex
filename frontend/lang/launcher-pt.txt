@@ -980,3 +980,6 @@ Play (Emulator)	Jogar (emulador)
 Delete Native Build	Apagar versão nativa
 Delete {}'s Native Build?	Apagar a versão nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	O FullDex volta a jogar {} no emulador, como antes de ser compilado. Seu save continua. Colocar neste PC compila de novo quando quiser.
+THE PATCH IS TOO LARGE	O PATCH É GRANDE DEMAIS
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NENHUMA DAS SUAS ROMS É O DUMP PARA O QUAL ESTE PATCH FOI FEITO
+Patch: {}	PATCH: {}

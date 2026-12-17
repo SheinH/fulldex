@@ -995,3 +995,6 @@ Play (Emulator)	开始游戏（模拟器）
 Delete Native Build	删除原生版本
 Delete {}'s Native Build?	删除 {} 的原生版本？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex 会像构建前一样用模拟器游玩 {}。存档会保留。随时可以用“放到这台电脑上”重新构建。
+THE PATCH IS TOO LARGE	补丁过大
+NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	你的 ROM 中没有此补丁所对应的转储
+Patch: {}	补丁: {}
