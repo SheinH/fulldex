@@ -552,9 +552,9 @@ static int state_save(State *st)
     if (!st->mem || !st->heap) return -1;
     st->fileCount = 0;
     spin_lock(&s_filesLock);
-    FdFile files[FD_FILES]; memcpy(files, s_files, sizeof files);
+    static FdFile files[FD_FILES]; memcpy(files, s_files, sizeof files);   /* (static: off the caller's stack; one save or load at a time, s_stateLock) */
     spin_unlock(&s_filesLock);
-    uintptr_t vs[FD_FILES]; int idx[FD_FILES], nv = 0; char held[FD_FILES];
+    static uintptr_t vs[FD_FILES]; static int idx[FD_FILES]; int nv = 0; static char held[FD_FILES];
     for (int i = 0; i < FD_FILES; i++) if (files[i].f) { vs[nv] = (uintptr_t)files[i].f; idx[nv++] = i; }
     regions_hold_all(vs, nv, held);
     for (int j = 0; j < nv; j++) {
@@ -570,7 +570,7 @@ static int state_save(State *st)
     spin_unlock(&s_syncLock);
     map_read();
     /* the copy: nobody allocates from the game's heap meanwhile, nobody else runs */
-    thread_act_t stopped[256];
+    static thread_act_t stopped[256];
     audio_hold(1);
     spin_lock(&s_arenaLock);
     const int n = others_stop(stopped, 256);
@@ -646,13 +646,13 @@ static int state_load(State *st)
     if (!st->ok || !regions_load()) return -1;
     if (st->session != session() && !other_runs()) { LOG("a state of an earlier run of the game: not loaded (states last while the game runs)\n"); return -2; }
     const Uint64 t0 = SDL_GetPerformanceCounter();
-    FILE *now[FD_FILES];
+    static FILE *now[FD_FILES];
     int nowCount = 0;
     spin_lock(&s_filesLock);
-    FdFile files[FD_FILES]; memcpy(files, s_files, sizeof files);
+    static FdFile files[FD_FILES]; memcpy(files, s_files, sizeof files);
     spin_unlock(&s_filesLock);
     {
-        uintptr_t vs[FD_FILES]; int nv = 0; char held[FD_FILES];
+        static uintptr_t vs[FD_FILES]; int nv = 0; static char held[FD_FILES];
         for (int i = 0; i < FD_FILES; i++) if (files[i].f) vs[nv++] = (uintptr_t)files[i].f;
         regions_hold_all(vs, nv, held);
         for (int j = 0; j < nv; j++) if (held[j]) now[nowCount++] = (FILE *)vs[j];
@@ -686,8 +686,8 @@ static int state_load(State *st)
     /* the game's files, before the copy: the same ones kept (put back where they were after it), the others opened
        again and the state's references to the old ones made the new ones (in its buffers: nobody sees an old one) */
     int kept = 0, opened = 0, lost = 0, closed = 0;
-    uintptr_t swFrom[FD_FILES], swTo[FD_FILES]; int swN = 0;
-    char keptSame[FD_FILES];
+    static uintptr_t swFrom[FD_FILES], swTo[FD_FILES]; int swN = 0;
+    static char keptSame[FD_FILES];
     for (int i = 0; i < st->fileCount; i++) {
         const KeptFile *k = &st->files[i];
         FILE *f = k->file.f;
@@ -719,7 +719,7 @@ static int state_load(State *st)
                 for (int i = 0; i < swN; i++) if (v == swFrom[i]) { wr((uintptr_t)bufs[b] + o, swTo[i]); o += 7; break; }
             }
     }
-    thread_act_t stopped[256];
+    static thread_act_t stopped[256];
     audio_hold(1);
     spin_lock(&s_arenaLock);
     const int n = others_stop(stopped, 256);
@@ -731,7 +731,7 @@ static int state_load(State *st)
     audio_hold(0);
     for (int i = 0; i < st->fileCount; i++) if (keptSame[i]) fseek(st->files[i].file.f, st->files[i].pos, SEEK_SET);
     {   /* the game's files of now it no longer names: closed */
-        uintptr_t vs[FD_FILES]; int nv = 0; char held[FD_FILES];
+        static uintptr_t vs[FD_FILES]; int nv = 0; static char held[FD_FILES];
         for (int j = 0; j < nowCount; j++) if (now[j]) vs[nv++] = (uintptr_t)now[j];
         regions_hold_all(vs, nv, held);
         for (int j = 0; j < nv; j++)
