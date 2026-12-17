@@ -5308,10 +5308,41 @@ int main(int argc, char** argv)
                 const bool keepBanners[2] = { boundlessPresentation && e.sw > 0, boundlessPresentation && m.sw > 0 && !levelUp };
                 if (keepBanners[0]) e.drop |= banners;
                 if (keepBanners[1]) m.drop |= banners;
+                // Boundless Black 2's level-up window ends two columns short of the screen's right edge
+                // (x 162-253, rows 34-141 in the Definitive Edition, on BG3), which the player's box
+                // reaches: against the view's edge with the box, it stood apart from it. It is drawn
+                // against the edge, as many columns wider where it is plain top to bottom (between the
+                // stats' names and numbers): its part left of there where it was, the rest moved right.
+                std::vector<Element> window;
+                int win[4];
+                uint8_t winLayer = 0;
+                if (levelUp && !bw1.on && m.sw > 0 && screens && Gen5Strip::LevelUpWindow(screens[0].flags, win, winLayer))
+                {
+                    const int gap = 256 - win[2];
+                    const int split = gap >= 1 && gap <= 4 && win[0] >= mine[0] && win[1] >= mine[1] && win[3] <= mine[3]
+                        ? Gen5Strip::PlainColumns(screens[0].pixels, win, gap) : -1;
+                    if (split >= 0)
+                    {
+                        m.drop |= winLayer;
+                        Element left = Crop(0, win[0], win[1], split + gap - win[0], win[3] - win[1]);
+                        left.dx = m.dx + (win[0] - mine[0]);
+                        Element right = Crop(0, split, win[1], win[2] - split, win[3] - win[1]);
+                        right.dx = m.dx + (split - mine[0]) + gap;
+                        for (Element* part : { &left, &right })
+                        {
+                            part->dy = win[1] - BattleBoxLift;
+                            part->drop = (uint8_t)~winLayer;
+                            part->crisp = true;
+                            part->wideOnly = true;
+                            window.push_back(*part);
+                        }
+                    }
+                }
                 // (The foes' piece first, then the player's: frontend/bw1.h and the party's rows below
                 // find them so, as the first two pieces drawn only over the wide world.)
                 sc.items.push_back(e);
                 sc.items.push_back(m);
+                sc.items.insert(sc.items.end(), window.begin(), window.end());
                 for (int side = 0; side < 2; side++)
                 {
                     if (!keepBanners[side]) continue;
@@ -5495,44 +5526,14 @@ int main(int argc, char** argv)
             sc.weatherObj = weatherParticles();
             // The strip along the bottom of the top screen (BG1, with an arrow down) only says
             // to look at the other screen; without it the overworld shows there instead (only where
-            // the world is widened: a 4:3 view has nothing under it, and showed a black band).
-            if (worldWide) sc.items[0].drop = LAYER_BG1;
-            // The touch screen holds up to six buttons, two to a row, in a fixed grid: 126 x 44
-            // pixels each, rows 48 apart from y = 22. A slot is used when its button's left
-            // edge (a light frame) is there; the menu fills the slots row by row.
-            struct Slot { Element crop; int row, col; };
-            std::vector<Slot> buttons;
-            int rows = 0;
-            for (int row = 0; row < 3; row++)
-                for (int col = 0; col < 2; col++)
-                {
-                    const int bx = col ? 130 : 2, by = 22 + row * 48;
-                    const uint32_t c = screens[1].pixels[(by + 20) * 256 + bx + 2];
-                    const int lum = (((c >> 16) & 0xFF) + ((c >> 8) & 0xFF) + (c & 0xFF)) / 3;
-                    if (lum > 100)
-                    {
-                        buttons.push_back({ Crop(1, bx, by, 126, 44), row, col });
-                        rows = row + 1;
-                    }
-                }
-            // (None drawn: the menu is opening or closing. The overworld alone then.)
-            if (!buttons.empty())
-            {
-                const float scale = wideView ? 0.45f : 0.4f, gap = 2, pad = 3;
-                const float bw = 126 * scale, bh = 44 * scale;
-                const float w = 2 * bw + gap, h = rows * bh + (rows - 1) * gap;
-                const float x = (wideView ? 128 + viewWidth / 2 : 256.0f) - w - pad - 2;
-                const float y = (192 - h) / 2;
-                sc.items.push_back(FillRect(x - pad, y - pad, (int)(w + 2 * pad), (int)(h + 2 * pad), 0x14141C));
-                sc.items.back().border = true;
-                for (Slot b : buttons)
-                {
-                    b.crop.dx = x + b.col * (bw + gap);
-                    b.crop.dy = y + b.row * (bh + gap);
-                    b.crop.scale = scale;
-                    sc.items.push_back(b.crop);
-                }
-            }
+            // the world is widened: a 4:3 view has nothing under it, and showed a black band, which
+            // the menu's bar covers while it is drawn).
+            // The menu itself: its buttons against the view's right edge, in the game's own grid of
+            // two columns so that the D-pad moves the highlight where it looks like it should, above
+            // the touch screen's bar with its cross across the foot of the view (Gen5Strip::FieldMenu).
+            // (None while the menu is opening or closing: the overworld alone then.)
+            const bool drawn = screens && Gen5Strip::FieldMenu(sc, screens[1], viewLeft, viewRight, MergedUnit(), funcWatch.CurrentFrame());
+            if (worldWide || drawn) sc.items[0].drop = LAYER_BG1;
         }
         else if (funcWatch.Ran(bw2.field, 16) && !(boundlessPresentation &&
                  (funcWatch.Ran(bw2.box, 3) || funcWatch.Ran(bw2.dexOpen, 3) || boundlessWatched(boundlessDex, 3))))
@@ -15091,6 +15092,8 @@ int main(int argc, char** argv)
             g_mergedAspect = aspectValue[std::clamp(cfg.aspect, 0, 4)];
         }
         const MergedView view = MergedMakeView(outW, outH);
+        // (The picture's own size: --compose's in a headless run.)
+        MergedUnit() = opt.headless && opt.composeW && opt.composeH ? MergedMakeView(opt.composeW, opt.composeH).unit : view.unit;
         // Ultrawide (wider than about 2.2:1: 21:9, 32:9): the world is drawn out to the edges, but
         // the games never showed that far, so scenery can pop in or leave gaps at the far edges.
         // Said once, the first time a game is played that wide.

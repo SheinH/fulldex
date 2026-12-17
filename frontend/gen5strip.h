@@ -130,6 +130,51 @@ inline int SpritesBeside(const uint8_t* flags, int edge, int dir, int y0, int y1
     return reach;
 }
 
+// The level-up window of a battle (the Pokemon's stats as it grows a level, above the player's HP
+// box): the rectangle of one BG layer around (208, 64), every pixel of it that layer's (x0, y0, x1,
+// y1, exclusive; Boundless Black 2's Definitive Edition's x 162-253, rows 34-141, on BG3), and its
+// layer. False when there is none there.
+inline bool LevelUpWindow(const uint8_t* flags, int rect[4], uint8_t& layer)
+{
+    if (!flags) return false;
+    const int cx = 208, cy = 64;
+    layer = LayerClass(flags[cy * 256 + cx]);
+    if (layer != LAYER_BG0 && layer != LAYER_BG1 && layer != LAYER_BG2 && layer != LAYER_BG3) return false;
+    auto on = [&](int x, int y) { return LayerClass(flags[y * 256 + x]) == layer; };
+    int x0 = cx, x1 = cx + 1, y0 = cy, y1 = cy + 1;
+    while (x0 > 0 && on(x0 - 1, cy)) x0--;
+    while (x1 < 256 && on(x1, cy)) x1++;
+    while (y0 > 0 && on(cx, y0 - 1)) y0--;
+    while (y1 < 192 && on(cx, y1)) y1++;
+    if (x1 - x0 < 48 || y1 - y0 < 48) return false;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+            if (!on(x, y)) return false;
+    rect[0] = x0, rect[1] = y0, rect[2] = x1, rect[3] = y1;
+    return true;
+}
+
+// Where a window (rect: x0, y0, x1, y1, exclusive, on the screen `px`) can be made n columns wider
+// without a seam, the n columns from there drawn twice: inside its longest run of columns alike top
+// to bottom (a level-up window's between its stats' names and their numbers), with a column of the
+// run on each side of them. -1 if no run is long enough.
+inline int PlainColumns(const uint32_t* px, const int rect[4], int n)
+{
+    if (!px || n < 1) return -1;
+    auto alike = [&](int a, int b) {
+        for (int y = rect[1]; y < rect[3]; y++)
+            if ((px[y * 256 + a] & 0xFFFFFF) != (px[y * 256 + b] & 0xFFFFFF)) return false;
+        return true;
+    };
+    int best = 0, bestStart = -1, run = 1;
+    for (int x = rect[0] + 1; x < rect[2]; x++)
+    {
+        run = alike(x - 1, x) ? run + 1 : 1;
+        if (run > best) best = run, bestStart = x - run + 1;
+    }
+    return best >= n + 2 ? bestStart + (best - n) / 2 : -1;
+}
+
 // Whether a Pokestar Studios shoot's speech bubbles are on the touch screen (StudioLinesScene): their
 // near-white insides below the status bar, some 5,000 pixels each. Not while the battle's idle Poke
 // Ball is still there as the choice begins, nor while the screen fades from black into them (master
@@ -186,6 +231,349 @@ inline bool OptionsPanel(const ScreenImage& top)
         int bg0 = 0;
         for (int x = 0; x < 256; x++) bg0 += LayerClass(top.flags[y * 256 + x]) == LAYER_BG0;
         if (bg0 < 192) return false;
+    }
+    return true;
+}
+
+// Black 2 and White 2's X menu over the overworld on one view, made of the game's own pieces. The touch
+// screen holds up to six buttons, two to a row (126 x 44 pixels each from x 2 and 130, rows 48 apart from
+// y 22; the menu fills them row by row) on a grid pattern, and along its foot a bar (rows 165-191) with the
+// red cross that closes the menu (x 229-242). Here:
+//   - the overworld a little darker behind the menu;
+//   - the bar across the foot of the view, its cross at the right end (touched, it closes the menu), its
+//     plain middle (one column) widened;
+//   - the buttons in their own shapes (the pattern around them left out), in the game's own grid so that
+//     the D-pad moves the highlight where it looks like it should, against the view's right edge above the
+//     bar, each with a shadow down and to the right; each with its icon (completed) and its name together
+//     in its middle, the buttons as much narrower as that leaves them room for (FieldMenuPlan);
+// all at a whole number of output pixels per DS pixel (`unit`: MergedUnit; twice the DS's own on a Steam
+// Deck) so that the pixel art stays sharp. As the menu comes up the buttons slide in from the right, a row
+// after the one above, the bar rises from the foot of the view and the darkening fades in; as it goes the
+// darkening fades out. `now`: the frame. False while the touch screen has no buttons (the menu opening or
+// closing).
+struct FieldMenuMotion
+{
+    bool seen = false;
+    uint32_t shownFrom = 0, shownLast = 0; // the frames the buttons came up and were last there
+    // Per slot (row * 2 + column): how many columns its icon lacks at its left (FieldMenuMissing), from while
+    // the slot is not chosen (the chosen button's icon is drawn in other colours, two rows higher); -1 until then.
+    int8_t missing[6] = { -1, -1, -1, -1, -1, -1 };
+};
+inline FieldMenuMotion& FieldMenuNow() { static FieldMenuMotion m; return m; }
+
+enum
+{
+    FieldMenuIconGap = 8,  // between an icon and its name
+    FieldMenuMargin = 8,   // at least, either side of the widest icon and name together
+    FieldMenuCut = 98,     // where a button is made narrower: columns taken out from here (plain face up to x 120)
+    FieldMenuMostTrim = 22,
+};
+
+// The face of an X menu button with nothing on it at (x, y) of its slot, where icons go (x 3-35, rows 3-37):
+// along the top the tab's lines (rows 3-5; the chosen button's icon reaches into them), as they are at x 36,
+// right of every icon; below them the face and the frame's column down x 3, as they are on row 38, below
+// every icon.
+inline uint32_t FieldMenuFace(const ScreenImage& touch, int bx, int by, int x, int y)
+{
+    return touch.pixels[(by + (y < 6 ? y : 38)) * 256 + bx + (y < 6 ? 36 : x)] & 0xFFFFFF;
+}
+
+// How many columns an X menu icon lacks at its left. The game draws every icon as if it ran on under the
+// button's left edge: cut at x 3 of its slot, dark inside it there, which beside its name in the middle of the
+// button looked half drawn. It is completed with its other side turned half a turn (a ball, a card, a device
+// at a slant look the same turned so), which the m columns missing at its left would make it: the icon
+// (w x h from x 3 and its top row, `on` where it has a pixel, `rgb` its colours) turned about the middle of
+// it with m more columns. The m leaving fewest rows open at the icon's left (the row's first light pixel more
+// than 2 in from its start: dark inside, not the icon's outline), each open row worth no more than 3% less
+// overlap between the turned icon and the icon; the fewer columns of two alike.
+inline int FieldMenuMissing(const uint32_t* rgb, const bool* on, int w, int h)
+{
+    auto light = [](uint32_t c) { return std::max({ (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF }) > 120; };
+    float overlap[10] = {};
+    int open[10] = {};
+    for (int m = 0; m < 10; m++)
+    {
+        int both = 0, either = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                if (!on[y * w + x]) continue;
+                either++;
+                const int tx = w - 1 - m - x, ty = h - 1 - y; // (turned)
+                if (tx >= 0) { if (on[ty * w + tx]) both++; else either++; }
+            }
+        overlap[m] = either ? (float)both / either : 0;
+        for (int y = 0; y < h; y++)
+        {
+            // The row from its first pixel (the turned icon's, left of x 0, or the icon's): its first light one.
+            int first = 999, firstLight = 999;
+            for (int x = -m; x < w; x++)
+            {
+                const int sx = x < 0 ? w - 1 - m - x : x, sy = x < 0 ? h - 1 - y : y;
+                if (!on[sy * w + sx]) continue;
+                first = std::min(first, x);
+                if (light(rgb[sy * w + sx])) { firstLight = x; break; }
+            }
+            if (first != 999 && (firstLight == 999 || firstLight - first > 2)) open[m]++;
+        }
+    }
+    const float best = *std::max_element(overlap, overlap + 10);
+    int pick = 0;
+    for (int m = 1; m < 10; m++)
+        if (open[m] + 30 * (best - overlap[m]) < open[pick] + 30 * (best - overlap[pick])) pick = m;
+    return pick;
+}
+
+// An X menu button's name and icon (its name on BG2 over the button (BG1), its icon a sprite at its left).
+// The game writes every name from x 48 of its slot and puts every icon against the button's left edge, so
+// the short names (BAG, SAVE) stood left of the button's middle with the button empty right of them, every
+// icon well apart from its name (18-25 pixels) and cut off at its left (FieldMenuMissing); drawn on their
+// own, without the grid around them, that showed. Here the name and its icon go together in the middle of
+// the button, the icon completed and FieldMenuIconGap pixels from the name.
+//   Where the name was, the button's face is drawn again from below it along the face's 45-degree stripe
+// (dark left of it, lighter right; the chosen button's in blues), which lines that stripe up: from rows below
+// the name down to row 36 (rows 37-38 of the chosen button have a second, short stripe), in as many bands as
+// that takes. Where the icon was (left of that stripe) the face is plain (FieldMenuFace), and the icon is
+// what differs from it. On the chosen button the whole face is a sprite too (the game draws the highlight
+// over the button), so its icon is cut from it by the face's colours (`keys`, up to four) rather than as the
+// sprite layer.
+// Relative to the slot: the name at (x, y), w x h; each band's first row, rows and the distance its face is
+// taken from (down and right); the icon's visible part from x 3 (iw wide; on the chosen button its first
+// column is the highlight's frame) and rows iy-iy+ih-1, `missing` columns missing at its left. `motion`
+// keeps each slot's missing columns from when it was not chosen. False for a slot whose name was not found,
+// or whose face could not be drawn again under it.
+struct FieldMenuPlan
+{
+    int x = 0, y = 0, w = 0, h = 0;
+    int bands = 0;
+    int band[3][3] = {};
+    bool icon = false, chosen = false;
+    int iy = 0, iw = 0, ih = 0, missing = 0;
+    uint32_t keys[4] = { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
+    // The icon (completed) and the name together, and where the name starts in that.
+    int Width() const { return Lead() + w; }
+    int Lead() const { return icon ? missing + iw + FieldMenuIconGap : 0; }
+};
+inline bool FieldMenuPlanFor(const ScreenImage& touch, int bx, int by, int8_t& missing, FieldMenuPlan& p)
+{
+    p = FieldMenuPlan();
+    if (!touch.flags || !touch.pixels) return false;
+    auto at = [&](int x, int y) { return touch.pixels[(by + y) * 256 + bx + x] & 0xFFFFFF; };
+    int x0 = 126, y0 = 44, x1 = -1, y1 = -1, iy0 = 44, ix1 = -1, iy1 = -1;
+    for (int y = 0; y < 44; y++)
+        for (int x = 0; x < 126; x++)
+        {
+            if (LayerClass(touch.flags[(by + y) * 256 + bx + x]) == LAYER_BG2)
+                x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y);
+            else if (x >= 3 && x < 36 && y >= 3 && y < 38 && at(x, y) != FieldMenuFace(touch, bx, by, x, y))
+                iy0 = std::min(iy0, y), ix1 = std::max(ix1, x), iy1 = std::max(iy1, y);
+        }
+    if (x1 < 0 || y0 < 12 || x1 >= FieldMenuCut) return false;
+    p.x = x0, p.y = y0, p.w = x1 - x0 + 1, p.h = y1 - y0 + 1;
+    const int room = 36 - y1;
+    if (room < 1) return false;
+    for (int y = y0; y <= y1; y += room)
+    {
+        const int last = std::min(y1, y + room - 1), down = 36 - last;
+        if (p.bands == 3 || x1 + down > 120) return false;
+        p.band[p.bands][0] = y, p.band[p.bands][1] = last - y + 1, p.band[p.bands][2] = down;
+        p.bands++;
+    }
+    if (ix1 < 0) return true;
+    p.icon = true;
+    p.iy = iy0, p.iw = ix1 - 2, p.ih = iy1 - iy0 + 1;
+    p.chosen = LayerClass(touch.flags[(by + 30) * 256 + bx + 100]) == LAYER_OBJ;
+    if (!p.chosen || missing < 0)
+    {
+        uint32_t rgb[33 * 35];
+        bool on[33 * 35];
+        for (int y = 0; y < p.ih; y++)
+            for (int x = 0; x < p.iw; x++)
+            {
+                const uint32_t c = at(3 + x, p.iy + y);
+                rgb[y * p.iw + x] = c;
+                on[y * p.iw + x] = c != FieldMenuFace(touch, bx, by, 3 + x, p.iy + y);
+            }
+        const int m = FieldMenuMissing(rgb, on, p.iw, p.ih);
+        if (!p.chosen) missing = (int8_t)m;
+        p.missing = m;
+    }
+    else p.missing = missing;
+    int n = 0;
+    for (int y = p.iy; p.chosen && y < p.iy + p.ih; y++)
+        for (int x = 3; x < 3 + p.iw; x++)
+        {
+            const uint32_t face = FieldMenuFace(touch, bx, by, x, y);
+            if (std::find(p.keys, p.keys + n, face) != p.keys + n) continue;
+            if (n == 4) { p.icon = false; return true; }
+            p.keys[n++] = face;
+        }
+    return true;
+}
+
+inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float viewRight, float unit, uint32_t now)
+{
+    FieldMenuMotion& m = FieldMenuNow();
+    const uint32_t* px = touch.pixels;
+    struct Slot { int row, col; FieldMenuPlan plan; bool planned; };
+    std::vector<Slot> slots;
+    int rows = 0;
+    auto at = [&](int x, int y) { return px[y * 256 + x] & 0xFFFFFF; };
+    // Only while the bar has its cross (x 229-242, rows 174-185) over its plain colour: the game puts the
+    // bar away first as the menu closes, two frames before the buttons slide off, their icons left behind
+    // in a frame between (drawn, the icons were on the wrong buttons).
+    const bool up = px && at(235, 180) != at(0, 180) && at(220, 180) == at(0, 180);
+    for (int row = 0; row < 3 && up; row++)
+        for (int col = 0; col < 2; col++)
+        {
+            // A button in its place: its frame (light, blue on the one chosen) down its left edge, along the
+            // top of its tab and along its foot, inside an outline of another colour down its left edge and
+            // under its foot (on row 42 of its slot), the pattern below that. (The game slides the buttons up
+            // into their places as the menu opens and down off the screen as it closes, the icons left where
+            // they are: cut in their places, those frames showed buttons cut through and icons on the pattern.)
+            const int bx = col ? 130 : 2, by = 22 + row * 48;
+            const uint32_t frame = at(bx + 2, by + 20), outline = at(bx, by + 20), below = at(bx + 60, by + 43);
+            const int lum = (((frame >> 16) & 0xFF) + ((frame >> 8) & 0xFF) + (frame & 0xFF)) / 3;
+            if (lum > 100 && frame != outline && at(bx + 3, by + 4) == frame && at(bx + 60, by + 40) == frame &&
+                at(bx + 60, by + 42) == outline && below != outline && below != frame)
+            {
+                slots.push_back({ row, col, {}, false });
+                rows = row + 1;
+            }
+        }
+    auto ease = [](float t) { t = std::clamp(t, 0.0f, 1.0f); return 1 - (1 - t) * (1 - t) * (1 - t); };
+    const float darkest = 77; // (30%)
+    auto darken = [&](float amount) {
+        Element dim = FillRect(viewLeft, 0, (int)std::ceil(viewRight - viewLeft), 192, 0x000000);
+        dim.alpha = (uint8_t)(darkest * amount);
+        if (dim.alpha) sc.items.push_back(dim);
+    };
+    if (slots.empty())
+    {
+        if (m.seen && now >= m.shownLast && now - m.shownLast < 8) darken(1 - (now - m.shownLast) / 8.0f);
+        return false;
+    }
+    if (!m.seen || now < m.shownLast || now - m.shownLast > 2)
+    {
+        m.shownFrom = now;
+        std::fill(m.missing, m.missing + 6, (int8_t)-1);
+    }
+    m.seen = true;
+    m.shownLast = now;
+    const float t = (float)(now - m.shownFrom);
+    const int k = unit > 0 ? std::max(1, (int)std::lround(unit * 0.48f)) : 0;
+    const float s = k ? k / unit : 0.48f; // (base pixels per DS pixel)
+    const float rise = ease(t / 6);
+    darken(rise);
+    const float barTop = 192 - 27 * s;
+    Element bar = Crop(1, 0, 165, 1, 27);
+    bar.scale = s;
+    bar.stretchX = (viewRight - viewLeft) / s;
+    bar.dx = viewLeft;
+    bar.dy = barTop + (1 - rise) * 27 * s;
+    bar.crisp = true;
+    sc.items.push_back(bar);
+    Element cross = Crop(1, 220, 165, 36, 27);
+    cross.scale = s;
+    cross.dx = viewRight - 36 * s;
+    cross.dy = bar.dy;
+    cross.crisp = true;
+    sc.items.push_back(cross);
+    // Each button's name and icon (FieldMenuPlan); the buttons narrower by as many columns (out of the plain
+    // face from x FieldMenuCut) as leaves FieldMenuMargin either side of the widest name and icon. Any button
+    // whose name was not found is drawn as the game has it, and none narrower.
+    int widest = 0;
+    bool all = true;
+    for (Slot& slot : slots)
+    {
+        const int bx = slot.col ? 130 : 2, by = 22 + slot.row * 48;
+        slot.planned = FieldMenuPlanFor(touch, bx, by, m.missing[slot.row * 2 + slot.col], slot.plan);
+        all = all && slot.planned;
+        if (slot.planned) widest = std::max(widest, slot.plan.Width());
+    }
+    const int trim = all ? std::clamp(117 - widest - 2 * FieldMenuMargin, 0, (int)FieldMenuMostTrim) : 0;
+    // A button shows x 0-124 of its slot, less the columns taken out, rows 2-42 (a tab at its top left, rows
+    // 2-7, over the rest from row 8); the grid's pattern (its two colours) around it is left out. 8 DS pixels
+    // from the view's right edge and above the bar, 3 between the columns as in the game.
+    const uint32_t pattern = px[21 * 256 + 1] & 0xFFFFFF, lines = px[20 * 256 + 1] & 0xFFFFFF;
+    const float right = viewRight - 8 * s, foot = barTop - 8 * s;
+    const int lastFoot = 22 + (rows - 1) * 48 + 43;
+    for (const Slot& slot : slots)
+    {
+        const int bx = slot.col ? 130 : 2, by = 22 + slot.row * 48;
+        const FieldMenuPlan& plan = slot.plan;
+        const float in = ease((t - slot.row) / 6);
+        const float x = right - (125 - trim) * s - (slot.col ? 0 : (128 - trim) * s) + (1 - in) * 48 * s,
+                    y = foot - (lastFoot - by) * s;
+        const uint8_t alpha = (uint8_t)(255 * std::min(1.0f, in * 1.5f));
+        Element shadow = FillRect(x + 2 * s, y + 10 * s, 125 - trim, 35, 0x000000);
+        shadow.scale = s;
+        shadow.alpha = (uint8_t)(96 * in);
+        if (shadow.alpha) sc.items.push_back(shadow);
+        if (!alpha) continue;
+        auto piece = [&](int sx, int sy, int w, int h, int toX, int toY) {
+            Element e = Crop(1, bx + sx, by + sy, w, h);
+            e.scale = s;
+            e.dx = x + toX * s;
+            e.dy = y + toY * s;
+            e.crisp = true;
+            e.alpha = alpha;
+            return e;
+        };
+        // The face over where the name was (under the button, which leaves the name out).
+        for (int i = 0; slot.planned && i < plan.bands; i++)
+        {
+            const int first = plan.band[i][0], bandRows = plan.band[i][1], down = plan.band[i][2];
+            sc.items.push_back(piece(plan.x + down, first + down, plan.w, bandRows, plan.x, first));
+        }
+        // The button: its left part, then its right end moved in by the columns taken out.
+        for (int part = 0; part < 2; part++)
+        {
+            if (part && !trim) break;
+            const int from = part ? FieldMenuCut + trim : 0, w = trim ? (part ? 126 - from : (int)FieldMenuCut) : 126;
+            Element b = piece(from, 0, w, 44, part ? (int)FieldMenuCut : 0, 0);
+            b.keys[0] = pattern;
+            b.keys[1] = lines;
+            b.keyRing = 8;
+            if (slot.planned) b.drop = LAYER_BG2;
+            sc.items.push_back(b);
+        }
+        if (!slot.planned) continue;
+        // The icon and the name in the middle of the button's inside (x 4 to its right frame).
+        const int start = 4 + (int)std::lround((117 - trim - plan.Width()) / 2.0f);
+        Element word = piece(plan.x, plan.y, plan.w, plan.h, start + plan.Lead(), plan.y);
+        word.drop = (uint8_t)~LAYER_BG2;
+        sc.items.push_back(word);
+        if (!plan.icon) continue;
+        // The face over where the icon was: a row at a time across the tab's lines, below them a column of a
+        // colour at a time.
+        auto face = [&](int fx, int fy, int w, int h, uint32_t rgb) {
+            Element f = FillRect(x + fx * s, y + fy * s, w, h, rgb);
+            f.scale = s;
+            f.alpha = alpha;
+            sc.items.push_back(f);
+        };
+        const int faceFrom = std::max(plan.iy, 6), iconEnd = plan.iy + plan.ih;
+        for (int r = plan.iy; r < std::min(6, iconEnd); r++) face(3, r, plan.iw, 1, FieldMenuFace(touch, bx, by, 3, r));
+        for (int c = 3; faceFrom < iconEnd && c < 3 + plan.iw;)
+        {
+            const uint32_t rgb = FieldMenuFace(touch, bx, by, c, faceFrom);
+            int run = 1;
+            while (c + run < 3 + plan.iw && FieldMenuFace(touch, bx, by, c + run, faceFrom) == rgb) run++;
+            face(c, faceFrom, run, iconEnd - faceFrom, rgb);
+            c += run;
+        }
+        // The icon, and left of it its other side turned half a turn for the columns it lacks.
+        for (int part = 0; part < 2; part++)
+        {
+            if (part && !plan.missing) break;
+            Element i = part ? piece(3 + plan.iw - plan.missing, plan.iy, plan.missing, plan.ih, start, plan.iy)
+                             : piece(3, plan.iy, plan.iw, plan.ih, start + plan.missing, plan.iy);
+            i.flipX = i.flipY = part == 1;
+            if (plan.chosen) std::copy(plan.keys, plan.keys + 4, i.keys);
+            else i.drop = (uint8_t)~LAYER_OBJ;
+            sc.items.push_back(i);
+        }
     }
     return true;
 }

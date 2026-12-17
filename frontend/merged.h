@@ -404,6 +404,11 @@ struct MergedView
 // narrower one stands in the middle of the output, black bars beside it (MergedBlackBars).
 inline float g_mergedAspect = 0;
 
+// Output pixels per base pixel of the view being drawn (MergedMakeView's unit), set each frame by the
+// program that draws it: for pieces drawn a whole number of output pixels per DS pixel, which keeps
+// pixel art sharp. 0 where nothing sets it.
+inline float& MergedUnit() { static float unit = 0; return unit; }
+
 // The output columns the view covers, after ASPECT RATIO: x0 to x1.
 inline void MergedViewColumns(int outW, int outH, int& x0, int& x1)
 {

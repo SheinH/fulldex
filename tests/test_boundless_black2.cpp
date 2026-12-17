@@ -769,6 +769,262 @@ static void DefinitiveEdition()
     for (const Element& e : fight.items)
         if (e.screen == 1 && e.sx == 92 && e.sw == 69) icons = &e;
     assert(icons && icons->sy == 97 && icons->sh == 28);
+
+    // The level-up window (BG3, x 162-253, rows 34-141, over the player's box), two columns short of the
+    // screen's right edge: found whole, and widened by those two columns between its stats' names and their
+    // numbers (x 209-228 alike top to bottom), not inside its border or its words.
+    int win[4] = {};
+    uint8_t layer = 0;
+    assert(!Gen5Strip::LevelUpWindow(battle.fl.data(), win, layer)); // (the foe's banner: too low)
+    battle.Fill(128, 61, 255, 76, 0, LAYER_3D);
+    assert(!Gen5Strip::LevelUpWindow(battle.fl.data(), win, layer));
+    battle.Fill(162, 34, 253, 141, 0xFBFBFB, LAYER_BG3);
+    battle.Fill(162, 34, 253, 34, 0, LAYER_BG3);
+    battle.Fill(162, 141, 253, 141, 0, LAYER_BG3);
+    battle.Fill(162, 34, 162, 141, 0, LAYER_BG3);
+    battle.Fill(253, 34, 253, 141, 0, LAYER_BG3);
+    for (int row = 0; row < 6; row++) // (letters: a column of ink in every other column)
+        for (int x = 168; x <= 247; x += 2)
+            if (x <= 208 || x >= 229) battle.Fill(x, 40 + row * 16, x, 50 + row * 16, 0x404040, LAYER_BG3);
+    assert(Gen5Strip::LevelUpWindow(battle.fl.data(), win, layer));
+    assert(win[0] == 162 && win[1] == 34 && win[2] == 254 && win[3] == 142 && layer == LAYER_BG3);
+    const int split = Gen5Strip::PlainColumns(battle.px.data(), win, 256 - win[2]);
+    assert(split >= 210 && split + 2 <= 228);
+    assert(Gen5Strip::PlainColumns(battle.px.data(), win, 30) == -1);
+    // (A window with something else over it, or none of that size, is not one.)
+    battle.Fill(200, 100, 205, 105, 0xFFFFFF, LAYER_OBJ);
+    assert(!Gen5Strip::LevelUpWindow(battle.fl.data(), win, layer));
+    assert(!Gen5Strip::LevelUpWindow(nullptr, win, layer));
+}
+
+// Black 2's X menu (Boundless Black 2's too) on one view: Gen5Strip::FieldMenu.
+static void XMenu()
+{
+    // The touch screen: the grid pattern (0x494949, lines 0x383838 every 8 pixels), six buttons in their slots
+    // (126 x 44 from x 2 and 130, rows 48 apart from y 22: an outline 0x303030 around a light frame, dark inside),
+    // the bar along its foot (rows 165-191) with the red cross at x 229-242, rows 174-185.
+    Screen touch;
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++) touch.Fill(x, y, x, y, x % 8 == 4 || y % 8 == 4 ? 0x383838 : 0x494949, LAYER_BG3);
+    auto button = [&](int row, int col, uint32_t frame) {
+        const int bx = col ? 130 : 2, by = 22 + row * 48;
+        touch.Fill(bx, by + 2, bx + 124, by + 42, 0x303030, LAYER_BG1);
+        touch.Fill(bx + 1, by + 3, bx + 123, by + 41, frame, LAYER_BG1);
+        touch.Fill(bx + 4, by + 6, bx + 120, by + 38, 0x202020, LAYER_BG1);
+    };
+    for (int row = 0; row < 3; row++)
+        for (int col = 0; col < 2; col++) button(row, col, row == 1 && col == 0 ? 0xF3F3F3 : 0xCBCBCB); // (BAG chosen)
+    for (int y = 165; y < 192; y++) touch.Fill(0, y, 255, y, y < 169 ? 0x282828 : 0x101010 * std::max(0, 6 - (y - 169) / 2), LAYER_BG0);
+    touch.Fill(229, 174, 242, 185, 0xFB3820, LAYER_OBJ);
+
+    const MergedView view = MergedMakeView(1280, 800); // (a Steam Deck)
+    const float left = 128 - view.width / 2, right = 128 + view.width / 2;
+    Gen5Strip::FieldMenuNow() = {};
+    Scene sc;
+    for (uint32_t now = 100; now <= 112; now++) // (the buttons slide in over the first frames)
+    {
+        sc = Scene();
+        sc.items = { FullScreen(0) };
+        assert(Gen5Strip::FieldMenu(sc, touch.Image(), left, right, view.unit, now));
+    }
+    // Twice the DS's own pixels, in whole output pixels: the buttons cut out of the pattern, against the view's
+    // right edge above the bar, which runs across the foot of the view, its cross at the right end; the overworld
+    // darker behind them.
+    const float s = 2 / view.unit;
+    std::vector<const Element*> buttons;
+    const Element *bar = nullptr, *cross = nullptr, *dim = nullptr;
+    for (const Element& e : sc.items)
+    {
+        if (e.screen == 1 && e.sw == 126 && e.sh == 44) buttons.push_back(&e);
+        if (e.screen == 1 && e.sw == 1) bar = &e;
+        if (e.screen == 1 && e.sx == 220) cross = &e;
+        if (e.screen < 0 && e.sw > 256) dim = &e;
+    }
+    assert(buttons.size() == 6 && bar && cross && dim && dim->alpha == 77);
+    for (const Element* b : buttons)
+    {
+        assert(std::fabs(b->scale - s) < 1e-4f && b->crisp && b->alpha == 255);
+        assert(b->keys[0] == 0x494949 && b->keys[1] == 0x383838 && b->keyRing == 8);
+        if (b->sx == 130) assert(std::fabs(b->dx + 125 * s - (right - 8 * s)) < 0.01f); // (its frame ends at x 254)
+    }
+    assert(std::fabs(bar->dy - (192 - 27 * s)) < 0.01f && std::fabs(bar->dx - left) < 0.01f &&
+           std::fabs(bar->sw * bar->scale * bar->stretchX - (right - left)) < 0.01f);
+    assert(std::fabs(cross->dx + 36 * s - right) < 0.01f && cross->dy == bar->dy);
+    const Element* last = nullptr;
+    for (const Element* b : buttons) if (b->sy == 118) last = b;
+    assert(last && std::fabs(last->dy + 43 * s - (bar->dy - 8 * s)) < 0.01f);
+    // Touched, a button is its own slot on the touch screen and the cross closes the menu.
+    int tx, ty;
+    for (const Element* b : buttons)
+    {
+        assert(MergedTouch(sc, b->dx + 70 * s, b->dy + 24 * s, tx, ty));
+        assert(tx >= b->sx && tx < b->sx + 126 && ty >= b->sy && ty < b->sy + 44);
+    }
+    assert(MergedTouch(sc, cross->dx + 15 * s, cross->dy + 15 * s, tx, ty) && tx >= 229 && tx <= 242 && ty >= 174 && ty <= 185);
+
+    // Icons are cut off at their left (at x 3 of the slot, dark inside there): completed with their other side
+    // turned half a turn, for as many columns as that takes. A ball 20 across, its first 4 columns cut off: 4 (or
+    // one either way); a whole ball (or a plain block, the same turned): none.
+    auto ball = [](int cut, std::vector<uint32_t>& rgb, std::vector<uint8_t>& on, int& w, int& h) {
+        w = 20 - cut, h = 20;
+        rgb.assign(w * h, 0), on.assign(w * h, 0);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                const float d = std::hypot(x + cut - 9.5f, y - 9.5f);
+                if (d > 10) continue;
+                on[y * w + x] = 1;
+                rgb[y * w + x] = d >= 8.5f ? 0xFB8020 : 0x101010;
+            }
+    };
+    std::vector<uint32_t> rgb;
+    std::vector<uint8_t> on;
+    int bw, bh;
+    ball(4, rgb, on, bw, bh);
+    int missing = Gen5Strip::FieldMenuMissing(rgb.data(), (const bool*)on.data(), bw, bh);
+    assert(missing >= 3 && missing <= 5);
+    ball(0, rgb, on, bw, bh);
+    assert(Gen5Strip::FieldMenuMissing(rgb.data(), (const bool*)on.data(), bw, bh) == 0);
+
+    // The menu with its names (BG2 over the buttons, from x 48 of each slot, rows 18-28, as the game writes them)
+    // and icons (sprites from x 3, cut off there): each name and its icon (completed) go together in the middle
+    // of the button, the icon 8 from the name, the buttons narrower by the columns that leaves 8 either side of
+    // the widest (out of the plain face from x 98).
+    Screen named = touch;
+    const int widths[6] = { 42, 42, 17, 39, 24, 42 };
+    for (int slot = 0; slot < 6; slot++)
+    {
+        const int bx = slot % 2 ? 130 : 2, by = 22 + slot / 2 * 48;
+        for (int x = 0; x < widths[slot]; x += 2) named.Fill(bx + 48 + x, by + 18, bx + 48 + x, by + 28, 0xFBFBFB, LAYER_BG2);
+        named.Fill(bx + 3, by + 10, bx + 22, by + 34, 0x30A0F0, LAYER_OBJ); // (a block: nothing to complete)
+    }
+    // (BAG's icon a ball cut off by 4 instead, rows 11-30 of the slot.)
+    named.Fill(2 + 3, 70 + 10, 2 + 3, 70 + 34, 0xF3F3F3, LAYER_BG1); // (its frame's column and face back)
+    named.Fill(2 + 4, 70 + 10, 2 + 22, 70 + 34, 0x202020, LAYER_BG1);
+    for (int y = 0; y < 20; y++)
+        for (int x = 0; x < 16; x++)
+        {
+            const float d = std::hypot(x + 4 - 9.5f, y - 9.5f);
+            if (d <= 10) named.Fill(2 + 3 + x, 70 + 11 + y, 2 + 3 + x, 70 + 11 + y, d >= 8.5f ? 0xFB8020 : 0x101010, LAYER_OBJ);
+        }
+    Gen5Strip::FieldMenuPlan plan;
+    int8_t kept = -1;
+    assert(Gen5Strip::FieldMenuPlanFor(named.Image(), 2, 70, kept, plan));
+    assert(plan.x == 48 && plan.y == 18 && plan.w == 17 && plan.h == 11 && plan.bands == 2);
+    assert(plan.band[0][0] == 18 && plan.band[0][1] == 8 && plan.band[0][2] == 11);
+    assert(plan.band[1][0] == 26 && plan.band[1][1] == 3 && plan.band[1][2] == 8);
+    assert(plan.icon && !plan.chosen && plan.iy == 11 && plan.iw == 16 && plan.ih == 20);
+    assert(plan.missing >= 3 && plan.missing <= 5 && kept == plan.missing); // (kept for when it is chosen)
+    const int bagMissing = plan.missing;
+    assert(plan.Width() == bagMissing + 16 + 8 + 17 && plan.Lead() == bagMissing + 16 + 8);
+    Gen5Strip::FieldMenuPlan pokedex;
+    int8_t keptDex = -1;
+    assert(Gen5Strip::FieldMenuPlanFor(named.Image(), 130, 22, keptDex, pokedex) && pokedex.missing == 0 && pokedex.iw == 20);
+    // The widest: 20 + 8 + 42 = 70, so 117 - 70 - 16 = 31 columns could go; at most 22 do.
+    Gen5Strip::FieldMenuNow() = {};
+    for (uint32_t now = 100; now <= 112; now++)
+    {
+        sc = Scene();
+        sc.items = { FullScreen(0) };
+        assert(Gen5Strip::FieldMenu(sc, named.Image(), left, right, view.unit, now));
+    }
+    const int trim = 22;
+    const Element *bagLeft = nullptr, *bagRight = nullptr, *dexRight = nullptr, *word = nullptr, *icon = nullptr, *turned = nullptr;
+    int patches = 0, faces = 0;
+    for (const Element& e : sc.items)
+    {
+        if (e.screen != 1) { faces += e.screen < 0 && e.sh == 20; continue; }
+        if (e.sx == 2 && e.sy == 70 && e.sw == 98) bagLeft = &e;
+        if (e.sx == 2 + 98 + trim && e.sy == 70) bagRight = &e;
+        if (e.sx == 130 + 98 + trim && e.sy == 22) dexRight = &e;
+        if (e.sx == 50 && e.sy == 88 && e.drop == (uint8_t)~LAYER_BG2) word = &e;
+        if (e.sx == 5 && e.sy == 81 && e.drop == (uint8_t)~LAYER_OBJ) icon = &e;
+        if (e.sy == 81 && e.flipX && e.flipY) turned = &e;
+        if (e.sw == 17 && e.drop == 0 && e.sx < 128) patches++;
+    }
+    assert(bagLeft && bagRight && dexRight && word && icon && turned && patches == 2);
+    assert(bagLeft->drop == LAYER_BG2 && bagRight->sw == 126 - 98 - trim && std::fabs(bagRight->dx - (bagLeft->dx + 98 * s)) < 0.01f);
+    // (The right column's frame still ends 8 from the view's edge.)
+    assert(std::fabs(dexRight->dx + (126 - 98 - trim - 1) * s - (right - 8 * s)) < 0.01f);
+    const int start = 4 + (int)std::lround((117 - trim - (bagMissing + 16 + 8 + 17)) / 2.0f);
+    assert(std::fabs(turned->dx - (bagLeft->dx + start * s)) < 0.01f && turned->sw == bagMissing && turned->sx == 5 + 16 - bagMissing);
+    assert(std::fabs(icon->dx - (bagLeft->dx + (start + bagMissing) * s)) < 0.01f && icon->sw == 16);
+    assert(std::fabs(word->dx - (bagLeft->dx + (start + bagMissing + 16 + 8) * s)) < 0.01f && word->sx == 50);
+    assert(faces >= 2); // (where the icon was: the frame's column x 3, then the dark face)
+    assert(bagLeft < word && word < icon && icon < turned);
+    // Touched, any piece of a button is its own slot.
+    int tx2, ty2;
+    assert(MergedTouch(sc, bagRight->dx + 2 * s, bagRight->dy + 24 * s, tx2, ty2) && tx2 >= 2 && tx2 < 128 && ty2 >= 70 && ty2 < 114);
+    assert(MergedTouch(sc, word->dx + 2 * s, word->dy + 4 * s, tx2, ty2) && tx2 >= 2 && tx2 < 128 && ty2 >= 70 && ty2 < 114);
+
+    // The chosen button: the game draws its highlight as a sprite over the whole button, so its icon (another
+    // sprite, two rows higher) is told from it by colour, the face's colours left out of the icon's pieces; its
+    // missing columns are the ones kept from when it was not chosen.
+    Screen chosen = touch;
+    for (int y = 24; y <= 64; y++)
+        for (int x = 2; x <= 126; x++) chosen.fl[y * 256 + x] = 0x90; // (a sprite)
+    chosen.Fill(6, 32, 22, 52, 0xFBCBB2, 0x90);
+    for (int x = 50; x <= 91; x += 2) chosen.Fill(x, 40, x, 50, 0xFBFBFB, LAYER_BG2);
+    int8_t keptChosen = 3;
+    assert(Gen5Strip::FieldMenuPlanFor(chosen.Image(), 2, 22, keptChosen, plan) && plan.w == 41 && plan.bands == 2);
+    assert(plan.icon && plan.chosen && plan.iy == 10 && plan.iw == 18 && plan.missing == 3 && keptChosen == 3);
+    assert(plan.keys[0] == 0xCBCBCB && plan.keys[1] == 0x202020 && plan.keys[2] == 0xFFFFFFFF); // (the frame's column x 3, the face)
+    // (Never seen otherwise: worked out from the chosen one, not kept.)
+    keptChosen = -1;
+    assert(Gen5Strip::FieldMenuPlanFor(chosen.Image(), 2, 22, keptChosen, plan) && keptChosen == -1);
+    // A name with no room below it for the face, or reaching where buttons are made narrower, is left as it is.
+    Screen low = touch;
+    low.Fill(50, 104, 60, 108, 0xFBFBFB, LAYER_BG2);
+    assert(!Gen5Strip::FieldMenuPlanFor(low.Image(), 2, 70, kept, plan));
+    Screen longName = touch;
+    longName.Fill(50, 88, 101, 98, 0xFBFBFB, LAYER_BG2);
+    assert(!Gen5Strip::FieldMenuPlanFor(longName.Image(), 2, 70, kept, plan));
+    // ... and then no button is narrower.
+    Gen5Strip::FieldMenuNow() = {};
+    Screen mixed = named;
+    mixed.Fill(2 + 48 + 50, 70 + 18, 2 + 48 + 52, 70 + 28, 0xFBFBFB, LAYER_BG2);
+    sc = Scene();
+    sc.items = { FullScreen(0) };
+    assert(Gen5Strip::FieldMenu(sc, mixed.Image(), left, right, view.unit, 100));
+    for (const Element& e : sc.items) assert(!(e.screen == 1 && e.sw == 98));
+    Gen5Strip::FieldMenuNow() = {};
+    for (uint32_t now = 100; now <= 112; now++)
+    {
+        sc = Scene();
+        sc.items = { FullScreen(0) };
+        assert(Gen5Strip::FieldMenu(sc, touch.Image(), left, right, view.unit, now));
+    }
+
+    // A button out of its place (the game sliding them in or out) is not drawn...
+    Screen moved = touch;
+    for (int y = 191; y >= 26; y--)
+        for (int x = 2; x < 128; x++) { moved.px[y * 256 + x] = moved.px[(y - 4) * 256 + x]; moved.fl[y * 256 + x] = moved.fl[(y - 4) * 256 + x]; }
+    for (int y = 165; y < 192; y++) moved.Fill(0, y, 128, y, touch.px[y * 256] & 0xFFFFFF, LAYER_BG0); // (the bar as it was)
+    sc = Scene();
+    sc.items = { FullScreen(0) };
+    assert(Gen5Strip::FieldMenu(sc, moved.Image(), left, right, view.unit, 113));
+    int shown = 0;
+    for (const Element& e : sc.items) shown += e.screen == 1 && e.sw == 126;
+    assert(shown == 3);
+    // ... and once the bar's cross is gone (as the menu closes) nothing is, the darkening fading out.
+    Screen closing = touch;
+    closing.Fill(229, 174, 242, 185, closing.px[180 * 256] & 0xFFFFFF, LAYER_BG0);
+    uint8_t fade = 255;
+    for (uint32_t now = 114; now < 124; now++)
+    {
+        sc = Scene();
+        sc.items = { FullScreen(0) };
+        assert(!Gen5Strip::FieldMenu(sc, closing.Image(), left, right, view.unit, now));
+        uint8_t a = 0;
+        for (const Element& e : sc.items)
+        {
+            assert(e.screen != 1);
+            if (e.screen < 0) a = e.alpha;
+        }
+        assert(a < fade || a == 0);
+        fade = a;
+    }
+    assert(fade == 0);
 }
 
 int main()
@@ -785,8 +1041,9 @@ int main()
     CutInSides();
     BadgeSeeThrough();
     DefinitiveEdition();
+    XMenu();
     std::printf("PASS: Boundless Black 2's mega button, terrain and weather, Pokestar Studios' shoots and theater, DexNav search, later Pokemon, "
-                "Mega Evolution's camera, the trainer cut-ins' sides, the badge's see-through 3D, and the Definitive Edition's "
-                "JUKEBOX, BATTLE INFO icons and ability banners\n");
+                "Mega Evolution's camera, the trainer cut-ins' sides, the badge's see-through 3D, the Definitive Edition's "
+                "JUKEBOX, BATTLE INFO icons, ability banners and level-up window, and the X menu\n");
     return 0;
 }
