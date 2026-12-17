@@ -182,6 +182,7 @@ if [ -n "${SSR_MAC_3DS_KIT:-}" ] && [ "$ARCH" = arm64 ]; then
     mkdir -p "$APP/Contents/Resources/3ds/program"
     tar -xJf "$SSR_MAC_3DS_KIT" -C "$APP/Contents/Resources/3ds/program"
     [ -x "$APP/Contents/Resources/3ds/program/pokemon-oras" ] || fail "the 3DS kit has no pokemon-oras"
+    { python3 tools/3ds/check_engine.py "$APP/Contents/Resources/3ds/program" || { [ "${FULLDEX_RELEASE:-}" = 1 ] && fail "the Mac 3DS kit is not from the engine pinned in tools/3ds/engine.txt"; echo "warning: the 3DS engine kit is not the one pinned in tools/3ds/engine.txt (fine for a test build, not for a release)"; }; }
     say "3DS games too: $(cat "$APP/Contents/Resources/3ds/program/VERSIONS.txt" 2>/dev/null | tr '\n' ' ')"
 fi
 lipo -archs "$APP/Contents/MacOS/pokemon-ds-wide" | grep -qx "$ARCH" || fail "the program is not built for $ARCH"

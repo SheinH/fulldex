@@ -39,6 +39,7 @@ if [ -n "${SSR_IOS_3DS_KIT:-}" ] && [ "$TARGET" = device ]; then
     KIT3DS="$HERE/build-ios-3ds-kit"
     rm -rf "$KIT3DS"; mkdir -p "$KIT3DS"
     tar -xJf "$SSR_IOS_3DS_KIT" -C "$KIT3DS"
+    { python3 tools/3ds/check_engine.py "$KIT3DS" || { [ "${FULLDEX_RELEASE:-}" = 1 ] && { printf '\n== FAILED: the iOS 3DS kit is not from the engine pinned in tools/3ds/engine.txt\n' >&2; exit 1; }; echo "warning: the 3DS engine kit is not the one pinned in tools/3ds/engine.txt (fine for a test build, not for a release)"; }; }
 fi
 # The DS games played natively: SSR_IOS_DS_KIT names ios-native-ds-kit.tar.xz (eidos's host for Black and White;
 # each game's own code comes from the player's PC: Put On My iPhone). Simulator builds too.
