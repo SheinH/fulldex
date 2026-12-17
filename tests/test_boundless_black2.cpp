@@ -863,10 +863,10 @@ static void XMenu()
     assert(MergedTouch(sc, cross->dx + 15 * s, cross->dy + 15 * s, tx, ty) && tx >= 229 && tx <= 242 && ty >= 174 && ty <= 185);
 
     // The menu with its names (BG2 over the buttons, from x 48 of each slot, rows 18-28, as the game writes them)
-    // and icons (sprites from x 3, cut off there): each name and its icon go together in the middle of the
-    // button, the icon 8 from the name, a column's buttons narrower by the columns that leaves 5 either side of
-    // its widest (out of the plain face from x 82). An icon known by its size (FieldMenuIcons) is completed by
-    // hand at its left in its own colours; others are drawn as they are.
+    // and icons (sprites from x 3, cut off there): each icon 5 in from its button's inside (x 4), the name 8
+    // after it, a column's buttons narrower by the columns that leaves 5 either side of its widest (out of the
+    // plain face from x 82). An icon known by its size (FieldMenuIcons) is completed by hand at its left in its
+    // own colours; others are drawn as they are.
     Screen named = touch;
     const int widths[6] = { 42, 42, 17, 39, 24, 42 };
     for (int slot = 0; slot < 6; slot++)
@@ -940,38 +940,40 @@ static void XMenu()
     // (The right column's frame still ends at the view's edge, the left column 3 left of it.)
     assert(std::fabs(dexRight->dx + (126 - cut - trimRight - 1) * s - right) < 0.01f);
     assert(std::fabs(bagLeft->dx - (right - (125 - trimRight) * s - (128 - trim) * s)) < 0.01f);
-    const int start = 4 + (int)std::lround((117 - trim - (16 + 8 + 17)) / 2.0f);
+    const int start = 4 + 5; // (as every icon of the column, BAG's short name leaving the button's right to it)
     assert(std::fabs(icon->dx - (bagLeft->dx + start * s)) < 0.01f && icon->sw == 16);
     assert(std::fabs(word->dx - (bagLeft->dx + (start + 16 + 8) * s)) < 0.01f);
     assert(faces >= 2); // (where the icon was: the frame's column x 3, then the dark face)
     assert(bagLeft < word && word < icon);
     // The Poke Ball: from 4 columns further right, the 4 at its left drawn in its own colours, and its own first
     // column again (its first light pixel there: row 4 of it, x 3).
-    const int ballStart = 4 + (int)std::lround((117 - trim - 73) / 2.0f);
+    const int ballStart = 4 + 5;
     assert(ballLeft && ballIcon && std::fabs(ballIcon->dx - (ballLeft->dx + (ballStart + 4) * s)) < 0.01f);
     assert(ballLight && std::fabs(ballLight->dx - (ballLeft->dx + (ballStart + 4) * s)) < 0.01f &&
            std::fabs(ballLight->dy - (ballLeft->dy + 15 * s)) < 0.01f && ballLight > ballIcon);
     assert(ballArt.rows[4][4] == 'L' && ballArt.rows[4][3] == '#'); // (as the game has it, x 3 and left of it)
-    // A shorter name (5 pixels) would put BAG's icon further right than that: it goes only as far.
-    Screen shortName = named;
-    shortName.Fill(2 + 48, 70 + 18, 2 + 64, 70 + 28, 0x202020, LAYER_BG1);
-    shortName.Fill(2 + 48, 70 + 18, 2 + 52, 70 + 28, 0xFBFBFB, LAYER_BG2);
+    // An icon whose top reaches as far right as the tab's edge (x 35 on row 8, so row 6 when chosen) goes no
+    // further right than that: 6 in rather than 9, its name after it.
+    Screen tall = named;
+    tall.Fill(2 + 3, 70 + 8, 2 + 35, 70 + 30, 0xFB8020, LAYER_OBJ);
+    assert(Gen5Strip::FieldMenuPlanFor(tall.Image(), 2, 70, kept, plan) && plan.iw == 33 && plan.iy == 8 && plan.most == 6);
     Gen5Strip::FieldMenuNow() = {};
-    Scene shortScene;
+    Scene tallScene;
     for (uint32_t now = 100; now <= 112; now++)
     {
-        shortScene = Scene();
-        shortScene.items = { FullScreen(0) };
-        assert(Gen5Strip::FieldMenu(shortScene, shortName.Image(), left, right, view.unit, now));
+        tallScene = Scene();
+        tallScene.items = { FullScreen(0) };
+        assert(Gen5Strip::FieldMenu(tallScene, tall.Image(), left, right, view.unit, now));
     }
-    const Element *shortLeft = nullptr, *shortIcon = nullptr;
-    for (const Element& e : shortScene.items)
+    const Element *tallLeft = nullptr, *tallIcon = nullptr, *tallWord = nullptr;
+    for (const Element& e : tallScene.items)
     {
-        if (e.screen == 1 && e.sx == 2 && e.sy == 70 && e.sw == cut) shortLeft = &e;
-        if (e.screen == 1 && e.sx == 5 && e.sy == 81 && e.drop == (uint8_t)~LAYER_OBJ) shortIcon = &e;
+        if (e.screen == 1 && e.sx == 2 && e.sy == 70 && e.sw == cut) tallLeft = &e;
+        if (e.screen == 1 && e.sx == 5 && e.sy == 78 && e.drop == (uint8_t)~LAYER_OBJ) tallIcon = &e;
+        if (e.screen == 1 && e.sx == 50 && e.sy == 88 && e.drop == (uint8_t)~LAYER_BG2) tallWord = &e;
     }
-    assert(4 + std::lround((117 - trim - (16 + 8 + 5)) / 2.0f) > 26);
-    assert(shortLeft && shortIcon && std::fabs(shortIcon->dx - (shortLeft->dx + 26 * s)) < 0.01f);
+    assert(tallLeft && tallIcon && tallWord && std::fabs(tallIcon->dx - (tallLeft->dx + 6 * s)) < 0.01f);
+    assert(std::fabs(tallWord->dx - (tallLeft->dx + (6 + 33 + 8) * s)) < 0.01f);
     // Touched, any piece of a button is its own slot.
     int tx2, ty2;
     assert(MergedTouch(sc, bagRight->dx + 2 * s, bagRight->dy + 24 * s, tx2, ty2) && tx2 >= 2 && tx2 < 128 && ty2 >= 70 && ty2 < 114);

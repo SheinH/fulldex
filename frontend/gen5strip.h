@@ -244,8 +244,8 @@ inline bool OptionsPanel(const ScreenImage& top)
 //     plain middle (one column) widened;
 //   - the buttons in their own shapes (the pattern around them left out), in the game's own grid so that
 //     the D-pad moves the highlight where it looks like it should, flush in the view's bottom right corner
-//     on the bar, each with a shadow down and to the right; each with its icon (completed) and its name together
-//     in its middle, each column's buttons as much narrower as that leaves them room for (FieldMenuPlan);
+//     on the bar, each with a shadow down and to the right; each with its icon (completed) at its left and its
+//     name beside it, each column's buttons as much narrower as that leaves them room for (FieldMenuPlan);
 // all at a whole number of output pixels per DS pixel (`unit`: MergedUnit; twice the DS's own on a Steam
 // Deck) so that the pixel art stays sharp. As the menu comes up the buttons slide in from the right, a row
 // after the one above, the bar rises from the foot of the view and the darkening fades in; as it goes the
@@ -336,8 +336,9 @@ inline const FieldMenuIcon FieldMenuIcons[6] = {
 // The game writes every name from x 48 of its slot and puts every icon against the button's left edge, so
 // the short names (BAG, SAVE) stood left of the button's middle with the button empty right of them, every
 // icon well apart from its name (18-25 pixels) and cut off at its left (FieldMenuIcons); drawn on their
-// own, without the grid around them, that showed. Here the name and its icon go together in the middle of
-// the button, the icon completed and FieldMenuIconGap pixels from the name.
+// own, without the grid around them, that showed. Here the icon, completed, goes FieldMenuMargin in from the
+// button's left (as in every button of its column, which is as wide as its widest icon and name need), and
+// the name FieldMenuIconGap pixels after it.
 //   Where the name was, the button's face is drawn again from below it along the face's 45-degree stripe
 // (dark left of it, lighter right; the chosen button's in blues), which lines that stripe up: from rows below
 // the name down to row 36 (rows 37-38 of the chosen button have a second, short stripe), in as many bands as
@@ -406,8 +407,7 @@ inline bool FieldMenuPlanFor(const ScreenImage& touch, int bx, int by, int8_t& k
     if (p.Width() > 117 - 4) return false; // (too long to go beside its icon inside the button)
     // Above row 12 the button is only its tab (the face reaching x 32 + row, left of the tab's slanted edge;
     // right of it the button's top edge), and the icon goes two rows higher when chosen, as the game draws it:
-    // `most` keeps the icon's top inside the tab then (and so in the same place chosen or not), which for a
-    // short name next to a tall icon is left of the middle.
+    // `most` keeps the icon's top inside the tab then (and so in the same place chosen or not).
     for (int y = p.iy; y < p.iy + p.ih; y++)
     {
         const int row = y - (p.chosen ? 0 : 2);
@@ -488,7 +488,7 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
     const float barTop = 192 - 27 * s;
     // Each button's name and icon (FieldMenuPlan); a column's buttons narrower by as many columns (out of the
     // plain face from x FieldMenuCut) as leaves FieldMenuMargin either side of its widest name and icon, so
-    // that a column of short names (BAG, SAVE) has no wide empty face either side of them. A column without
+    // that a column of short names (BAG, SAVE) has no wide empty face beside them. A column without
     // buttons is as narrow as the other. Any button whose name was not found is drawn as the game has it, and
     // none narrower.
     int widest[2] = { 0, 0 };
@@ -553,9 +553,9 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
             sc.items.push_back(b);
         }
         if (!slot.planned) continue;
-        // The icon and the name in the middle of the button's inside (x 4 to its right frame), or as far right
-        // as the icon can go (FieldMenuPlan::most).
-        const int start = std::min(4 + (int)std::lround((117 - trim - plan.Width()) / 2.0f), plan.most);
+        // The icon FieldMenuMargin in from the button's inside (from x 4), as in every button of the column, or
+        // as far right as the icon can go (FieldMenuPlan::most); the name after it.
+        const int start = std::min(4 + (int)FieldMenuMargin, plan.most);
         Element word = piece(plan.x, plan.y, plan.w, plan.h, start + plan.Lead(), plan.y);
         word.drop = (uint8_t)~LAYER_BG2;
         sc.items.push_back(word);
