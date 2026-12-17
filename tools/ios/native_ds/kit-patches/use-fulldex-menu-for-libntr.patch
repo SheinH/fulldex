@@ -1,6 +1,6 @@
 diff -ruN a/exports.txt b/exports.txt
 --- a/exports.txt	2026-12-09 09:29:51.000000000 +0000
-+++ b/exports.txt	2026-12-17 00:44:40.694841832 +0000
++++ b/exports.txt	2026-12-17 01:23:28.882105384 +0000
 @@ -6,3 +6,6 @@
  _wasm_rt_*
  _fdx_watch_hit
@@ -10,7 +10,7 @@ diff -ruN a/exports.txt b/exports.txt
 +_fdx_fast_lock
 diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
 --- a/host/fdx_menu.cpp	2026-12-07 22:22:20.000000000 +0000
-+++ b/host/fdx_menu.cpp	2026-12-17 00:44:40.692556067 +0000
++++ b/host/fdx_menu.cpp	2026-12-17 01:23:28.879716309 +0000
 @@ -19,6 +19,15 @@
  
  extern std::atomic<bool> g_pauseReady;
@@ -76,7 +76,7 @@ diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
 +}
 diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
 --- a/host/fdx_native.cpp	2026-12-08 13:08:46.000000000 +0000
-+++ b/host/fdx_native.cpp	2026-12-17 00:44:40.692788549 +0000
++++ b/host/fdx_native.cpp	2026-12-17 01:23:28.880903899 +0000
 @@ -201,5 +201,9 @@
      }
  }
@@ -90,7 +90,7 @@ diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
  #endif
 diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
 --- a/host/fdx_pause/fdx_pause.cpp	2026-12-16 23:26:12.752545422 +0000
-+++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 00:44:40.695444238 +0000
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 01:23:28.882654669 +0000
 @@ -79,12 +79,16 @@
  #include "fdx_pause_env.h"
  
@@ -132,7 +132,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
 +#if defined(__ANDROID__) || (defined(__APPLE__) && defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 +        // (a phone's: a finger's hints first, as its on-screen buttons opened the menu)
 +        static bool firstOpen = true;
-+        if (firstOpen) { firstOpen = false; touchPadUsed = true; }
++        if (firstOpen) { firstOpen = false; touchPadUsed = touchPad.visible = true; }
 +#endif
          // As FullDex's toggleMenu: the menu open on its tiles, over the game blurred.
          // (FULLDEX_PERF_LOG: its parts' times)
@@ -142,7 +142,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
      {
          Achievements::Pump(true);
 +        // (the hints as the last input was: a finger's, or the keys' and controller's)
-+        if (io->tap) touchPadUsed = true;
++        if (io->tap) touchPadUsed = touchPad.visible = true;
 +        else if (nav.up || nav.down || nav.left || nav.right || nav.accept || nav.back) touchPadUsed = false;
          if (io->tap)
          {
@@ -176,7 +176,7 @@ diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
      fprintf(stderr, "[fdx-pause] %s: companion %s\n", gameCode.c_str(), companionProfile.supported ? "on" : "off");
 diff -ruN a/host/sdl.c b/host/sdl.c
 --- a/host/sdl.c	2026-12-16 23:26:12.756499207 +0000
-+++ b/host/sdl.c	2026-12-17 00:44:40.692711688 +0000
++++ b/host/sdl.c	2026-12-17 01:23:28.880167074 +0000
 @@ -1399,8 +1399,10 @@
  }
  
