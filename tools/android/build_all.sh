@@ -203,6 +203,7 @@ if [ -n "$KIT" ]; then
     for need in jniLibs/arm64-v8a/libpocketnative.so assets/cc assets/titles java/io/github/mamesj/omeganx/Oras.java AndroidManifest-snippet.xml; do
         [ -e "$KIT/$need" ] || fail "the Omega Ruby kit in $KIT has no $need"
     done
+    { python3 tools/3ds/check_engine.py "$KIT" || { [ "${FULLDEX_RELEASE:-}" = 1 ] && fail "the Android 3DS kit is not from the engine pinned in tools/3ds/engine.txt"; echo "warning: the 3DS engine kit is not the one pinned in tools/3ds/engine.txt (fine for a test build, not for a release)"; }; }
     for f in "$KIT"/jniLibs/arm64-v8a/*.so; do FILES+=("lib/arm64-v8a/$(basename "$f")=$f"); done
     while IFS= read -r -d '' f; do FILES+=("assets/${f#"$KIT/assets/"}=$f"); done < <(find "$KIT/assets/cc" "$KIT/assets/titles" -type f -print0 | sort -z)
     mapfile -t KIT_JAVA < <(find "$KIT/java" tools/android/n3ds/java tools/android/n3ds/airx -name '*.java')

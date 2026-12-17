@@ -57,6 +57,14 @@ SDL_SRC_SHA256=24b574f71c87a763f50704bbb630cbe38298d544a1f890f099a4696b1d6beba4
 
 say() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nerror: %s\n' "$*" >&2; exit 1; }
+# A 3DS engine (3ds/program) must be the one pinned in tools/3ds/engine.txt (tools/3ds/build_engine.sh stamps it):
+# 1.9.2 and 1.9.3 shipped new title profiles on an older engine (#262, #264, #372). FULLDEX_RELEASE=1 (a release)
+# stops on a different or unstamped engine; a test build only warns.
+engine_check() {
+    python3 tools/3ds/check_engine.py "$1" && return
+    [ "${FULLDEX_RELEASE:-}" = 1 ] && fail "the 3DS engine in $1 is not the one pinned in tools/3ds/engine.txt: build it with tools/3ds/build_engine.sh"
+    say "warning: the 3DS engine in $1 is not the pinned one (fine for a test build, not for a release)"
+}
 
 case "$TARGET" in
     windows|linux|linux-arm64|both) ;;
@@ -219,6 +227,7 @@ if [ "$TARGET" = windows ] || [ "$TARGET" = both ]; then
         cp -r "$SSR_3DS_WIN_DIR/." "$OUT/3ds/program/"
         rm -f "$OUT/3ds/program/game.3ds" "$OUT/3ds/program/rom.txt" "$OUT/3ds/program/title.dll" "$OUT/3ds/program/title.hints"
         say "Omega Ruby and Alpha Sapphire too: $SSR_3DS_WIN_DIR"
+        engine_check "$OUT/3ds/program"
         # Ultra Sun and Ultra Moon's single-screen battle buttons and X menu (tools/pc/usum-addon): an SDL2.dll
         # in front of the program's own, which becomes SDL2_real.dll; in the other games' folders it only passes
         # SDL through. (A kit with an SDL2_real.dll already has an add-on of its own, and keeps it.)
@@ -462,6 +471,7 @@ build_linux() {
             while IFS= read -r -d '' f; do chmod +x "$OUT/3ds/program/$f" 2>/dev/null || true; done
         rm -f "$OUT/3ds/program/game.3ds" "$OUT/3ds/program/rom.txt" "$OUT/3ds/program/title.so" "$OUT/3ds/program/title.hints"
         say "Omega Ruby and Alpha Sapphire too: $SSR_3DS_LINUX_KIT"
+        engine_check "$OUT/3ds/program"
         # X and Y's X menu made for one screen (tools/pc/usum-addon): usumfix.so, which the launcher loads in front
         # of the program's libraries (LD_PRELOAD, frontend/n3ds.h). (A kit with a usumfix.so of its own keeps it.)
         if [ -f "$OUT/3ds/program/usumfix.so" ]; then
