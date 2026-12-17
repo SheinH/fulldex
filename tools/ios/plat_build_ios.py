@@ -201,7 +201,7 @@ def state_keep(src):
         if lib.startswith("libdwc"):
             return False
         if lib == "libsim.a":
-            return member.split(".")[0].endswith(STATE_FROM_SIM)
+            return any(k in member for k in STATE_FROM_SIM)
         return lib not in STATE_HOST_LIBS
     base = re.split(r"[/\\]", src)[-1]
     return base.endswith(".o") and not base.startswith(("fd_angle", "fdx_")) and "linker synthesized" not in src
