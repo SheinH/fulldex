@@ -1,6 +1,14 @@
+diff -ruN a/exports.txt b/exports.txt
+--- a/exports.txt	2026-12-17 09:58:38.152104018 +0000
++++ b/exports.txt	2026-12-17 13:54:44.424196001 +0000
+@@ -10,3 +10,4 @@
+ _fdx_ntr_setting
+ _fdx_fast_lock
+ _fdx_ntr_states
++_fdx_ntr_save
 diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
 --- a/host/fdx_menu.cpp	2026-12-17 09:58:38.149970908 +0000
-+++ b/host/fdx_menu.cpp	2026-12-17 12:51:52.990259827 +0000
++++ b/host/fdx_menu.cpp	2026-12-17 13:54:44.422832263 +0000
 @@ -29,6 +29,8 @@
  // (their save states: their kit's, handed over by fdx_ntr_states)
  int (*g_fdxNtrCopy)(unsigned char **, size_t *) = nullptr;
@@ -23,7 +31,7 @@ diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
 +}
 diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
 --- a/host/fdx_pause/fdx_pause.cpp	2026-12-17 09:58:38.151971657 +0000
-+++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 12:51:52.991850306 +0000
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 13:54:44.424108459 +0000
 @@ -90,15 +90,31 @@
  static FdxPauseIo* io = nullptr;
  extern "C" int g_fdxNtr; // (fdx_menu.cpp: the menu is a libntr game's, Platinum, HeartGold or SoulSilver)
