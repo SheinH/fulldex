@@ -3296,7 +3296,9 @@ inline int SetupPick(const std::string& pick)
     const std::string cfg = Setup().cfg;
     const size_t bar = pick.find('|');
     const int next = bar == std::string::npos ? -1 : atoi(pick.c_str() + bar + 1);
+#if defined(SSR_PHONE) || defined(SSR_IOS)
     if (pick == "#shortcuts") { Focus().dialog = 0; SDL_OpenURL("shortcuts://"); return 1; } // (Add To Phone Home Screen, iOS)
+#endif
     if (pick == "#done" || pick == "#close" || pick.empty()) { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 1; }
     if (pick == "#roms") { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 2; }
     if (!pick.compare(0, 4, "#go|")) { OpenSetup(next); return 0; }
