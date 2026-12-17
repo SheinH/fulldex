@@ -149,7 +149,7 @@ struct Gen5ScenePicker
     bool topOnEngineA = true;
     // (Boundless Black 2: none here.)
     bool boundlessPresentation = false;
-    std::vector<int> boundlessDex, boundlessWarp, boundlessCinema, boundlessBattleEffects;
+    std::vector<int> boundlessDex, boundlessWarp, boundlessCinema;
     bool boundlessWatched(const std::vector<int>&, unsigned) const { return false; }
 
     Scene Pick(float viewWidth, const ScreenImage* screens)

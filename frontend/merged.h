@@ -36,6 +36,16 @@ inline uint8_t LayerClass(uint8_t flag)
     return LAYER_BACKDROP;
 }
 
+// The output pixel a piece starts at, from its position in output pixels (originX + dx * unit): the pixel
+// that position falls in, but a position a hair short of a whole pixel (within 0.01, as sums of scaled sizes
+// come out in floats) is that pixel. Cut down to the one before, a piece drawn in whole pixels began a column
+// early, over the end of the piece before it, and left a column of what is under it at its other end.
+inline int MergedPixel(float v)
+{
+    const float whole = std::floor(v);
+    return (int)(v - whole > 0.99f ? whole + 1 : v);
+}
+
 // One piece of the merged view: a rectangle of one DS screen drawn somewhere in it.
 // Positions are in base pixels: the 256x192 area a full screen occupies when the
 // view is 4:3. On wider outputs the view extends left and right of that area.
@@ -403,6 +413,11 @@ struct MergedView
 // ASPECT RATIO: the widest the view may be, width / height (0: the output's own shape). A
 // narrower one stands in the middle of the output, black bars beside it (MergedBlackBars).
 inline float g_mergedAspect = 0;
+
+// Output pixels per base pixel of the view being drawn (MergedMakeView's unit), set each frame by the
+// program that draws it: for pieces drawn a whole number of output pixels per DS pixel, which keeps
+// pixel art sharp. 0 where nothing sets it.
+inline float& MergedUnit() { static float unit = 0; return unit; }
 
 // The output columns the view covers, after ASPECT RATIO: x0 to x1.
 inline void MergedViewColumns(int outW, int outH, int& x0, int& x1)
@@ -1816,8 +1831,8 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
         if (!useWide || wide->centerOnly) p.el.holeCount = 0;
         p.s = v.unit * p.el.scale;
         p.sx = p.s * p.el.stretchX;
-        p.x0 = (int)(v.originX + p.el.dx * v.unit);
-        p.y0 = (int)(v.originY + p.el.dy * v.unit);
+        p.x0 = MergedPixel(v.originX + p.el.dx * v.unit);
+        p.y0 = MergedPixel(v.originY + p.el.dy * v.unit);
         p.w = (int)(p.el.sw * p.sx + 0.5f);
         p.h = (int)(p.el.sh * p.s + 0.5f);
         p.border = 0;
