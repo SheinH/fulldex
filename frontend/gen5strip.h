@@ -240,12 +240,12 @@ inline bool OptionsPanel(const ScreenImage& top)
 // y 22; the menu fills them row by row) on a grid pattern, and along its foot a bar (rows 165-191) with the
 // red cross that closes the menu (x 229-242). Here:
 //   - the overworld a little darker behind the menu;
+//   - the bar across the foot of the view, its cross at the right end (touched, it closes the menu), its
+//     plain middle (one column) widened;
 //   - the buttons in their own shapes (the pattern around them left out), in the game's own grid so that
-//     the D-pad moves the highlight where it looks like it should, flush in the view's bottom right corner,
-//     each with a shadow down and to the right; each with its icon (completed) at its left and its name
-//     beside it, each column's buttons as much narrower as that leaves them room for (FieldMenuPlan);
-//   - the bar along the foot of the view from its left edge to the menu, its cross at the right end, by the
-//     lowest row (touched, it closes the menu), its plain middle (one column) widened;
+//     the D-pad moves the highlight where it looks like it should, flush in the view's bottom right corner
+//     on the bar, each with a shadow down and to the right; each with its icon (completed) at its left and its
+//     name beside it, each column's buttons as much narrower as that leaves them room for (FieldMenuPlan);
 // all at a whole number of output pixels per DS pixel (`unit`: MergedUnit; twice the DS's own on a Steam
 // Deck) so that the pixel art stays sharp. As the menu comes up the buttons slide in from the right, a row
 // after the one above, the bar rises from the foot of the view and the darkening fades in; as it goes the
@@ -510,10 +510,9 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
     if (!used[1]) trims[1] = trims[0];
     // A button shows x 0-124 of its slot, less the columns taken out, rows 2-42 (a tab at its top left, rows
     // 2-7, over the rest from row 8); the grid's pattern (its two colours) around it is left out. Flush in the
-    // view's bottom right corner: the right column against its right edge, the lowest row on its foot; 3
-    // between the columns as in the game.
+    // view's bottom right corner: against its right edge and on the bar; 3 between the columns as in the game.
     const uint32_t pattern = px[21 * 256 + 1] & 0xFFFFFF, lines = px[20 * 256 + 1] & 0xFFFFFF;
-    const float right = viewRight, foot = 192;
+    const float right = viewRight, foot = barTop;
     const int lastFoot = 22 + (rows - 1) * 48 + 43;
     for (const Slot& slot : slots)
     {
@@ -606,19 +605,17 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
             }
         }
     }
-    // The bar last (over the buttons' shadows), from the view's left edge to 3 short of the menu's left column
-    // (as between the columns), its cross at that end beside the lowest row.
-    const float barRight = right - (125 - trims[1]) * s - (128 - trims[0]) * s - 3 * s;
+    // The bar last, over the lowest buttons' shadows.
     Element bar = Crop(1, 0, 165, 1, 27);
     bar.scale = s;
-    bar.stretchX = std::max(barRight - viewLeft, 36 * s) / s;
+    bar.stretchX = (viewRight - viewLeft) / s;
     bar.dx = viewLeft;
     bar.dy = barTop + (1 - rise) * 27 * s;
     bar.crisp = true;
     sc.items.push_back(bar);
     Element cross = Crop(1, 220, 165, 36, 27);
     cross.scale = s;
-    cross.dx = std::max(barRight, viewLeft + 36 * s) - 36 * s;
+    cross.dx = viewRight - 36 * s;
     cross.dy = bar.dy;
     cross.crisp = true;
     sc.items.push_back(cross);
