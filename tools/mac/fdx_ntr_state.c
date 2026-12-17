@@ -868,13 +868,56 @@ EXP int fdx_ntr_state_put(const unsigned char *p, size_t n)
     return r;
 }
 
+/* ---- FullDex's companion: the game's save (the decomp's SaveData, sSaveDataPtr's; its address the map's,
+ * fdstate.save), the retail layout after its header: the app's menu reads it as a cartridge's -------------------- */
+static uintptr_t s_saveVar;
+static int s_saveRead;
+static void save_find(void)
+{
+    if (s_saveRead) return;
+    s_saveRead = 1;
+    image_find();
+    FILE *f = beside("fdstate.save", "r");
+    unsigned long long a = 0;
+    if (f) { if (fscanf(f, "%llx", &a) == 1 && a) s_saveVar = (uintptr_t)a + s_slide; sys_fclose(f); }
+    LOG("the save: %s\n", s_saveVar ? "found" : "not found (no fdstate.save)");
+}
+/* where the game keeps its save now (null before it has one), and how much of it the companion reads (all the
+ * decomp's SaveData are larger) */
+EXP const unsigned char *fdx_ntr_save_data(size_t *n)
+{
+    save_find();
+    const uintptr_t p = s_saveVar ? rd(s_saveVar) : 0;
+    if (n) *n = p ? 0x20000 : 0;
+    return (const unsigned char *)p;
+}
+/* handed to the app as the game starts (its fdx_ntr_save, where it has one) */
+static void save_hand_over(void)
+{
+    typedef void (*SaveFn)(void *);
+    SaveFn f = (SaveFn)dlsym(RTLD_DEFAULT, "fdx_ntr_save");
+    if (f) f((void *)fdx_ntr_save_data);
+}
+
 /* ---- the frame's end, on the game's thread (sim_main.cpp's SIM_Render): the test hooks ----------------------
  * FDX_STATE_TEST="save:N,load:M,savefile:N,loadfile:M" (frames; files: FDX_STATE_FILE) */
 static unsigned s_frame;
 EXP void FD_StateFrame(void)
 {
     static int at[64], what[64], n = -1;
+    if (!s_frame) save_hand_over();
     s_frame++;
+    /* FDX_SAVE_CHECK=N: at frame N, where the save's party header and Pokedex mark are (the companion's offsets) */
+    if (getenv("FDX_SAVE_CHECK") && (int)s_frame == atoi(getenv("FDX_SAVE_CHECK"))) {
+        size_t len = 0;
+        const unsigned char *sv = fdx_ntr_save_data(&len);
+        LOG("save check: %s\n", sv ? "the save" : "no save yet");
+        for (size_t o = 0; sv && o + 8 <= len; o += 4) {
+            uint32_t a, b; memcpy(&a, sv + o, 4); memcpy(&b, sv + o + 4, 4);
+            if (a == 0xBEEFCAFEu) LOG("save check: Pokedex mark at 0x%zx\n", o);
+            if (a == 6 && b >= 1 && b <= 6 && o < 0x200) LOG("save check: party header at 0x%zx, %u\n", o, b);
+        }
+    }
     if (n < 0) {
         n = 0;
         const char *t = getenv("FDX_STATE_TEST");
