@@ -205,7 +205,7 @@ if (NOT MSVC)
     # MSVC has its own compiler flag syntax; if we ever support it,
     # be sure to add equivalent flags here.
 
-    target_compile_options(core PUBLIC -fwrapv)
+    target_compile_options(core PRIVATE -fwrapv)
 
     target_compile_options(core PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>")
     # These warnings are excessive, and are only triggered in the ARMJIT code

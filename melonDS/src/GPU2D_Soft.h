@@ -83,12 +83,16 @@ private:
     {
         bool valid;
         u32 epoch, count;
-        u8 regs[160];
+        u32 dispCntObj;
+        u8 objMosaicY;
+        u64 version;
         alignas(8) u32 obj[256];
         alignas(8) u8 window[256];
     };
     SpriteCache SpriteLines[2][192] {};
     u32 SpriteEpoch[2] = { 1, 1 };
+    u64 CurSpriteVersion[2] = { 0, 0 };
+    u32 Anim3DFrames = 0;
     u8 OAMSeen[2][0x400] {};
     alignas(8) u32 OBJLineScratch[2][256] {};
     alignas(8) u8 OBJWindowScratch[2][256] {};

@@ -75,6 +75,10 @@ namespace
 {
 typedef void (*ClipControlFn)(GLenum origin, GLenum depth);
 typedef void (*InvalidateFn)(GLenum target, GLsizei count, const GLenum* attachments);
+#ifdef __ANDROID__
+typedef void (*MemoryBarrierFn)(GLbitfield barriers);
+constexpr GLbitfield BufferUpdateBarrierBit = 0x00000200u; // GL_BUFFER_UPDATE_BARRIER_BIT
+#endif
 // (SSR_WIDE_PROF: the graphics chip's own clock, GL_TIMESTAMP_EXT. Not core in OpenGL ES 3.2.)
 typedef void (*GenQueriesFn)(GLsizei n, GLuint* ids);
 typedef void (*DeleteQueriesFn)(GLsizei n, const GLuint* ids);
@@ -172,24 +176,18 @@ private:
     double Mean[32] {}, Max[32] {};
 };
 
-// OpenGL ES (a phone: Android), where a few things are spelled differently: see Source, Texture,
-// Fetch and the final pass. Set by Init from the context's version.
-bool IsES = false;
-// What OpenGL ES needs done differently and desktop OpenGL can do too (vertices as attributes,
-// no noperspective, red and blue swapped for the read-back): on with OpenGL ES, and on a PC with
-// SSR_WIDEGPU_ES=1, so that the headless tests can compare those paths' pictures with the others.
-bool EsPaths = false;
-
-// The shaders are written for deko3D's compiler (GLSL 4.60); OpenGL 4.3 takes them as 4.30,
-// OpenGL ES 3.2 as 3.20 es with its precisions named and WIDE_ES defined (wide_vsh.glsl).
-std::string Source(const unsigned char* text, size_t size)
+// The shaders are written for deko3D's compiler (GLSL 4.60); OpenGL 4.3 takes them as 4.30 with
+// uDraw as a plain uniform (WIDE_DRAW_UNIFORM), OpenGL ES 3.2 as 3.20 es with its precisions named
+// and WIDE_ES defined (wide_vsh.glsl).
+std::string Source(const unsigned char* text, size_t size, bool isES, bool esPaths)
 {
     std::string s(reinterpret_cast<const char*>(text), size);
     const size_t at = s.find("#version 460");
     if (at != std::string::npos)
-        s.replace(at, 12, IsES ? "#version 320 es\n#define WIDE_ES 1\nprecision highp float;\nprecision highp int;\n"
+        s.replace(at, 12, isES ? "#version 320 es\n#define WIDE_ES 1\nprecision highp float;\nprecision highp int;\n"
                                  "precision highp sampler2D;\nprecision highp usampler2D;\nprecision highp usamplerBuffer;"
-                               : EsPaths ? "#version 430 core\n#define WIDE_ES 1" : "#version 430 core");
+                               : esPaths ? "#version 430 core\n#define WIDE_ES 1"
+                                         : "#version 430 core\n#define WIDE_DRAW_UNIFORM 1");
     return s;
 }
 
@@ -269,7 +267,8 @@ public:
         // 9.2 -> 8.4 ms a 720-line picture on an Adreno, the same pixels (SSR_WIDEGPU_SHADER=ssbo:
         // the storage-buffer one).
         TexBuf = variant ? !strcmp(variant, "texbuf") : IsES;
-        std::string fsh = Source(wide_fsh_text, sizeof(wide_fsh_text));
+        std::string vsh = Source(wide_vsh_text, sizeof(wide_vsh_text), IsES, EsPaths);
+        std::string fsh = Source(wide_fsh_text, sizeof(wide_fsh_text), IsES, EsPaths);
         if (TexBuf)
         {
             fsh = Variant(fsh, "WIDE_TEXBUF");
@@ -286,9 +285,22 @@ public:
             fsh = Variant(fsh, "WIDE_ATTR_PACKED");
             fprintf(stderr, "[widegpu] OpenGL: depth and fog in RGB10_A2UI (SSR_WIDEGPU_ATTR8)\n");
         }
-        std::string finalFsh = Source(final_fsh_text, sizeof(final_fsh_text));
+#ifdef __ANDROID__
+        if (ZeroCopy && WideGpuGLGetProc)
+        {
+            static const bool edgeSsboOff = getenv("SSR_WIDEGPU_EDGE_SSBO") && !strcmp(getenv("SSR_WIDEGPU_EDGE_SSBO"), "0");
+            if (!edgeSsboOff) MemoryBarrier = (MemoryBarrierFn)WideGpuGLGetProc("glMemoryBarrier");
+            EdgeSsbo = MemoryBarrier != nullptr;
+            if (EdgeSsbo) fprintf(stderr, "[widegpu] zero copy: 4-byte SSBO edge check (replaces 1xH edge readbacks)\n");
+        }
+#endif
+        std::string finalVsh = Source(final_vsh_text, sizeof(final_vsh_text), IsES, EsPaths);
+        std::string finalFsh = Source(final_fsh_text, sizeof(final_fsh_text), IsES, EsPaths);
         if (EsPaths) finalFsh = Variant(finalFsh, "WIDE_SWAP_RB");
         if (AttrPacked) finalFsh = Variant(finalFsh, "WIDE_ATTR_PACKED");
+#ifdef __ANDROID__
+        if (EdgeSsbo) finalFsh = Variant(finalFsh, "WIDE_EDGE_FLAG");
+#endif
         // (The same two shaders for a picture whose fog cannot read the second target: that
         // target's output, the depth conversion that feeds it and the fetch the final pass makes
         // of it are left out, and nothing else differs. See WithoutAttrOutput and Submit's
@@ -296,43 +308,48 @@ public:
         bool noAttrText = true;
         const std::string fshNoAttr = WithoutAttrOutput(fsh, noAttrText);
         const std::string finalFshNoAttr = WithoutAttrFetch(finalFsh, noAttrText);
-        if (!OpenGL::CompileVertexFragmentProgram(MainProgram, Source(wide_vsh_text, sizeof(wide_vsh_text)),
+        if (!OpenGL::CompileVertexFragmentProgram(MainProgram, vsh,
                 fsh, "WideMain", {}, {}) ||
-            !OpenGL::CompileVertexFragmentProgram(EarlyProgram, Source(wide_vsh_text, sizeof(wide_vsh_text)),
+            !OpenGL::CompileVertexFragmentProgram(EarlyProgram, vsh,
                 Variant(fsh, "WIDE_EARLY"), "WideEarly", {}, {}) ||
-            !OpenGL::CompileVertexFragmentProgram(FinalProgram, Source(final_vsh_text, sizeof(final_vsh_text)),
+            !OpenGL::CompileVertexFragmentProgram(FinalProgram, finalVsh,
                 finalFsh, "WideFinal", {}, {}) ||
             !noAttrText ||
-            !OpenGL::CompileVertexFragmentProgram(MainNoAttrProgram, Source(wide_vsh_text, sizeof(wide_vsh_text)),
+            !OpenGL::CompileVertexFragmentProgram(MainNoAttrProgram, vsh,
                 fshNoAttr, "WideMainNoAttr", {}, {}) ||
-            !OpenGL::CompileVertexFragmentProgram(EarlyNoAttrProgram, Source(wide_vsh_text, sizeof(wide_vsh_text)),
+            !OpenGL::CompileVertexFragmentProgram(EarlyNoAttrProgram, vsh,
                 Variant(fshNoAttr, "WIDE_EARLY"), "WideEarlyNoAttr", {}, {}) ||
-            !OpenGL::CompileVertexFragmentProgram(FinalNoAttrProgram, Source(final_vsh_text, sizeof(final_vsh_text)),
+            !OpenGL::CompileVertexFragmentProgram(FinalNoAttrProgram, finalVsh,
                 finalFshNoAttr, "WideFinalNoAttr", {}, {}))
         {
             info = noAttrText ? "the shaders did not compile (see the log)"
                               : "a shader no longer has the line this build leaves out of it";
             return false;
         }
-        if (EsPaths)
-        {
-            // (What each draw is told, as a plain uniform there: see wide_vsh.glsl. A program's
-            // uniform places are its own: the variants are asked separately.)
-            DrawLoc[0] = glGetUniformLocation(MainProgram, "uDraw");
-            DrawLoc[1] = glGetUniformLocation(EarlyProgram, "uDraw");
-            DrawLocNoAttr[0] = glGetUniformLocation(MainNoAttrProgram, "uDraw");
-            DrawLocNoAttr[1] = glGetUniformLocation(EarlyNoAttrProgram, "uDraw");
-        }
+        // (What each draw is told, as a plain uniform on both OpenGL and OpenGL ES: see
+        // wide_vsh.glsl. A program's uniform places are its own: the variants are asked separately.)
+        DrawLoc[0] = glGetUniformLocation(MainProgram, "uDraw");
+        DrawLoc[1] = glGetUniformLocation(EarlyProgram, "uDraw");
+        DrawLocNoAttr[0] = glGetUniformLocation(MainNoAttrProgram, "uDraw");
+        DrawLocNoAttr[1] = glGetUniformLocation(EarlyNoAttrProgram, "uDraw");
         glGenBuffers(1, &FrameUBO);
-        glGenBuffers(1, &DrawUBO);
         glGenBuffers(4, SSBO);
         glGenTextures(1, &PolyTex);
         glGenBuffers(1, &ReadPBO);
 #ifdef __ANDROID__
         if (ZeroCopy)
         {
-            glGenFramebuffers(1, &ZcFBO);
-            glGenBuffers(1, &EdgePBO);
+            glGenFramebuffers(3, ZcFBO);
+            if (EdgeSsbo)
+            {
+                const GLuint zero = 0u;
+                glGenBuffers(1, &EdgeSSBO);
+                glBindBuffer(GL_SHADER_STORAGE_BUFFER, EdgeSSBO);
+                glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(zero), &zero, GL_STREAM_READ);
+                glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+            }
+            else
+                glGenBuffers(1, &EdgePBO);
         }
 #endif
         glGenVertexArrays(1, &EmptyVAO);
@@ -368,8 +385,6 @@ public:
         glBindTexture(GL_TEXTURE_BUFFER, 0);
         glBindBuffer(GL_UNIFORM_BUFFER, FrameUBO);
         glBufferData(GL_UNIFORM_BUFFER, sizeof(WideGpuFrameConstants), nullptr, GL_DYNAMIC_DRAW);
-        glBindBuffer(GL_UNIFORM_BUFFER, DrawUBO);
-        glBufferData(GL_UNIFORM_BUFFER, 16, nullptr, GL_DYNAMIC_DRAW);
         if (WideGpuGLGetProc) ClipControl = (ClipControlFn)WideGpuGLGetProc(IsES ? "glClipControlEXT" : "glClipControl");
         // (OpenGL ES 3.0 and OpenGL 4.3; glad loads it for neither on OpenGL ES.)
         if (WideGpuGLGetProc) Invalidate = (InvalidateFn)WideGpuGLGetProc("glInvalidateFramebuffer");
@@ -423,15 +438,15 @@ public:
         glDeleteProgram(EarlyNoAttrProgram);
         glDeleteProgram(FinalNoAttrProgram);
         glDeleteBuffers(1, &FrameUBO);
-        glDeleteBuffers(1, &DrawUBO);
         glDeleteTextures(4, BufTex);
         glDeleteTextures(1, &PolyTex);
         glDeleteBuffers(1, &AtlasBuf);
         glDeleteBuffers(4, SSBO);
         glDeleteBuffers(1, &ReadPBO);
 #ifdef __ANDROID__
-        if (ZcFBO) glDeleteFramebuffers(1, &ZcFBO);
+        if (ZcFBO[0]) glDeleteFramebuffers(3, ZcFBO);
         if (EdgePBO) glDeleteBuffers(1, &EdgePBO);
+        if (EdgeSSBO) glDeleteBuffers(1, &EdgeSSBO);
         if (WriteFence) glDeleteSync(WriteFence);
 #endif
         glDeleteVertexArrays(1, &EmptyVAO);
@@ -522,7 +537,6 @@ public:
         glBindBuffer(GL_UNIFORM_BUFFER, FrameUBO);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(f.Constants), &f.Constants);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, FrameUBO);
-        glBindBufferBase(GL_UNIFORM_BUFFER, 1, DrawUBO);
         // (Written into the storage the picture before used while they fit in it: that picture has
         // been drawn and copied out by then (WideGpuGLWorker, one picture at a time), so nothing
         // reads the old contents, and only a picture with more of them than any before gives the
@@ -558,7 +572,7 @@ public:
             glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32UI, SSBO[1]);
         }
         Recording.Mark(StTexMemory);
-        if (!f.TexVersion || f.TexVersion != TexVersion)
+        if (f.NeedsRawTex && (!f.TexVersion || f.TexVersion != TexVersion))
         {
             glBindBuffer(GL_SHADER_STORAGE_BUFFER, SSBO[2]);
             glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, 512 * 1024, f.TexMem);
@@ -653,12 +667,7 @@ public:
                 boundProgram = program;
             }
             const u32 params[4] = { d.First, d.Pixels, (u32)d.DepthBias, f.WDepth ? 1u : 0u };
-            if (EsPaths) glUniform4ui(drawLoc[d.Early ? 1 : 0], params[0], params[1], params[2], params[3]);
-            else
-            {
-                glBindBuffer(GL_UNIFORM_BUFFER, DrawUBO);
-                glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(params), params);
-            }
+            glUniform4ui(drawLoc[d.Early ? 1 : 0], params[0], params[1], params[2], params[3]);
             const int depthFunc = (f.WDepth ? 2 : 0) | (d.DepthLequal ? 1 : 0);
             if (depthFunc != lastDepthFunc)
             {
@@ -717,11 +726,18 @@ public:
         Recording.Mark(StZcBegin);
         // (SSR_WIDE_ZEROCOPY: into the frontend's texture for this slot, when it has one of this
         // size and wants no pixels.)
+        ZcSlotIndex = slot;
         ZcTex = ZeroCopy ? ZcBegin(slot) : 0;
         if (ZcTex)
         {
-            glBindFramebuffer(GL_FRAMEBUFFER, ZcFBO);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ZcTex, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, ZcFBO[slot]);
+            if (ZcFboTex[slot] != ZcTex || ZcFboW[slot] != W || ZcFboH[slot] != H)
+            {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ZcTex, 0);
+                ZcFboTex[slot] = ZcTex;
+                ZcFboW[slot] = W;
+                ZcFboH[slot] = H;
+            }
         }
         else
 #endif
@@ -738,6 +754,18 @@ public:
         glBindTexture(GL_TEXTURE_2D, ColorTex);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, AttrTex);
+#ifdef __ANDROID__
+        if (EdgeSsbo)
+        {
+            glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, EdgeSSBO);
+            if (ZcTex)
+            {
+                const GLuint zero = 0u;
+                glBindBuffer(GL_SHADER_STORAGE_BUFFER, EdgeSSBO);
+                glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(zero), &zero);
+            }
+        }
+#endif
         static const bool noFinal = getenv("SSR_WIDEGPU_NOFINAL") != nullptr, noRead = getenv("SSR_WIDEGPU_NOREAD") != nullptr; // (tests)
         Recording.Mark(StFinalDraw);
         if (!noFinal) glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -760,22 +788,26 @@ public:
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         Recording.Mark(StFlush);
         glFlush();
-        Recording.Mark(StError);
-        const GLenum err = glGetError();
-        Recording.Stop();
-        if (err != GL_NO_ERROR)
+        if (WideProf())
         {
-            static int reported = 0;
-            if (reported++ < 5) fprintf(stderr, "[widegpu] OpenGL error 0x%x\n", err);
+            Recording.Mark(StError);
+            const GLenum err = glGetError();
+            if (err != GL_NO_ERROR)
+            {
+                static int reported = 0;
+                if (reported++ < 5) fprintf(stderr, "[widegpu] OpenGL error 0x%x\n", err);
+            }
         }
+        Recording.Stop();
         return true;
     }
 
     void Fetch(int slot) override
     {
         // (SSR_WIDE_PROF: the fetch's parts on the processor's clock, and the whole of it.)
-        FetchStart = WideNowMs();
-        Fetching.Start(WideProf());
+        const bool prof = WideProf();
+        if (prof) FetchStart = WideNowMs();
+        Fetching.Start(prof);
         Fetching.Mark(WfFence);
 #ifdef __ANDROID__
         // (SSR_WIDE_ZEROCOPY: the picture stays in the texture unless a row has nothing at an end.)
@@ -789,23 +821,22 @@ public:
         u32* out = Slots[slot].data();
         // (SSR_WIDE_PROF=1: how long mapping the picture takes, which waits for the graphics chip
         // to finish it, and how long copying it out takes.)
-        static const bool prof = getenv("SSR_WIDE_PROF") != nullptr;
-        const auto t0 = std::chrono::steady_clock::now();
+        const auto t0 = prof ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
         glBindBuffer(GL_PIXEL_PACK_BUFFER, ReadPBO);
         const void* p = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)W * H * 4, GL_MAP_READ_BIT);
-        const auto t1 = std::chrono::steady_clock::now();
+        const auto t1 = prof ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
         if (p) memcpy(out, p, (size_t)W * H * 4);
         else memset(out, 0, (size_t)W * H * 4);
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-        WaitNow = std::chrono::duration<double, std::milli>(t1 - t0).count();
-        EdgesNow = 0;
         if (prof)
         {
+            WaitNow = std::chrono::duration<double, std::milli>(t1 - t0).count();
+            EdgesNow = 0;
             const auto t2 = std::chrono::steady_clock::now();
             static double map = 0, copy = 0;
             static u64 n = 0;
-            map += std::chrono::duration<double, std::milli>(t1 - t0).count();
+            map += WaitNow;
             copy += std::chrono::duration<double, std::milli>(t2 - t1).count();
             if (++n % 200 == 0) fprintf(stderr, "[wide] %dx%d picture: %.2f ms to map (waiting for the graphics chip), %.2f ms to copy out\n", W, H, map / n, copy / n);
         }
@@ -968,33 +999,42 @@ private:
     // Fetch waits for.
     void ZcEnd()
     {
-        // (SSR_WIDE_PROF: the two reads and what they read from: the frontend's texture for this
-        // slot, 1 x H at x = 0 and 1 x H at x = W-1, RGBA8 into EdgePBO. Then the fence and the
-        // flush, each with a timer of its own.)
+        // (SSR_WIDE_PROF: edge visibility check, then the fence and the flush, each with a timer
+        // of its own.)
         Recording.Mark(StEdgeRead);
-        if (EdgeH != H)
+        if (EdgeSsbo)
         {
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, EdgePBO);
-            glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr)H * 8, nullptr, GL_STREAM_READ);
-            EdgeH = H;
+            MemoryBarrier(BufferUpdateBarrierBit);
         }
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, ZcFBO);
-        glReadBuffer(GL_COLOR_ATTACHMENT0);
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, EdgePBO);
-        glPixelStorei(GL_PACK_ALIGNMENT, 4);
-        glReadPixels(0, 0, 1, H, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glReadPixels(W - 1, 0, 1, H, GL_RGBA, GL_UNSIGNED_BYTE, (void*)((size_t)H * 4));
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        else
+        {
+            if (EdgeH != H)
+            {
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, EdgePBO);
+                glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr)H * 8, nullptr, GL_STREAM_READ);
+                EdgeH = H;
+            }
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, ZcFBO[ZcSlotIndex]);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, EdgePBO);
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            glReadPixels(0, 0, 1, H, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glReadPixels(W - 1, 0, 1, H, GL_RGBA, GL_UNSIGNED_BYTE, (void*)((size_t)H * 4));
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        }
         Recording.Mark(StFence);
         WriteFence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         Recording.Mark(StFlush);
         glFlush();
-        Recording.Mark(StError);
-        const GLenum err = glGetError();
-        if (err != GL_NO_ERROR)
+        if (WideProf())
         {
-            static int reported = 0;
-            if (reported++ < 5) fprintf(stderr, "[widegpu] zero copy: OpenGL error 0x%x\n", err);
+            Recording.Mark(StError);
+            const GLenum err = glGetError();
+            if (err != GL_NO_ERROR)
+            {
+                static int reported = 0;
+                if (reported++ < 5) fprintf(stderr, "[widegpu] zero copy: OpenGL error 0x%x\n", err);
+            }
         }
     }
 
@@ -1003,31 +1043,44 @@ private:
     // started, for Fetch to copy out as usual.
     bool ZcFetch()
     {
+        const bool prof = WideProf();
         if (WriteFence)
         {
-            const double f0 = WideNowMs();
+            const double f0 = prof ? WideNowMs() : 0.0;
             GLenum r;
             do r = glClientWaitSync(WriteFence, GL_SYNC_FLUSH_COMMANDS_BIT, 50000000);
             while (r == GL_TIMEOUT_EXPIRED);
             glDeleteSync(WriteFence);
             WriteFence = nullptr;
-            WaitNow = WideNowMs() - f0;
+            if (prof) WaitNow = WideNowMs() - f0;
         }
         Fetching.Mark(WfEdges);
-        const double e0 = WideNowMs();
+        const double e0 = prof ? WideNowMs() : 0.0;
         bool covered = false;
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, EdgePBO);
-        if (const u8* e = (const u8*)glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)H * 8, GL_MAP_READ_BIT))
+        if (EdgeSsbo)
         {
-            covered = true;
-            for (int i = 0; i < 2 * H && covered; i++) covered = e[i * 4 + 3] != 0;
-            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, EdgeSSBO);
+            if (const GLuint* flag = (const GLuint*)glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, sizeof(GLuint), GL_MAP_READ_BIT))
+            {
+                covered = (*flag == 0u);
+                glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
+            }
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
         }
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-        EdgesNow = WideNowMs() - e0;
+        else
+        {
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, EdgePBO);
+            if (const u8* e = (const u8*)glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)H * 8, GL_MAP_READ_BIT))
+            {
+                covered = true;
+                for (int i = 0; i < 2 * H && covered; i++) covered = e[i * 4 + 3] != 0;
+                glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            }
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        }
+        if (prof) EdgesNow = WideNowMs() - e0;
         ZcPixels = !covered;
         // (SSR_WIDE_PROF=1: how many pictures stayed in the texture alone.)
-        static const bool prof = getenv("SSR_WIDE_PROF") != nullptr;
         static u64 kept = 0, read = 0;
         if (prof && (covered ? ++kept : ++read) && (kept + read) % 300 == 0)
             fprintf(stderr, "[wide] zero copy: %llu pictures in the texture alone, %llu also read back (a row empty at an end)\n",
@@ -1038,7 +1091,7 @@ private:
             return false;
         }
         Fetching.Mark(WfRead);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, ZcFBO);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, ZcFBO[ZcSlotIndex]);
         glReadBuffer(GL_COLOR_ATTACHMENT0);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, ReadPBO);
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
@@ -1048,9 +1101,12 @@ private:
         return true;
     }
 
-    GLuint ZcFBO = 0, EdgePBO = 0, ZcTex = 0;
+    GLuint ZcFBO[3] {}, ZcFboTex[3] {}, EdgePBO = 0, EdgeSSBO = 0, ZcTex = 0;
+    int ZcFboW[3] {}, ZcFboH[3] {}, ZcSlotIndex = 0;
     int EdgeH = 0;
     GLsync WriteFence = nullptr;
+    MemoryBarrierFn MemoryBarrier = nullptr;
+    bool EdgeSsbo = false;
     bool ZcPixels = false;
 #endif
 
@@ -1119,10 +1175,11 @@ private:
     // cannot read it: see Init and Submit's fogTarget.)
     GLuint MainNoAttrProgram = 0, EarlyNoAttrProgram = 0, FinalNoAttrProgram = 0;
     GLint DrawLoc[2] { -1, -1 }, DrawLocNoAttr[2] { -1, -1 };
-    GLuint FrameUBO = 0, DrawUBO = 0, SSBO[4] {}, ReadPBO = 0, EmptyVAO = 0, VertexVAO = 0;
+    GLuint FrameUBO = 0, SSBO[4] {}, ReadPBO = 0, EmptyVAO = 0, VertexVAO = 0;
     GLuint PolyTex = 0;    // the polygons as a buffer texture (OpenGL ES: wide_vsh.glsl)
     GLuint BufTex[4] {};   // the texture memory as bytes and 16-bit texels, the palette memory, the atlas (WIDE_TEXBUF)
     GLuint AtlasBuf = 0;
+    bool IsES = false, EsPaths = false;
     bool TexBuf = false, AtlasSynced = false;
     bool AttrPacked = false; // SSR_WIDEGPU_ATTR8: the second target RGB10_A2UI (see Init)
     GLuint MainFBO = 0, NoFogFBO = 0, FinalFBO = 0, ColorTex = 0, AttrTex = 0, FinalTex = 0, DepthRB = 0;
@@ -1253,7 +1310,8 @@ public:
         Frame.ClearFog = f.ClearFog;
         Frame.ClearStencil = f.ClearStencil;
         Frame.TexVersion = f.TexVersion;
-        if (!f.TexVersion || f.TexVersion != CopiedTexVersion)
+        Frame.NeedsRawTex = f.NeedsRawTex;
+        if (f.NeedsRawTex && (!f.TexVersion || f.TexVersion != CopiedTexVersion))
         {
             memcpy(Tex.data(), f.TexMem, Tex.size());
             memcpy(Pal.data(), f.PalMem, Pal.size());
@@ -1283,7 +1341,7 @@ public:
         {
             std::lock_guard<std::mutex> lock(Mutex);
             WorkSlot = slot;
-            NotifiedAt = WideNowMs();
+            if (WideProf()) NotifiedAt = WideNowMs();
             Work = true;
             Finished = false;
         }
@@ -1360,7 +1418,7 @@ private:
                 // (SSR_WIDE_PROF: from the emulation telling this thread to the thread running.)
                 if (WideProf()) awakeMs = WideNowMs() - NotifiedAt;
             }
-            const double t0 = WideNowMs();
+            const double t0 = WideProf() ? WideNowMs() : 0.0;
             Inner->Submit(Frame, slot);
             if (WideProf()) Inner->NoteWorkerTimes(awakeMs, WideNowMs() - t0);
             Inner->Fetch(slot);

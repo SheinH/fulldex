@@ -56,7 +56,7 @@ layout (std140, binding = 0) uniform Frame
     uvec4 uFogDensity[9];
 };
 
-#ifdef WIDE_ES
+#if defined(WIDE_ES) || defined(WIDE_DRAW_UNIFORM)
 uniform uvec4 uDraw; // (see wide_vsh.glsl)
 #else
 layout (std140, binding = 1) uniform Draw

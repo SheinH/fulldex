@@ -131,6 +131,7 @@ struct WideGpuFrame
     const u8* PalMem = nullptr; // 128 KB
     u64 TexVersion = 0;         // the same (not 0) as last time: the texture memory has not changed
     bool AtlasOn = false;       // textures from the atlas (when the backend takes it, see Build)
+    bool NeedsRawTex = false;   // a textured polygon reads raw texture/palette memory (not the atlas)
     WideGpuAtlas Atlas;
 };
 

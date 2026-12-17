@@ -256,13 +256,73 @@ void SoftRenderer::RecordEdges(u32 line, bool trackGap)
 // those changes). Otherwise the finished line is copied from the last time.
 namespace
 {
+// Padding-free snapshot of the GPU2D::Unit registers that affect DrawScanline_BGOBJ
+// (excluding CaptureLatch/CaptureCnt, since LineCache only runs when CaptureLatch is false).
+struct UnitRegState
+{
+    u32 DispCnt;
+    s32 BGXRefInternal[2];
+    s32 BGYRefInternal[2];
+    u32 Win0Active;
+    u32 Win1Active;
+    u16 BGCnt[4];
+    u16 BGXPos[4];
+    u16 BGYPos[4];
+    s16 BGRotA[2];
+    s16 BGRotB[2];
+    s16 BGRotC[2];
+    s16 BGRotD[2];
+    u16 BlendCnt;
+    u16 MasterBrightness;
+    u8 Win0Coords[4];
+    u8 Win1Coords[4];
+    u8 WinCnt[4];
+    u8 BGMosaicSize[2];
+    u8 OBJMosaicSize[2];
+    u8 BGMosaicY, BGMosaicYMax;
+    u8 EVA, EVB, EVY;
+    u8 Pad[3];
+};
+static_assert(sizeof(UnitRegState) == 96, "UnitRegState must have no implicit padding");
+
+void CaptureUnitRegs(const Unit* u, UnitRegState& out)
+{
+    out.DispCnt = u->DispCnt;
+    out.BGXRefInternal[0] = u->BGXRefInternal[0];
+    out.BGXRefInternal[1] = u->BGXRefInternal[1];
+    out.BGYRefInternal[0] = u->BGYRefInternal[0];
+    out.BGYRefInternal[1] = u->BGYRefInternal[1];
+    out.Win0Active = u->Win0Active;
+    out.Win1Active = u->Win1Active;
+    memcpy(out.BGCnt, u->BGCnt, sizeof(out.BGCnt));
+    memcpy(out.BGXPos, u->BGXPos, sizeof(out.BGXPos));
+    memcpy(out.BGYPos, u->BGYPos, sizeof(out.BGYPos));
+    out.BGRotA[0] = u->BGRotA[0]; out.BGRotA[1] = u->BGRotA[1];
+    out.BGRotB[0] = u->BGRotB[0]; out.BGRotB[1] = u->BGRotB[1];
+    out.BGRotC[0] = u->BGRotC[0]; out.BGRotC[1] = u->BGRotC[1];
+    out.BGRotD[0] = u->BGRotD[0]; out.BGRotD[1] = u->BGRotD[1];
+    out.BlendCnt = u->BlendCnt;
+    out.MasterBrightness = u->MasterBrightness;
+    memcpy(out.Win0Coords, u->Win0Coords, sizeof(out.Win0Coords));
+    memcpy(out.Win1Coords, u->Win1Coords, sizeof(out.Win1Coords));
+    memcpy(out.WinCnt, u->WinCnt, sizeof(out.WinCnt));
+    out.BGMosaicSize[0] = u->BGMosaicSize[0]; out.BGMosaicSize[1] = u->BGMosaicSize[1];
+    out.OBJMosaicSize[0] = u->OBJMosaicSize[0]; out.OBJMosaicSize[1] = u->OBJMosaicSize[1];
+    out.BGMosaicY = u->BGMosaicY;
+    out.BGMosaicYMax = u->BGMosaicYMax;
+    out.EVA = u->EVA;
+    out.EVB = u->EVB;
+    out.EVY = u->EVY;
+    out.Pad[0] = out.Pad[1] = out.Pad[2] = 0;
+}
+
 struct LineCache
 {
     bool valid;
+    bool trackGap;
     u32 epoch, hide;
-    u8 regs[160];
-    u32 obj[256];
-    u8 objWindow[256];
+    u64 spriteVersion;
+    UnitRegState regs;
     u32 line3D[256];
     u32 out[256];
     // How far drawing the line moved the affine backgrounds' internal reference points
@@ -272,6 +332,7 @@ struct LineCache
 };
 LineCache Cache[2][192];
 u32 CacheEpoch[2] = { 1, 1 };
+u64 NextSpriteVersion = 1;
 
 // Whether the engine's palettes (BG and OBJ, 1 KB) differ from when this was last asked.
 u8 PaletteSeen[2][0x400];
@@ -281,17 +342,6 @@ bool PaletteChanged(const u8* palette, u32 num)
     if (!memcmp(PaletteSeen[num], p, 0x400)) return false;
     memcpy(PaletteSeen[num], p, 0x400);
     return true;
-}
-
-// The unit's registers from DispCnt to MasterBrightness (positions, windows, blending,
-// mosaic counters...), as they are when the line is drawn.
-size_t UnitRegs(const Unit* u, u8* out)
-{
-    const u8* a = (const u8*)&u->DispCnt;
-    const u8* b = (const u8*)(&u->MasterBrightness + 1);
-    const size_t n = std::min<size_t>(b - a, sizeof(LineCache::regs));
-    memcpy(out, a, n);
-    return n;
 }
 }
 
@@ -313,13 +363,19 @@ void SoftRenderer::DrawScanline(u32 line, Unit* unit)
 
     if (CurUnit->Num == 0)
     {
+        if (line == 0)
+        {
+            if (GPU.GPU3D.RenderFrameIdentical) Anim3DFrames = 0;
+            else if (Anim3DFrames < 2) Anim3DFrames++;
+        }
         auto bgDirty = GPU.VRAMDirty_ABG.DeriveState(GPU.VRAMMap_ABG, GPU);
         bool changed = GPU.MakeVRAMFlat_ABGCoherent(bgDirty);
         auto bgExtPalDirty = GPU.VRAMDirty_ABGExtPal.DeriveState(GPU.VRAMMap_ABGExtPal, GPU);
         changed |= GPU.MakeVRAMFlat_ABGExtPalCoherent(bgExtPalDirty);
         auto objExtPalDirty = GPU.VRAMDirty_AOBJExtPal.DeriveState(&GPU.VRAMMap_AOBJExtPal, GPU);
         changed |= GPU.MakeVRAMFlat_AOBJExtPalCoherent(objExtPalDirty);
-        if (changed || PaletteChanged(GPU.Palette, 0)) CacheEpoch[0]++;
+        if (GPU.TakePaletteDirty(0) && PaletteChanged(GPU.Palette, 0)) changed = true;
+        if (changed) CacheEpoch[0]++;
     }
     else
     {
@@ -329,7 +385,8 @@ void SoftRenderer::DrawScanline(u32 line, Unit* unit)
         changed |= GPU.MakeVRAMFlat_BBGExtPalCoherent(bgExtPalDirty);
         auto objExtPalDirty = GPU.VRAMDirty_BOBJExtPal.DeriveState(&GPU.VRAMMap_BOBJExtPal, GPU);
         changed |= GPU.MakeVRAMFlat_BOBJExtPalCoherent(objExtPalDirty);
-        if (changed || PaletteChanged(GPU.Palette, 1)) CacheEpoch[1]++;
+        if (GPU.TakePaletteDirty(1) && PaletteChanged(GPU.Palette, 1)) changed = true;
+        if (changed) CacheEpoch[1]++;
     }
 
     bool forceblank = false;
@@ -378,40 +435,53 @@ void SoftRenderer::DrawScanline(u32 line, Unit* unit)
     LineCache* cache = nullptr;
     if (line < 192 && n3dline == line && dispmode == 1 && !CurUnit->CaptureLatch && !GPU.GPU3D.IsRendererAccelerated())
     {
-        cache = &Cache[CurUnit->Num][line];
         const u32 num = CurUnit->Num;
-        u8 regs[sizeof(LineCache::regs)] = {};
-        UnitRegs(CurUnit, regs);
         const bool with3D = num == 0 && (CurUnit->DispCnt & 0x8) && _3DLine;
-        if (cache->valid && cache->epoch == CacheEpoch[num] && cache->hide == rc_hide_layers[num] &&
-            !memcmp(cache->regs, regs, sizeof(regs)) && !memcmp(cache->obj, OBJLine[num], sizeof(cache->obj)) &&
-            !memcmp(cache->objWindow, OBJWindow[num], sizeof(cache->objWindow)) &&
-            (!with3D || !memcmp(cache->line3D, _3DLine, sizeof(cache->line3D))))
+        LineCache* entry = &Cache[num][line];
+        // On continuously animating 3D (60fps/interpolated), skip LineCache lookup and 2 KB/line
+        // line3D+out copies completely. On single-flush 30fps frames (Anim3DFrames == 1), skip the
+        // lookup memcmp but still populate the cache so the following identical display frame hits.
+        if (with3D && Anim3DFrames >= 2)
         {
-            // What DrawScanline_BGOBJ changes besides the picture: the mosaic counter.
-            if (CurUnit->BGMosaicY >= CurUnit->BGMosaicYMax)
-            {
-                CurUnit->BGMosaicY = 0;
-                CurUnit->BGMosaicYMax = CurUnit->BGMosaicSize[1];
-            }
-            else
-                CurUnit->BGMosaicY++;
-            CurUnit->UpdateMosaicCounters(line);
-            for (int k = 0; k < 2; k++)
-            {
-                CurUnit->BGXRefInternal[k] += cache->refStep[k];
-                CurUnit->BGYRefInternal[k] += cache->refStep[2 + k];
-            }
-            memcpy(dst, cache->out, sizeof(cache->out));
-            return;
+            entry->valid = false;
         }
-        cache->valid = false;
-        cache->epoch = CacheEpoch[num];
-        cache->hide = rc_hide_layers[num];
-        memcpy(cache->regs, regs, sizeof(regs));
-        memcpy(cache->obj, OBJLine[num], sizeof(cache->obj));
-        memcpy(cache->objWindow, OBJWindow[num], sizeof(cache->objWindow));
-        if (with3D) memcpy(cache->line3D, _3DLine, sizeof(cache->line3D));
+        else
+        {
+            cache = entry;
+            UnitRegState regs;
+            CaptureUnitRegs(CurUnit, regs);
+            const u64 sprVer = CurSpriteVersion[num];
+            const bool canHit3D = !with3D || GPU.GPU3D.RenderFrameIdentical;
+            if (canHit3D && cache->valid && cache->epoch == CacheEpoch[num] && cache->hide == rc_hide_layers[num] &&
+                cache->trackGap == trackGap && sprVer != 0 && cache->spriteVersion == sprVer &&
+                !memcmp(&cache->regs, &regs, sizeof(regs)) &&
+                (!with3D || !memcmp(cache->line3D, _3DLine, sizeof(cache->line3D))))
+            {
+                // What DrawScanline_BGOBJ changes besides the picture: the mosaic counter.
+                if (CurUnit->BGMosaicY >= CurUnit->BGMosaicYMax)
+                {
+                    CurUnit->BGMosaicY = 0;
+                    CurUnit->BGMosaicYMax = CurUnit->BGMosaicSize[1];
+                }
+                else
+                    CurUnit->BGMosaicY++;
+                CurUnit->UpdateMosaicCounters(line);
+                for (int k = 0; k < 2; k++)
+                {
+                    CurUnit->BGXRefInternal[k] += cache->refStep[k];
+                    CurUnit->BGYRefInternal[k] += cache->refStep[2 + k];
+                }
+                memcpy(dst, cache->out, sizeof(cache->out));
+                return;
+            }
+            cache->valid = false;
+            cache->trackGap = trackGap;
+            cache->epoch = CacheEpoch[num];
+            cache->hide = rc_hide_layers[num];
+            cache->spriteVersion = sprVer;
+            cache->regs = regs;
+            if (with3D) memcpy(cache->line3D, _3DLine, sizeof(cache->line3D));
+        }
     }
     else
     {
@@ -1849,6 +1919,7 @@ void SoftRenderer::ApplySpriteMosaicX()
     {
         memcpy(OBJLineScratch[num], objLine, sizeof(OBJLineScratch[num]));
         objLine = OBJLine[num] = OBJLineScratch[num];
+        CurSpriteVersion[num] = 0;
     }
 
     u8* curOBJXMosaicTable = MosaicTable[CurUnit->OBJMosaicSize[0]].data();
@@ -1968,6 +2039,11 @@ void SoftRenderer::DrawSprites(u32 line, Unit* unit)
         changed = true;
     }
     if (changed) SpriteEpoch[num]++;
+    // OBJ-relevant DispCnt bits: tile/bitmap mapping (4,5,6), OBJ enable (12),
+    // 1D boundary (20,21,22), OBJ extended palette enable (31).
+    constexpr u32 SpriteDispCntMask = 0x80701070u;
+    const u32 dispCntObj = CurUnit->DispCnt & SpriteDispCntMask;
+    const u8 objMosaicY = CurUnit->OBJMosaicY;
     SpriteCache* cache = line < 192 ? &SpriteLines[num][line] : nullptr;
     // Draw into the cache on a miss and read it in place on a hit. Scratch holds lines
     // outside the cache and any later changes made during compositing.
@@ -1975,22 +2051,26 @@ void SoftRenderer::DrawSprites(u32 line, Unit* unit)
     OBJWindow[num] = cache ? cache->window : OBJWindowScratch[num];
     if (cache)
     {
-        u8 regs[sizeof(SpriteCache::regs)] = {};
-        UnitRegs(CurUnit, regs);
-        if (cache->valid && cache->epoch == SpriteEpoch[num] && !memcmp(cache->regs, regs, sizeof(regs)))
+        if (cache->valid && cache->epoch == SpriteEpoch[num] &&
+            cache->dispCntObj == dispCntObj && cache->objMosaicY == objMosaicY)
         {
             NumSprites[num] = cache->count;
+            CurSpriteVersion[num] = cache->version;
             return;
         }
         cache->epoch = SpriteEpoch[num];
-        memcpy(cache->regs, regs, sizeof(regs));
+        cache->dispCntObj = dispCntObj;
+        cache->objMosaicY = objMosaicY;
     }
     DrawSpritesLine(line);
+    const u64 version = ++NextSpriteVersion;
     if (cache)
     {
         cache->count = NumSprites[num];
+        cache->version = version;
         cache->valid = true;
     }
+    CurSpriteVersion[num] = version;
 }
 
 void SoftRenderer::DrawSpritesLine(u32 line)

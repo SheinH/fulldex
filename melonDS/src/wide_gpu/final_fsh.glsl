@@ -16,6 +16,13 @@ layout (binding = 1) uniform usampler2D uAttr;
 
 layout (location = 0) out vec4 oColor;
 
+#ifdef WIDE_EDGE_FLAG
+layout (std430, binding = 0) buffer EdgeFlag
+{
+    uint edgeHole;
+};
+#endif
+
 uint Density(uint i)
 {
     uvec4 e = uFogDensity[i >> 2];
@@ -26,6 +33,9 @@ uint Density(uint i)
 void main()
 {
     ivec2 p = ivec2(gl_FragCoord.xy);
+#ifdef WIDE_EDGE_FLAG
+    bool isEdge = (p.x == 0 || p.x == int(uSize.x) - 1);
+#endif
     vec4 c = texelFetch(uColor, p, 0);
     uint stored = uint(c.a * 255.0 + 0.5);
     if (stored == 0u)
@@ -51,6 +61,9 @@ void main()
         }
         else
         {
+#ifdef WIDE_EDGE_FLAG
+            if (isEdge) atomicOr(edgeHole, 1u);
+#endif
             oColor = vec4(0.0);
             return;
         }
@@ -98,6 +111,9 @@ void main()
             rgb = (fog * density + rgb * (128u - density)) >> 7;
         }
     }
+#ifdef WIDE_EDGE_FLAG
+    if (isEdge && a8 == 0u) atomicOr(edgeHole, 1u);
+#endif
 #ifdef WIDE_SWAP_RB
     // (Read back as RGBA where BGRA cannot be asked for: OpenGL ES.)
     oColor = vec4(vec3(rgb.bgr) / 255.0, float(a8) / 255.0);

@@ -38,6 +38,8 @@ void WideWait();
 // How many polygons and vertices SubmitPolygon accepts. The hardware's limits, except while
 // the frame is submitted again for the widescreen picture, which shows more of the scene.
 void WideOnFlush(GPU3D& g, bool interpolate);
+void WidePreparePairing(GPU3D& g);
+void WideClearPairing();
 bool WideListsOnHelper();
 bool WideReplayPaired(GPU3D& g, Vertex* vram, Polygon* pram, Polygon** list, u32& numPolys, u32& matched, size_t& frameSize);
 void WideOnRender(GPU& gpu, bool showingInterp);
@@ -2656,6 +2658,12 @@ void GPU3D::VBlank() noexcept
                         SsrProf::Scope prof(SsrProf::WideFlush);
                         WideOnFlush(*this, interpolate);
                     }
+                    const bool sharePairing = interpolate && !helper && Wide.Owner == this;
+                    if (sharePairing)
+                    {
+                        SsrProf::Scope prof(SsrProf::Interp);
+                        WidePreparePairing(*this);
+                    }
                     if (interpolate && helper)
                         InterpDeferred = true; // built when it is drawn, from the helper's pairs
                     else if (interpolate)
@@ -2668,6 +2676,7 @@ void GPU3D::VBlank() noexcept
                         SsrProf::Scope prof(SsrProf::WideFlush);
                         WideOnFlush(*this, InterpPending);
                     }
+                    if (sharePairing) WideClearPairing();
                     RawPrevious.swap(RawCurrent);
                     RawCurrent.clear();
                 }
