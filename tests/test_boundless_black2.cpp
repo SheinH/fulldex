@@ -828,8 +828,8 @@ static void XMenu()
         assert(Gen5Strip::FieldMenu(sc, touch.Image(), left, right, view.unit, now));
     }
     // Twice the DS's own pixels, in whole output pixels: the buttons cut out of the pattern, flush in the view's
-    // bottom right corner on the bar, which runs across the foot of the view (drawn over them), its cross at the
-    // right end; the overworld darker behind them.
+    // bottom right corner; the bar along the foot of the view from its left edge to 3 short of the buttons, its
+    // cross at that end; the overworld darker behind them.
     const float s = 2 / view.unit;
     std::vector<const Element*> buttons;
     const Element *bar = nullptr, *cross = nullptr, *dim = nullptr;
@@ -847,12 +847,12 @@ static void XMenu()
         assert(b->keys[0] == 0x494949 && b->keys[1] == 0x383838 && b->keyRing == 8);
         if (b->sx == 130) assert(std::fabs(b->dx + 125 * s - right) < 0.01f); // (its frame, ending at x 254, at the view's edge)
     }
-    assert(std::fabs(bar->dy - (192 - 27 * s)) < 0.01f && std::fabs(bar->dx - left) < 0.01f &&
-           std::fabs(bar->sw * bar->scale * bar->stretchX - (right - left)) < 0.01f);
-    assert(std::fabs(cross->dx + 36 * s - right) < 0.01f && cross->dy == bar->dy);
     const Element* last = nullptr;
-    for (const Element* b : buttons) if (b->sy == 118) last = b;
-    assert(last && std::fabs(last->dy + 43 * s - bar->dy) < 0.01f); // (on the bar)
+    for (const Element* b : buttons) if (b->sy == 118 && b->sx == 2) last = b;
+    assert(last && std::fabs(last->dy + 43 * s - 192) < 0.01f); // (the lowest row on the view's foot)
+    assert(std::fabs(bar->dy - (192 - 27 * s)) < 0.01f && std::fabs(bar->dx - left) < 0.01f &&
+           std::fabs(bar->dx + bar->sw * bar->scale * bar->stretchX - (last->dx - 3 * s)) < 0.01f);
+    assert(std::fabs(cross->dx + 36 * s - (last->dx - 3 * s)) < 0.01f && cross->dy == bar->dy);
     // Touched, a button is its own slot on the touch screen and the cross closes the menu.
     int tx, ty;
     for (const Element* b : buttons)
