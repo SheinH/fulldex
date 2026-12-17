@@ -263,6 +263,7 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -279,7 +280,13 @@ static std::atomic_flag s_fdxMu = ATOMIC_FLAG_INIT; // (a spin lock: no libc++ s
 struct FdxLock { FdxLock() { while (s_fdxMu.test_and_set(std::memory_order_acquire)) {} } ~FdxLock() { s_fdxMu.clear(std::memory_order_release); } };
 static FdxMenuIn s_fdxIn;                 // (what the screen, keys and controller did since the menu last asked)
 static int s_fdxW = 0, s_fdxH = 0;        // (the window's pixels, for a finger's place)
-static void FDX_Input(void *, FdxMenuIn *in) { FdxLock l; *in = s_fdxIn; s_fdxIn = FdxMenuIn(); }
+static void FD_FdxEvent(const SDL_Event *e);
+// (the game's loop polls the events on this thread, stopped while the menu runs: the menu polls them itself)
+static void FDX_Input(void *, FdxMenuIn *in) {
+  SDL_Event e;
+  while (SDL_PollEvent(&e)) FD_FdxEvent(&e);
+  FdxLock l; *in = s_fdxIn; s_fdxIn = FdxMenuIn();
+}
 static void FDX_Swap(void *) { SDL_GL_SwapWindow(SIM::GUI::FdWindow()); }
 static int FDX_Fast(void *, int set) { if (set >= 0) s_fdFfLock = set != 0; return s_fdFfLock ? 1 : 0; }
 static void FDX_Reset(void *) { g_fdRestartReq = 1; g_fdQuitReq = 1; }
