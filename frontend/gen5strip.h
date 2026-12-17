@@ -264,7 +264,8 @@ inline FieldMenuMotion& FieldMenuNow() { static FieldMenuMotion m; return m; }
 enum
 {
     FieldMenuIconGap = 8,  // between an icon and its name
-    FieldMenuMargin = 5,   // at least, either side of the widest icon and name together in a column
+    FieldMenuInset = 2,    // the icons in from the button's inside, at its left
+    FieldMenuMargin = 5,   // at least, right of the widest icon and name in a column
     FieldMenuCut = 82,     // where a button is made narrower: columns taken out from here (plain face from x 81, right
                            // of its stripe and the chosen button's short second one, up to x 120)
     FieldMenuMostTrim = 38,
@@ -336,7 +337,7 @@ inline const FieldMenuIcon FieldMenuIcons[6] = {
 // The game writes every name from x 48 of its slot and puts every icon against the button's left edge, so
 // the short names (BAG, SAVE) stood left of the button's middle with the button empty right of them, every
 // icon well apart from its name (18-25 pixels) and cut off at its left (FieldMenuIcons); drawn on their
-// own, without the grid around them, that showed. Here the icon, completed, goes FieldMenuMargin in from the
+// own, without the grid around them, that showed. Here the icon, completed, goes FieldMenuInset in from the
 // button's left (as in every button of its column, which is as wide as its widest icon and name need), and
 // the name FieldMenuIconGap pixels after it.
 //   Where the name was, the button's face is drawn again from below it along the face's 45-degree stripe
@@ -487,8 +488,9 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
     darken(rise);
     const float barTop = 192 - 27 * s;
     // Each button's name and icon (FieldMenuPlan); a column's buttons narrower by as many columns (out of the
-    // plain face from x FieldMenuCut) as leaves FieldMenuMargin either side of its widest name and icon, so
-    // that a column of short names (BAG, SAVE) has no wide empty face beside them. A column without
+    // plain face from x FieldMenuCut) as leaves FieldMenuInset left of its widest icon and name and
+    // FieldMenuMargin right of them, so that a column of short names (BAG, SAVE) has no wide empty face beside
+    // them. A column without
     // buttons is as narrow as the other. Any button whose name was not found is drawn as the game has it, and
     // none narrower.
     int widest[2] = { 0, 0 };
@@ -503,7 +505,7 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
     }
     int trims[2] = { 0, 0 };
     for (int col = 0; col < 2 && all; col++)
-        trims[col] = std::clamp(117 - widest[col] - 2 * FieldMenuMargin, 0, (int)FieldMenuMostTrim);
+        trims[col] = std::clamp(117 - widest[col] - FieldMenuInset - FieldMenuMargin, 0, (int)FieldMenuMostTrim);
     if (!used[0]) trims[0] = trims[1];
     if (!used[1]) trims[1] = trims[0];
     // A button shows x 0-124 of its slot, less the columns taken out, rows 2-42 (a tab at its top left, rows
@@ -553,9 +555,9 @@ inline bool FieldMenu(Scene& sc, const ScreenImage& touch, float viewLeft, float
             sc.items.push_back(b);
         }
         if (!slot.planned) continue;
-        // The icon FieldMenuMargin in from the button's inside (from x 4), as in every button of the column, or
+        // The icon FieldMenuInset in from the button's inside (from x 4), as in every button of the column, or
         // as far right as the icon can go (FieldMenuPlan::most); the name after it.
-        const int start = std::min(4 + (int)FieldMenuMargin, plan.most);
+        const int start = std::min(4 + (int)FieldMenuInset, plan.most);
         Element word = piece(plan.x, plan.y, plan.w, plan.h, start + plan.Lead(), plan.y);
         word.drop = (uint8_t)~LAYER_BG2;
         sc.items.push_back(word);
