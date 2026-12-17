@@ -1037,6 +1037,14 @@ static void XMenu()
     int shown = 0;
     for (const Element& e : sc.items) shown += e.screen == 1 && e.sw == 126;
     assert(shown == 3);
+    // ... nor while the bar is flat (the game putting it away, its cross still on it for a frame) ...
+    Screen flat = touch;
+    for (int y = 166; y < 192; y++)
+        for (int x = 0; x < 256; x++)
+            if (!(x >= 229 && x <= 242 && y >= 174 && y <= 185)) flat.Fill(x, y, x, y, 0x282828, LAYER_BG0);
+    sc = Scene();
+    sc.items = { FullScreen(0) };
+    assert(!Gen5Strip::FieldMenu(sc, flat.Image(), left, right, view.unit, 113));
     // ... and once the bar's cross is gone (as the menu closes) nothing is, the darkening fading out.
     Screen closing = touch;
     closing.Fill(229, 174, 242, 185, closing.px[180 * 256] & 0xFFFFFF, LAYER_BG0);
