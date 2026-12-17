@@ -269,6 +269,9 @@ patch("libraries/sim/src/sim_main.cpp", "      SDL_WINDOW_SHOWN | SDL_WINDOW_OPE
 
 
 
+
+
+
 # --- sim_gui.cpp: FullDex's own pause menu (the app's: fdx_ntr_pause, in the eidos kit's host), when the program
 # this game is played in has it (FullDex for iPhone and Android); else libntr's own list as before
 FDXPAUSE = r'''
@@ -460,3 +463,11 @@ patch("libraries/sim/src/sim_main.cpp", "void *SIM_Render(void *arg) {\n  g_fdFr
 patch("libraries/sim/src/sim_main.cpp", "  Uint64 fdW0 = fdNs();\n  SDL_SemWait(s_fdDone);\n",
       "  Uint64 fdW0 = fdNs();\n#if defined(SDK_BUILD_IOS)\n  g_fdGameParked = 1; /* FULLDEX_STATES: the menu's SAVE STATE and LOAD STATE wait for this */\n#endif\n"
       "  SDL_SemWait(s_fdDone);\n#if defined(SDK_BUILD_IOS)\n  g_fdGameParked = 0;\n#endif\n", "g_fdGameParked = 1;")
+patch("libraries/sim/src/sim_audio.cpp", "void SIM_Audio_Callback(void *userdata, Uint8 *stream, int len)\n{\n",
+      "#if defined(SDK_BUILD_IOS) /* FULLDEX_STATES: held out while a state is taken or put back (fdx_ntr_state.c) */\n"
+      "extern \"C\" volatile int g_fdAudioHold, g_fdAudioIn;\n"
+      "struct FdAudioIn { FdAudioIn() { __atomic_store_n(&g_fdAudioIn, 1, __ATOMIC_SEQ_CST); } ~FdAudioIn() { __atomic_store_n(&g_fdAudioIn, 0, __ATOMIC_SEQ_CST); } };\n"
+      "#endif\n"
+      "void SIM_Audio_Callback(void *userdata, Uint8 *stream, int len)\n{\n"
+      "#if defined(SDK_BUILD_IOS)\n    FdAudioIn fdAudioIn;\n"
+      "    if (__atomic_load_n(&g_fdAudioHold, __ATOMIC_SEQ_CST)) { memset(stream, 0, len); return; }\n#endif\n", "g_fdAudioHold")
