@@ -3798,6 +3798,7 @@ int main(int argc, char** argv)
         // across the places of the HP boxes: made, its task each frame, removed.
         int ballBarCreate = -1, ballBarTask = -1, ballBarDelete = -1;
         int dowsing = -1, dowsingSub = -1; // the Dowsing Machine's rods on the touch screen (#365)
+        int cgearPower = -1;         // the C-Gear's turn on / turn off question, on the touch screen alone
         std::vector<int> weatherObj; // the weathers with particles (see Scene::weatherObj)
     } bw2;
     std::vector<int> boundlessDex, boundlessWarp, boundlessCinema;
@@ -3877,6 +3878,7 @@ int main(int argc, char** argv)
         bw2.ballBarDelete = bw2Find("BtlvBGauge_Delete");
         bw2.dowsing = bw2Find("Dowsing_Update");
         bw2.dowsingSub = bw2Find("FieldSubscreen_Dowsing_Update");
+        bw2.cgearPower = bw2Find("FieldSubscreen_CGearPowerOnOff_Update");
         for (const char* f : { "BtlvCore_WaitLevelUpWin", "BtlvCore_WaitLevelUpStats", "BtlvCore_WaitCloseLevelUpWin" })
             bw2.levelUpWin.push_back(bw2Find(f));
         // The weathers with particles, each running in its own overlay (75: snow, 76: rain, 77:
@@ -3907,7 +3909,10 @@ int main(int argc, char** argv)
                                "TRCARD_SYS_StateWaitEditProc",
                                // (Black and White sign on the card itself: its whole screen, whose
                                // buttons are on the touch screen too.)
-                               "TrainerCard_Main" })
+                               "TrainerCard_Main",
+                               // (Black 2 and White 2: the C-Gear's turn on / turn off question,
+                               // whose YES and NO take no button.)
+                               "FieldSubscreen_CGearPowerOnOff_Update" })
         {
             const int f = funcWatch.Find(n);
             if (f >= 0) g_touchOnlyFuncs.push_back(f);
@@ -5558,7 +5563,24 @@ int main(int argc, char** argv)
             only("top", 0);
             sc.wide = worldWide;
             sc.weatherObj = weatherParticles();
-            if (funcWatch.Ran(bw2.dowsing, 2) || funcWatch.Ran(bw2.dowsingSub, 2))
+            if (funcWatch.Ran(bw2.cgearPower, 8) && screens && screens[1].pixels && [&] {
+                    // (While its message box is up across the top of the touch screen: the power
+                    // function goes on running under the C-Gear itself once it is on.)
+                    int light = 0;
+                    for (int y = 8; y < 40; y += 2)
+                        for (int x = 16; x < 240; x += 4)
+                        {
+                            const uint32_t c = screens[1].pixels[y * 256 + x];
+                            light += ((c >> 16) & 0xFF) > 200 && ((c >> 8) & 0xFF) > 200 && (c & 0xFF) > 200;
+                        }
+                    return light * 2 > 16 * 56;
+                }())
+                // The C-Gear's power button: "Turn on the C-Gear and establish communications?",
+                // its YES and NO, its warning and the message after it, all on the touch screen and
+                // answered only by touch. The overworld alone hid them, and the game waited for an
+                // answer no one could see (Discord: stuck after turning the C-Gear on or off).
+                sc = TouchLargeScene(viewWidth, "cgear-power");
+            else if (funcWatch.Ran(bw2.dowsing, 2) || funcWatch.Ran(bw2.dowsingSub, 2))
             {
                 // The Dowsing Machine: the rods and close button on the touch screen as a
                 // touchable panel in the upper right corner (same as Black and White, #294 / #365).
@@ -17010,8 +17032,13 @@ int main(int argc, char** argv)
             // Boundless Black 2's 1 MB save stops the game in turns for over twenty seconds:
             // its X menu's SAVE and a new game's introduction took turns with the two screens
             // side by side, and the overworld without the save's message.)
+            // (The checksums count only around a save: with the C-Gear on, Black 2 and White 2 work
+            // out CRC-16s all the time for their wireless messages, and the layout on screen stayed
+            // as it was for as long as the C-Gear was on, the X menu, battles and all (Discord: the
+            // C-Gear breaks one screen until it is turned off and the game started again).)
             const bool writing = saveWriting() || (funcWatchOn && !pt.on &&
-                (funcWatch.Ran(bw2.saveWrite, 8) || funcWatch.Ran(bw2.saveCrc, 8)));
+                (funcWatch.Ran(bw2.saveWrite, 8) || (funcWatch.Ran(bw2.saveCrc, 8) &&
+                 (funcWatch.Ran(bw2.saveWrite, 300) || funcWatch.Ran(bw2.save, 300) || funcWatch.Ran(bw2.intro, 300)))));
             fieldHeldBySave = writing && fieldActive();
             Scene picked = funcWatchOn ? pickSceneBw2(view.width, screenImages)
                                        : pickScene(frame < cursorShownUntil, view.width, screenImages);

@@ -55,6 +55,7 @@ struct Gen5Funcs
     // across the places of the HP boxes: made, its task each frame, removed.
     int ballBarCreate = -1, ballBarTask = -1, ballBarDelete = -1;
     int dowsing = -1, dowsingSub = -1; // the Dowsing Machine's rods on the touch screen (#365)
+    int cgearPower = -1;         // the C-Gear's turn on / turn off question, on the touch screen alone
     std::vector<int> weatherObj; // the weathers with particles (see Scene::weatherObj)
 
     // (main.cpp's lookup: the names it finds are added to names, the functions to watch.)
@@ -124,6 +125,7 @@ struct Gen5Funcs
         bw2.ballBarDelete = bw2Find("BtlvBGauge_Delete");
         bw2.dowsing = bw2Find("Dowsing_Update");
         bw2.dowsingSub = bw2Find("FieldSubscreen_Dowsing_Update");
+        bw2.cgearPower = bw2Find("FieldSubscreen_CGearPowerOnOff_Update");
         for (const char* f : { "BtlvCore_WaitLevelUpWin", "BtlvCore_WaitLevelUpStats", "BtlvCore_WaitCloseLevelUpWin" })
             bw2.levelUpWin.push_back(bw2Find(f));
         // The weathers with particles, each running in its own overlay (75: snow, 76: rain, 77:
@@ -995,7 +997,24 @@ struct Gen5ScenePicker
             only("top", 0);
             sc.wide = worldWide;
             sc.weatherObj = weatherParticles();
-            if (funcWatch.Ran(bw2.dowsing, 2) || funcWatch.Ran(bw2.dowsingSub, 2))
+            if (funcWatch.Ran(bw2.cgearPower, 8) && screens && screens[1].pixels && [&] {
+                    // (While its message box is up across the top of the touch screen: the power
+                    // function goes on running under the C-Gear itself once it is on.)
+                    int light = 0;
+                    for (int y = 8; y < 40; y += 2)
+                        for (int x = 16; x < 240; x += 4)
+                        {
+                            const uint32_t c = screens[1].pixels[y * 256 + x];
+                            light += ((c >> 16) & 0xFF) > 200 && ((c >> 8) & 0xFF) > 200 && (c & 0xFF) > 200;
+                        }
+                    return light * 2 > 16 * 56;
+                }())
+                // The C-Gear's power button: "Turn on the C-Gear and establish communications?",
+                // its YES and NO, its warning and the message after it, all on the touch screen and
+                // answered only by touch. The overworld alone hid them, and the game waited for an
+                // answer no one could see (Discord: stuck after turning the C-Gear on or off).
+                sc = TouchLargeScene(viewWidth, "cgear-power");
+            else if (funcWatch.Ran(bw2.dowsing, 2) || funcWatch.Ran(bw2.dowsingSub, 2))
             {
                 // The Dowsing Machine: the rods and close button on the touch screen as a
                 // touchable panel in the upper right corner (same as Black and White, #294 / #365).
