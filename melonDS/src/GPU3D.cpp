@@ -2643,7 +2643,11 @@ void GPU3D::VBlank() noexcept
                 InterpShowReal = false;
                 if (InterpolationEnabled || Wide.Owner == this)
                 {
-                    const bool capturing = (NDS.GPU.GPU2D_A.CaptureCnt & (1u << 31)) != 0;
+                    // (A capture armed now or in the last 16 frames: a game that captures the 3D picture into video
+                    // memory, for a blur or a transition, may use it again, and an in-between picture must never be
+                    // what it keeps. melonadeDS and PokeDaisy wait 16 frames too.)
+                    if ((NDS.GPU.GPU2D_A.CaptureCnt & (1u << 31)) != 0) LastCaptureVBlank = VBlankCount;
+                    const bool capturing = LastCaptureVBlank && VBlankCount - LastCaptureVBlank <= 16;
                     const bool interpolate = InterpolationEnabled && VBlankCount - LastFlushVBlank == 2 && !capturing;
                     // (A game drawing at 60 frames a second needs none: a gap of 1 is not logged.)
                     if (InterpolationEnabled && !interpolate && VBlankCount - LastFlushVBlank != 1)
