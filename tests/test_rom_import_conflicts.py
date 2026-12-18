@@ -10,6 +10,8 @@ class RomImportConflictTests(unittest.TestCase):
         code=r'''
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <vector>
 #include <string>
 #include <cstdio>
 #include <cctype>
@@ -21,7 +23,8 @@ static int ReadError(FILE* f){return f==failedFile?1:ferror(f);}
 struct Folders {std::string roms,saves;};
 static void MakeDir(const std::string& p){std::filesystem::create_directories(p);}
 static bool EndsWithCi(const std::string&,const char*);
-namespace Launcher {static bool EndsWithNds(const std::string& s){return EndsWithCi(s,".nds");}}
+namespace Launcher {static bool EndsWithNds(const std::string& s){return EndsWithCi(s,".nds");}static bool ThemeImport(const std::string&){return false;}}
+namespace ThemePack {static bool ZipRead(const std::string&,std::map<std::string,std::vector<unsigned char>>&,size_t,const char*){return false;}}
 '''.replace('static bool EndsWithCi','bool EndsWithCi')+helpers+r'''
 static void Write(const std::filesystem::path& p,const std::string& s){std::ofstream(p,std::ios::binary)<<s;}
 static std::string Read(const std::filesystem::path& p){std::ifstream f(p,std::ios::binary);return {std::istreambuf_iterator<char>(f),{}};}
