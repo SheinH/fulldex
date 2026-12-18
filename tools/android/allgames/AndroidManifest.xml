@@ -92,6 +92,15 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Native Emerald (Put On My Phone): the game in a process of its own, ended with it. -->
+        <activity
+            android:name=".EmeraldActivity"
+            android:label="Pokémon Emerald"
+            android:process=":emerald"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:preferMinimalPostProcessing="true"
+            android:exported="false" />
         <activity
             android:name=".Restart"
             android:process=":restart"

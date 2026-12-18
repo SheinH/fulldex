@@ -1705,6 +1705,32 @@ static std::string NativeDsProgram(const Launcher::Game& g)
     }
     return "";
 }
+// English Emerald's native program (Put On My Switch on a PC: the Emerald kit), when it was made from this ROM:
+// roms.txt beside it holds "BPEE <FNV-1a 64 over the whole ROM>". "" otherwise: the built-in GBA player plays it.
+static std::string NativeGbaProgram(const Launcher::Game& g)
+{
+    static const char* nro = "sdmc:/switch/fulldex-native-emerald/fulldex-native-emerald.nro";
+    struct stat st;
+    if (g.platform != Launcher::GBA || g.code != "BPEE" || g.hack || stat(nro, &st) != 0) return "";
+    FILE* f = fopen(g.rom.c_str(), "rb");
+    if (!f) return "";
+    uint64_t h = 0xcbf29ce484222325ull;
+    static unsigned char buf[65536];
+    for (size_t got; (got = fread(buf, 1, sizeof buf, f)) > 0;)
+        for (size_t i = 0; i < got; i++) { h ^= buf[i]; h *= 0x100000001b3ull; }
+    fclose(f);
+    fprintf(stderr, "[native] %s: ROM fingerprint %016llx\n", g.rom.c_str(), (unsigned long long)h);
+    if (FILE* rf = fopen("sdmc:/switch/fulldex-native-emerald/roms.txt", "r"))
+    {
+        char line[128], c[16];
+        unsigned long long v = 0;
+        while (fgets(line, sizeof line, rf))
+            if (sscanf(line, "%15s %llx", c, &v) == 2 && v == h) { fclose(rf); return nro; }
+        fclose(rf);
+    }
+    return "";
+}
+
 static bool StartNativeDs(const Launcher::Game& g, const std::string& nro)
 {
     if (!envHasNextLoad()) return true; // (no homebrew loader: played here)
@@ -1991,6 +2017,24 @@ bool Start(int& argc, char**& argv)
     if (games[chosen].platform == Launcher::GBA)
     {
         const Launcher::Game& game = games[chosen];
+        // (English Emerald with its native program on the card: that plays it, with this save; back here when it ends)
+        {
+            const std::string nat = NativeGbaProgram(game);
+            if (!nat.empty() && envHasNextLoad())
+            {
+                const std::string args = "\"" + nat + "\" \"FULLDEX_SAVE=" + Launcher::HubSavePath(game) + "\"" +
+                    (g_self.empty() ? std::string() : " \"FULLDEX_RETURN=" + g_self + "\"") +
+                    " \"FULLDEX_LANG=" + N3ds::MenuLanguage() + "\"";
+                const Result rc = envSetNextLoad(nat.c_str(), args.c_str());
+                fprintf(stderr, "[native] %s: %s (0x%x)\n", game.name.c_str(), args.c_str(), (unsigned)rc);
+                if (R_SUCCEEDED(rc))
+                {
+                    ExitTrace("native handoff: closing network");
+                    Achievements::ShutdownNetwork();
+                    return false;
+                }
+            }
+        }
         GbaWide::Options o;
         o.roms = game.rom.substr(0, game.rom.find_last_of('/'));
         o.saves = game.folder;

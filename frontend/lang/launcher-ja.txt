@@ -1509,3 +1509,4 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	各数字は0から15です
 Each number is at most 65535	各数字は最大65535です
 This game keeps no friendship	このゲームはなつき度を記録しません
+Making the 3D world	3Dの世界を作成中

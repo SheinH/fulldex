@@ -592,6 +592,19 @@ inline const char* MenuLanguage() { return UiLang::lang >= 0 && UiLang::lang < U
 // Android: a game's HD texture pack from Put On My Phone, the folder <title id>-hd-textures in the ROM folders,
 // by title id (AddAndroid finds them).
 inline std::map<std::string, std::string>& PhoneTextures() { static std::map<std::string, std::string> m; return m; }
+// Android: native English Emerald from Put On My Phone, BPEE.so in the ROM folders ("" when there is none).
+inline std::string& EmeraldPhoneCode() { static std::string s; return s; }
+inline void FindEmeraldPhoneCode(const std::vector<std::string>& romDirs)
+{
+    EmeraldPhoneCode().clear();
+    for (const std::string& dir : romDirs)
+        if (DIR* d = opendir(dir.c_str()))
+        {
+            while (dirent* e = readdir(d))
+                if (!strcasecmp(e->d_name, "BPEE.so") && EmeraldPhoneCode().empty()) EmeraldPhoneCode() = dir + "/" + e->d_name;
+            closedir(d);
+        }
+}
 #endif
 inline void TellSave(const std::string& copy)
 {

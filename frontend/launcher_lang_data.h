@@ -1512,6 +1512,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	Jede Zahl liegt zwischen 0 und 15
 Each number is at most 65535	Jede Zahl ist höchstens 65535
 This game keeps no friendship	Dieses Spiel speichert keine Freundschaft
+Making the 3D world	Die 3D-Welt wird erstellt
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -3024,6 +3025,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	Cada número va del 0 al 15
 Each number is at most 65535	Cada número es como máximo 65535
 This game keeps no friendship	Este juego no guarda la amistad
+Making the 3D world	Creando el mundo 3D
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -4536,6 +4538,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	Chaque nombre va de 0 à 15
 Each number is at most 65535	Chaque nombre vaut au plus 65535
 This game keeps no friendship	Ce jeu ne garde pas l'amitié
+Making the 3D world	Création du monde 3D
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -6048,6 +6051,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	Ogni numero va da 0 a 15
 Each number is at most 65535	Ogni numero è al massimo 65535
 This game keeps no friendship	Questo gioco non tiene l'amicizia
+Making the 3D world	Creazione del mondo 3D
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -7560,6 +7564,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	各数字は0から15です
 Each number is at most 65535	各数字は最大65535です
 This game keeps no friendship	このゲームはなつき度を記録しません
+Making the 3D world	3Dの世界を作成中
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -9072,6 +9077,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	각 숫자는 0에서 15까지입니다
 Each number is at most 65535	각 숫자는 최대 65535입니다
 This game keeps no friendship	이 게임은 친밀도를 저장하지 않습니다
+Making the 3D world	3D 세계 만드는 중
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -10569,6 +10575,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	Cada número vai de 0 a 15
 Each number is at most 65535	Cada número é no máximo 65535
 This game keeps no friendship	Este jogo não guarda a amizade
+Making the 3D world	Criando o mundo 3D
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -12081,6 +12088,7 @@ POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN
 Each number is 0 to 15	每个数字为0到15
 Each number is at most 65535	每个数字最多为65535
 This game keeps no friendship	这个游戏不记录亲密度
+Making the 3D world	正在制作3D世界
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {

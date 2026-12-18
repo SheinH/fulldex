@@ -393,6 +393,10 @@ inline bool& PopupNativeDs() { static bool b = false; return b; }
 // (HeartGold, SoulSilver and Platinum: the US code with the ROM's own files, so English, French, German, Italian
 // and Spanish; Black: eidos plays its French, German, Italian and Spanish cartridges laid out as English Black's)
 inline bool NativeDsDecompCode(const std::string& c) { return c.size() == 4 && (!c.compare(0, 3, "IPK") || !c.compare(0, 3, "IPG") || !c.compare(0, 3, "CPU")) && strchr("EFDIS", c[3]); }
+// (and English Emerald: its native PC program, from pokeemerald-multiplatform with Emerald 3DS 0.4.0's 3D world,
+// built on this PC from the player's ROM: Put On This PC only, n3ds_setup.h kind 6; Windows)
+inline bool NativeGbaBuildable(const Game& g) { return g.platform == GBA && g.code == "BPEE" && !g.comingSoon && !g.hack; }
+inline bool& PopupNativePc() { static bool b = false; return b; }
 inline bool NativeDsBuildable(const Game& g) { return g.platform == DS && ((g.code.size() == 4 && (!g.code.compare(0, 3, "IRB") || !g.code.compare(0, 3, "IRA")) && strchr("OFDIS", g.code[3])) || NativeDsDecompCode(g.code)) && !g.comingSoon && !g.hack; }
 // (and Put On This PC after it, item 9 for these games: the native Windows program, built on this PC; PC_NATIVE)
 // (Windows: the native DS games have Put On My iPhone after those, item 10: the game's code built for FullDex for iPhone,
@@ -425,7 +429,7 @@ inline bool NativeDsMacBuildable(const Game& g) { return NativeDsBuildable(g); }
 #if defined(FULLDEX_NATIVE_PC_MAC)
 inline int PopupExtra() { return PopupNativeDs() || Popup3ds() ? 1 : 0; } // (a Mac: Put On This Mac)
 #else
-inline int PopupExtra() { return Popup3ds() ? 4 : PopupNativeDs() ? (PopupNativeIos() ? (PopupNativePhone() ? 4 : 3) : 2) : 0; } // (3DS: Put On My Switch / Phone / iPhone and HD Texture Pack)
+inline int PopupExtra() { return Popup3ds() ? 4 : PopupNativeDs() ? (PopupNativeIos() ? (PopupNativePhone() ? 4 : 3) : 2) : PopupNativePc() ? 3 : 0; } // (3DS: Put On My Switch / Phone / iPhone and HD Texture Pack)
 #endif
 // (Android: a 3DS game's menu has Launch With OpenGL under Play, item 12, when the kit can start one
 // launch with OpenGL (GameActivity.threeDsCanForceOpenGl, #323); set as the menu opens. Popup3ds and
@@ -447,6 +451,7 @@ inline void SetPopupFlags(const Game& g)
     PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g);
     PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g);
     PopupNativeDeletable() = false;
+    PopupNativePc() = NativeGbaBuildable(g); // (English Emerald: Put On This PC / My Switch / My Phone)
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
     // (Linux since 1.9.1: the same rows as Windows)
     Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
@@ -482,7 +487,9 @@ inline int PopupItem(int row)
     if (PopupNativeBuilt()) { if (row == 1) return 13; if (row > 1) row -= 1; }
     if (PopupNativeDeletable()) { if (row == 1) return 14; if (row > 1) row -= 1; }
     if (PopupGl()) { if (row == 1) return 12; if (row > 1) row -= 1; }
-    if (const int x = PopupExtra()) { if (row >= 1 && row <= x) return x == 1 && Popup3ds() ? 11 : row + 7 + (x == 1 ? 1 : 0); if (row > x) row -= x; } // (Linux or a Mac: its one row is item 9; Linux, a 3DS game: HD Texture Pack, item 11)
+    // (English Emerald on Windows: Put On This PC (item 9), Put On My Switch (item 8), then Put On My Phone (item 15))
+    if (PopupNativePc() && !Popup3ds() && !PopupNativeDs()) { if (row == 1) return 9; if (row == 2) return 8; if (row == 3) return 15; if (row > 3) row -= 3; }
+    else if (const int x = PopupExtra()) { if (row >= 1 && row <= x) return x == 1 && Popup3ds() ? 11 : row + 7 + (x == 1 ? 1 : 0); if (row > x) row -= x; } // (Linux or a Mac: its one row is item 9; Linux, a 3DS game: HD Texture Pack, item 11)
     static const int order[] = { 0, 4, 1, 7, 2, 3, 5, 6 };
     return row >= 0 && row < PopupBase() ? (PopupBase() == 8 ? order[row] : order[row < 3 ? row : row + 1]) : row;
 }
@@ -498,10 +505,11 @@ inline std::string PopupLabel(const Game& g, int i)
 #ifdef FULLDEX_NATIVE_PC_MAC
     if (i == 9) return "Put On This Mac";
 #endif
-    if (i == 9) return g.platform == DS ? "Put On This PC" : "Put On My Phone";
+    if (i == 9) return g.platform == DS || g.platform == GBA ? "Put On This PC" : "Put On My Phone";
     if (i == 10) return "Put On My iPhone";
     if (i == 11) return g.platform == DS ? "Put On My Phone" : "HD Texture Pack"; // (Windows, a 3DS game: its HD texture pack for playing here, n3ds_setup.h kind 5)
     if (i == 12) return "Launch With OpenGL"; // (Android, a 3DS game: this launch with OpenGL ES, #323)
+    if (i == 15) return "Put On My Phone"; // (Windows, English Emerald: its Android game code, n3ds_setup.h kind 9)
     static const char* n[] = { "Play", "", "Rename", "Change Picture", "Manage Saves", "Add To Tab", "Remove Game", "Add To Phone Home Screen" };
 #ifdef __ANDROID__
     // (A 3DS game inside the app: its game code, from a PC's FullDex Builder or built on the phone.)
@@ -12275,9 +12283,10 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
     else if (F.prow == 1)
     {
         heading("Credits And Acknowledgements");
-        static const char* const creditUrl[19] = { "https://github.com/ClickingMaster/ssrecomp", "https://github.com/melonDS-emu/melonDS", "https://mgba.io",
+        static const char* const creditUrl[22] = { "https://github.com/ClickingMaster/ssrecomp", "https://github.com/melonDS-emu/melonDS", "https://mgba.io",
             "https://github.com/lidor30/pokedaisy", "https://github.com/fuddlesworth/pokebw2", "https://gbatemp.net/threads/deadskullzjrs-nds-cheat-databases.488711/",
-            "https://github.com/ITotalJustice/sphaira", "", "", "", "", "", "", "", "", "", "", "", "" };
+            "https://github.com/ITotalJustice/sphaira", "https://github.com/gradenGnostic/pokeemerald-multiplatform",
+            "https://github.com/ZallaxDev/pokeemerald-3Ds-dualscreen", "https://github.com/pret/pokeemerald", "", "", "", "", "", "", "", "", "", "", "", "" };
         static const char* credits[][2] = {
             { "ssrecomp by ClickingMaster", "The single-screen and widescreen view Fulldex grew from" },
             { "melonDS", "The DS emulation" },
@@ -12287,6 +12296,10 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             { "pokebw2, aletheia, pret/pokeplatinum", "Function names from their decompilations" },
             { "DeadSkullzJr's cheat database", "The built-in DS cheats, via libretro-database" },
             { "sphaira", "How the HOME Menu icons are made" },
+            { "pokeemerald-multiplatform (MIT)", "Native Emerald: the game as a PC and phone program" },
+            { "Emerald 3DS by ZallaxDev (0.4.0, MIT)", "Native Emerald's 3D world" },
+            { "pret/pokeemerald", "The Emerald decompilation they are built on" },
+            { "aurobles", "pokeemerald-multiplatform's PR #4" },
             { "WeeabooGod", "Cheats menu ideas (PR #16)" },
             { "Nils Menn", "Fucking legend" },
             { "CharizardMT (GreninjaMaster89)", "Battle buttons, the Mega button, HeartGold fixes" },
@@ -13502,7 +13515,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
                     Glass::Glow(c, rx, ry, rw, rowH, 12 * u, u);
                     Glass::Round(c, rx, ry, rw, rowH, 12 * u, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u);
                 }
-                Glass::DrawIcon(c, PopupItem(i) == 9 && g.platform == DS ? (PopupNativeBuilt() ? icons[6] : Glass::I_MONITOR) : PopupItem(i) == 11 && g.platform == DS ? icons[9] : icons[PopupItem(i)], rx + 22 * u, ry + rowH * 0.5f, 9 * u, ink);
+                Glass::DrawIcon(c, PopupItem(i) == 15 ? icons[9] : PopupItem(i) == 9 && (g.platform == DS || g.platform == GBA) ? (PopupNativeBuilt() ? icons[6] : Glass::I_MONITOR) : PopupItem(i) == 11 && g.platform == DS ? icons[9] : icons[PopupItem(i)], rx + 22 * u, ry + rowH * 0.5f, 9 * u, ink);
                 GT(c, rx + (int)(44 * u), ry + rowH * 0.5f, PopupLabel(g, PopupItem(i)), 17 * u, ink, true);
             }
         }

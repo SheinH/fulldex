@@ -702,6 +702,27 @@ public class GameActivity extends SDLActivity {
         call3ds("play", new Class<?>[] { android.app.Activity.class, String.class, int.class, boolean.class }, self, id, PLAY_3DS, true);
     }
 
+    // Native Emerald (Put On My Phone): "code\nsave\nrom\nlang\ntitle" from the launcher. The code is copied
+    // into the app and unpacked away from the screen thread, then the game's screen starts.
+    public static void emeraldPlay(String arg) {
+        final GameActivity a = self;
+        if (a == null || arg == null) return;
+        final String[] p = arg.split("\n", -1);
+        if (p.length < 5) return;
+        new Thread(() -> {
+            final String error = EmeraldActivity.prepare(a, p[0]);
+            a.runOnUiThread(() -> {
+                if (error != null) { Log.e("FullDexEmerald", "could not prepare " + p[0] + ": " + error); return; }
+                Intent i = new Intent(a, EmeraldActivity.class);
+                i.putExtra(EmeraldActivity.EXTRA_SAVE, p[1]);
+                i.putExtra(EmeraldActivity.EXTRA_ROM, p[2]);
+                i.putExtra(EmeraldActivity.EXTRA_LANG, p[3]);
+                i.putExtra(EmeraldActivity.EXTRA_TITLE, p[4]);
+                a.startActivity(i);
+            });
+        }, "emerald-prepare").start();
+    }
+
     public static void restart() {
         if (self == null) return;
         Intent i = new Intent(self, Restart.class);
