@@ -1510,3 +1510,7 @@ Each number is 0 to 15	각 숫자는 0에서 15까지입니다
 Each number is at most 65535	각 숫자는 최대 65535입니다
 This game keeps no friendship	이 게임은 친밀도를 저장하지 않습니다
 Making the 3D world	3D 세계 만드는 중
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	이 PC에서는 5~10분 걸립니다.
+Until then it can play through the emulator, without widescreen or 60 fps.	그 전까지는 에뮬레이터로 플레이할 수 있습니다(와이드 화면과 60fps 없음).
+Get It Ready Now (5 To 10 Minutes)	지금 준비하기 (5~10분)

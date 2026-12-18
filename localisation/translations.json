@@ -1937,7 +1937,12 @@
       "ENTER: SELECT   ESC: BACK": "ENTRAR: ELEGIR   ESC: VOLVER",
       "ENTER: SELECT   ESC: RESUME": "ENTRAR: ELEGIR   ESC: CONTINUAR",
       "A: SELECT   B: BACK": "A: ELEGIR   B: VOLVER",
-      "A: SELECT   B: RESUME": "A: ELEGIR   B: CONTINUAR"
+      "A: SELECT   B: RESUME": "A: ELEGIR   B: CONTINUAR",
+      "FREE CAMERA": "CÁMARA LIBRE",
+      "GAMEPLAY": "JUEGO",
+      "SAVED": "GUARDADO",
+      "NOT SAVED": "NO SE GUARDÓ",
+      "NOT LOADED": "NO SE CARGÓ"
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3876,7 +3881,12 @@
       "ENTER: SELECT   ESC: BACK": "INVIO: SCEGLI   ESC: INDIETRO",
       "ENTER: SELECT   ESC: RESUME": "INVIO: SCEGLI   ESC: RIPRENDI",
       "A: SELECT   B: BACK": "A: SCEGLI   B: INDIETRO",
-      "A: SELECT   B: RESUME": "A: SCEGLI   B: RIPRENDI"
+      "A: SELECT   B: RESUME": "A: SCEGLI   B: RIPRENDI",
+      "FREE CAMERA": "TELECAMERA LIBERA",
+      "GAMEPLAY": "GIOCO",
+      "SAVED": "SALVATO",
+      "NOT SAVED": "NON SALVATO",
+      "NOT LOADED": "NON CARICATO"
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5815,7 +5825,12 @@
       "ENTER: SELECT   ESC: BACK": "ENTRÉE : CHOISIR   ÉCHAP : RETOUR",
       "ENTER: SELECT   ESC: RESUME": "ENTRÉE : CHOISIR   ÉCHAP : REPRENDRE",
       "A: SELECT   B: BACK": "A : CHOISIR   B : RETOUR",
-      "A: SELECT   B: RESUME": "A : CHOISIR   B : REPRENDRE"
+      "A: SELECT   B: RESUME": "A : CHOISIR   B : REPRENDRE",
+      "FREE CAMERA": "CAMÉRA LIBRE",
+      "GAMEPLAY": "JEU",
+      "SAVED": "SAUVEGARDÉ",
+      "NOT SAVED": "NON SAUVEGARDÉ",
+      "NOT LOADED": "NON CHARGÉ"
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7754,7 +7769,12 @@
       "ENTER: SELECT   ESC: BACK": "ENTER: WÄHLEN   ESC: ZURÜCK",
       "ENTER: SELECT   ESC: RESUME": "ENTER: WÄHLEN   ESC: WEITERSPIELEN",
       "A: SELECT   B: BACK": "A: WÄHLEN   B: ZURÜCK",
-      "A: SELECT   B: RESUME": "A: WÄHLEN   B: WEITERSPIELEN"
+      "A: SELECT   B: RESUME": "A: WÄHLEN   B: WEITERSPIELEN",
+      "FREE CAMERA": "FREIE KAMERA",
+      "GAMEPLAY": "SPIEL",
+      "SAVED": "GESPEICHERT",
+      "NOT SAVED": "NICHT GESPEICHERT",
+      "NOT LOADED": "NICHT GELADEN"
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9693,7 +9713,12 @@
       "ENTER: SELECT   ESC: BACK": "Enter: 決定   Esc: 戻る",
       "ENTER: SELECT   ESC: RESUME": "Enter: 決定   Esc: ゲームに戻る",
       "A: SELECT   B: BACK": "A: 決定   B: 戻る",
-      "A: SELECT   B: RESUME": "A: 決定   B: ゲームに戻る"
+      "A: SELECT   B: RESUME": "A: 決定   B: ゲームに戻る",
+      "FREE CAMERA": "フリーカメラ",
+      "GAMEPLAY": "ゲームプレイ",
+      "SAVED": "セーブしました",
+      "NOT SAVED": "セーブできませんでした",
+      "NOT LOADED": "読み込めませんでした"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11632,7 +11657,12 @@
       "ENTER: SELECT   ESC: BACK": "Enter: 선택   Esc: 뒤로",
       "ENTER: SELECT   ESC: RESUME": "Enter: 선택   Esc: 게임으로",
       "A: SELECT   B: BACK": "A: 선택   B: 뒤로",
-      "A: SELECT   B: RESUME": "A: 선택   B: 게임으로"
+      "A: SELECT   B: RESUME": "A: 선택   B: 게임으로",
+      "FREE CAMERA": "자유 카메라",
+      "GAMEPLAY": "게임플레이",
+      "SAVED": "저장했습니다",
+      "NOT SAVED": "저장하지 못했습니다",
+      "NOT LOADED": "불러오지 못했습니다"
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -13571,7 +13601,12 @@
       "ENTER: SELECT   ESC: BACK": "Enter: 选择   Esc: 返回",
       "ENTER: SELECT   ESC: RESUME": "Enter: 选择   Esc: 继续游戏",
       "A: SELECT   B: BACK": "A: 选择   B: 返回",
-      "A: SELECT   B: RESUME": "A: 选择   B: 继续游戏"
+      "A: SELECT   B: RESUME": "A: 选择   B: 继续游戏",
+      "FREE CAMERA": "自由视角",
+      "GAMEPLAY": "游戏",
+      "SAVED": "已保存",
+      "NOT SAVED": "未能保存",
+      "NOT LOADED": "未能读取"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -15510,7 +15545,12 @@
       "ENTER: SELECT   ESC: BACK": "ENTER: ESCOLHER   ESC: VOLTAR",
       "ENTER: SELECT   ESC: RESUME": "ENTER: ESCOLHER   ESC: CONTINUAR",
       "A: SELECT   B: BACK": "A: ESCOLHER   B: VOLTAR",
-      "A: SELECT   B: RESUME": "A: ESCOLHER   B: CONTINUAR"
+      "A: SELECT   B: RESUME": "A: ESCOLHER   B: CONTINUAR",
+      "FREE CAMERA": "CÂMERA LIVRE",
+      "GAMEPLAY": "JOGABILIDADE",
+      "SAVED": "SALVO",
+      "NOT SAVED": "NÃO SALVO",
+      "NOT LOADED": "NÃO CARREGADO"
     }
   }
 }

@@ -20,6 +20,7 @@ POKEDAISY
 Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy
 Companion readers and text decoders adapted under GNU GPL v3 from commit 52f959770de4085bacfda16e6d77be7e91134bc4;
 DS field actions (OPEN PC, FLY) and their data from commit 0040e61fcb129d7313e3941771572c93d6722816.
+3DS emulator WIDESCREEN WORLD and BATTLE ZOOM (the top screen's draws moved in clip space) adapted from PokeDaisy 1.7.2-beta.1's pk_wide.h.
 
 OTHER THIRD-PARTY COMPONENTS
 
@@ -34,3 +35,5 @@ This notice does not restrict rights granted by the applicable open-source licen
 The Hub's event flag names (frontend/hub_event_flags.h) and Egg Groups (frontend/hub_egg_groups.h) are made
 from PKHeX's data by tools/hub/mkflags.py and tools/hub/mkeggs.py. PKHeX: kwsch and contributors,
 https://github.com/kwsch/PKHeX, GPL-3.0.
+3DS emulator POKEMON field tools (emu3ds/field3ds.h, emu3ds/cart3ds.h: the cart RomFS, GARC and code tables after PokeDaisy's RomFs / Gen6Dex / Gen6Code): the games' party and bag structures and addresses after PokeDaisy 1.7.2-beta.1's Gen6Reader.kt, N3dsBag.kt and N3dsParty.kt (GPL-3.0); moves' PP and the names in emu3ds/gen6_data.h generated from PKSM-Core (FlagBrew, GPL-3.0) by emu3ds/gen_gen6_data.py.
+3DS emulator SHINY HUNT / NUZLOCKE TRACKER / BOSS RETRY (emu3ds/challenge3ds.h): the battle's foe read as PokeDaisy 1.7.2-beta.1's Gen6Reader.kt reads it (GPL-3.0); the places' names from the cart's own text and zone records.

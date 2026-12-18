@@ -1510,3 +1510,7 @@ Each number is 0 to 15	Jede Zahl liegt zwischen 0 und 15
 Each number is at most 65535	Jede Zahl ist höchstens 65535
 This game keeps no friendship	Dieses Spiel speichert keine Freundschaft
 Making the 3D world	Die 3D-Welt wird erstellt
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	Dieser PC schafft das in 5 bis 10 Minuten.
+Until then it can play through the emulator, without widescreen or 60 fps.	Bis dahin kann es über den Emulator laufen, ohne Breitbild und 60 FPS.
+Get It Ready Now (5 To 10 Minutes)	Jetzt vorbereiten (5 bis 10 Minuten)

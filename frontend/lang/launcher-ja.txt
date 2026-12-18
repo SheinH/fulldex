@@ -1510,3 +1510,7 @@ Each number is 0 to 15	各数字は0から15です
 Each number is at most 65535	各数字は最大65535です
 This game keeps no friendship	このゲームはなつき度を記録しません
 Making the 3D world	3Dの世界を作成中
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	このPCなら5〜10分で終わります。
+Until then it can play through the emulator, without widescreen or 60 fps.	それまではエミュレーターで遊べます（ワイド画面と60fpsはなし）。
+Get It Ready Now (5 To 10 Minutes)	今すぐ準備する（5〜10分）

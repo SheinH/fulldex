@@ -33,6 +33,8 @@ struct Item
     int thumbW = 0, thumbH = 0;
     int dexCard = -1; // (POKEDEX: the row's card, Page::dex, beside it)
     int monCard = -1; // (COMPANION's PARTY: the row's Pokemon, Page::mons, beside it)
+    int itemCard = -1; // (a bag's item: its card, Page::bag, beside it, and its icon on the row)
+    bool noArt = false; // (its card's icon not drawn on the row again: a page about that one item)
     int keyRow = -1, keyCol = 0, keySpan = 2; // (KEY: its row of the keyboard, where it starts and how wide, in half keys)
     bool placeCard = false; // (COMPANION's LOCATION: Page::place and its map beside it)
 };
@@ -62,9 +64,13 @@ struct MonCard
     std::vector<uint32_t> icon;
     int iconW = 0, iconH = 0;
     int stats[6] = {}, iv[6] = {}, ev[6] = {};
+    int eggSteps = -1; // (an Egg: about how many steps it has left)
     struct Move { std::string name; int type = -1, pp = 0, maxPp = 0; };
     std::vector<Move> moves;
 };
+
+// A bag's item as BAG's summary shows it: its icon (32 x 32 ARGB, or none), what the game says of it, how many.
+struct ItemCard { std::string name, desc, pocket; int quantity = 0; std::vector<uint32_t> icon; bool usable = false; };
 
 struct Page
 {
@@ -78,6 +84,7 @@ struct Page
     std::vector<Item> items; // PAGE: the first is its BACK. DIALOG: the action first, CANCEL last.
     std::vector<DexCard> dex; // (POKEDEX: the cards the rows show, Item::dexCard)
     std::vector<MonCard> mons; // (COMPANION's PARTY: Item::monCard)
+    std::vector<ItemCard> bag; // (a bag's items: Item::itemCard)
     // (COMPANION's LOCATION: the place, and a map (ARGB) with where you are in parts of it; -1: not known.)
     std::string place;
     std::vector<uint32_t> map;
@@ -152,5 +159,6 @@ const uint32_t* NavDraw(const Nav& nav, int w, int h, bool& changed);
 // The app at x, y (0 to 8); -1 off the watch, -2 on it but not on an app.
 int NavHit(const Nav& nav, int w, int h, int x, int y);
 // ENCOUNTERS shown on the picture while playing: the count alone, in its corner.
-const uint32_t* NavCount(int count, int w, int h, bool& changed);
+// (unit: the words after the number, as "FPS"; none: encounters)
+const uint32_t* NavCount(int count, int w, int h, bool& changed, const char* unit = nullptr);
 }

@@ -187,7 +187,7 @@ check_contents() { # list of paths, one per line, relative to the download's top
     python3 -c "
 import re, sys
 regional_codes = '|'.join(p['code'] for p in __import__('json').loads(__import__('pathlib').Path('$HERE/tools/regions/profiles.json').read_text())['profiles'] if p['kind']=='functions')
-ok = re.compile(r'^pokemon-ds-wide/(pokemon-ds-wide|Pokemon Fulldex\.exe|SDL2\.dll|libSDL2-2\.0\.so\.0|LICENSE\.txt|LICENSE-SDL2\.txt|LICENSE-mGBA\.txt|LICENSE-Noto\.txt|FONT-LICENSES\.txt|README\.txt|roms/|data/|3ds/|3ds/program/.*|data/funcs/|data/funcs/(?:IREO|IRDO|IRBO|IRAO|CPUE|ADAE|APAE|ADAS|APAF|APAS|APAD|ADAD|ADAI|IRAS|CPUS|IREF|IRDF|CPUF|IRBF|IRAF|IRBS|IRES|IRDS|' + regional_codes + r')\.txt)?$')
+ok = re.compile(r'^pokemon-ds-wide/(pokemon-ds-wide|Pokemon Fulldex\.exe|SDL2\.dll|libSDL2-2\.0\.so\.0|LICENSE\.txt|LICENSE-SDL2\.txt|LICENSE-mGBA\.txt|LICENSE-Noto\.txt|FONT-LICENSES\.txt|README\.txt|roms/|data/|3ds/|3ds/program/.*|3ds/emulator/.*|data/funcs/|data/funcs/(?:IREO|IRDO|IRBO|IRAO|CPUE|ADAE|APAE|ADAS|APAF|APAS|APAD|ADAD|ADAI|IRAS|CPUS|IREF|IRDF|CPUF|IRBF|IRAF|IRBS|IRES|IRDS|' + regional_codes + r')\.txt)?$')
 game = re.compile(r'(?i)(\.3ds|\.cia|\.cxi|title\.dll|title\.so|rom\.txt)$')  # (nothing of a game, nor code made from one)
 bad = [l for l in sys.stdin.read().splitlines() if l and (not ok.match(l) or game.search(l))]
 if bad: sys.exit('unexpected files in the download: %s' % bad)
@@ -218,6 +218,14 @@ if [ "$TARGET" = windows ] || [ "$TARGET" = both ]; then
     x86_64-w64-mingw32-strip "$OUT/Pokemon Fulldex.exe"
     cp "$SDL_ROOT/bin/SDL2.dll" "$OUT/"
     cp "$DEPS/SDL2-$SDL_VERSION/LICENSE.txt" "$OUT/LICENSE-SDL2.txt"
+    # FullDex's 3DS emulator (emu3ds/build.sh windows): SSR_3DS_EMU_WIN_DIR, its folder, put in 3ds/emulator
+    # (optional): Play (Emulator) for the 3DS games, and a game not built yet played now. Nothing of the games in it.
+    if [ -n "${SSR_3DS_EMU_WIN_DIR:-}" ]; then
+        [ -f "$SSR_3DS_EMU_WIN_DIR/FullDex 3DS Emulator.exe" ] || fail "SSR_3DS_EMU_WIN_DIR has no FullDex 3DS Emulator.exe (emu3ds/build.sh windows)"
+        mkdir -p "$OUT/3ds/emulator"
+        cp -r "$SSR_3DS_EMU_WIN_DIR/." "$OUT/3ds/emulator/"
+        say "FullDex's 3DS emulator in 3ds/emulator"
+    fi
     # Omega Ruby and Alpha Sapphire (frontend/n3ds.h): SSR_3DS_WIN_DIR, the folder of their Windows
     # program, Pokemon ORAS.exe (optional), put in 3ds/program. It holds nothing of the games: each
     # player's PC builds a game's code once from their own dump.
@@ -458,6 +466,14 @@ build_linux() {
     cp "$LSDL/build/libSDL2-2.0.so.0" "$OUT/libSDL2-2.0.so.0"
     "$strip_bin" "$OUT/libSDL2-2.0.so.0"
     cp "$LSDL/SDL2-$SDL_VERSION/LICENSE.txt" "$OUT/LICENSE-SDL2.txt"
+    # FullDex's 3DS emulator (emu3ds/build.sh linux): SSR_3DS_EMU_LINUX_DIR, its folder, put in 3ds/emulator (optional).
+    if [ -n "${SSR_3DS_EMU_LINUX_DIR:-}" ]; then
+        [ -f "$SSR_3DS_EMU_LINUX_DIR/fulldex-3ds-emulator" ] || fail "SSR_3DS_EMU_LINUX_DIR has no fulldex-3ds-emulator (emu3ds/build.sh linux)"
+        mkdir -p "$OUT/3ds/emulator"
+        cp -r "$SSR_3DS_EMU_LINUX_DIR/." "$OUT/3ds/emulator/"
+        chmod +x "$OUT/3ds/emulator/fulldex-3ds-emulator"
+        say "FullDex's 3DS emulator in 3ds/emulator"
+    fi
     # Omega Ruby and Alpha Sapphire (frontend/n3ds.h), x86_64 only: SSR_3DS_LINUX_KIT, the folder of
     # their Linux program (pokemon-oras, optional), put in 3ds/program. Nothing of the games in it.
     if [ "$arch" = x86_64 ] && [ -n "${SSR_3DS_LINUX_KIT:-}" ]; then

@@ -992,6 +992,83 @@ inline const char* kTitleLib = "title.so";
 #endif
 #endif
 inline bool HaveProgram(const std::string& appDir) { std::error_code ec; return std::filesystem::is_regular_file(W(Exe(ProgramDir(appDir))), ec); }
+// FullDex's 3DS emulator (emu3ds/: a small player for Azahar's libretro core), in 3ds/emulator beside the 3DS program:
+// Play (Emulator), and a game not built yet when the player would rather play now. Its own window, as the program's;
+// the player's save kept the same as FullDex's copy (newer one wins), its files in 3ds/emulator-data.
+#ifdef _WIN32
+inline std::string EmuExe(const std::string& appDir) { return ProgramDir(appDir) + "/../emulator/FullDex 3DS Emulator.exe"; }
+#else
+inline std::string EmuExe(const std::string& appDir) { return ProgramDir(appDir) + "/../emulator/fulldex-3ds-emulator"; }
+#endif
+inline std::string& EmuAppDir() { static std::string d; return d; } // (FullDex's folder, set once as the list opens)
+inline bool EmuHere()
+{
+    if (EmuAppDir().empty()) return false;
+    std::error_code ec;
+    return std::filesystem::is_regular_file(W(EmuExe(EmuAppDir())), ec);
+}
+inline int PlayEmulator(const std::string& appDir, const Launcher::Game& g, const std::string& saveCopy, const std::string& states, bool fullscreen,
+                        const std::string& settings = std::string())
+{
+    const std::string data = appDir + "/3ds/emulator-data";
+    std::error_code ec;
+    std::filesystem::create_directories(W(data), ec);
+    std::vector<std::string> args = { EmuExe(appDir), "--rom", g.rom, "--data", data, "--save", saveCopy,
+                                      "--title", Launcher::TitleCase(g.name), "--log", data + "/emulator.log" };
+    if (!states.empty()) { args.push_back("--states"); args.push_back(states); }
+    // (FullDex's settings the emulator shares (FPS COUNTER, SMOOTH SCALING, VOLUME, FAST FORWARD SPEED, AUTO SAVE
+    // STATE), the game's cheats as the 3DS program has them, and its HD texture pack where FullDex put it)
+    if (!settings.empty()) { args.push_back("--settings"); args.push_back(settings); }
+    const std::string cheats = ProgramDir(appDir) + "/titles/" + IdOf(g) + "/cheats.txt";
+    if (IsFile(cheats)) { args.push_back("--cheat-list"); args.push_back(cheats); }
+    {
+        std::error_code tec;
+        for (const auto& e : std::filesystem::directory_iterator(W(g.folder + "/data/hd-textures"), tec))
+            if (e.is_directory(tec)) { args.push_back("--textures"); args.push_back(e.path().u8string()); break; }
+    }
+    if (fullscreen) args.push_back("--fullscreen");
+    fprintf(stderr, "[3ds] %s: in the emulator\n", g.name.c_str());
+#ifdef _WIN32
+    std::wstring cmd;
+    for (const std::string& a : args)
+    {
+        if (!cmd.empty()) cmd += L" ";
+        cmd += L"\"" + W(a) + L"\"";
+    }
+    STARTUPINFOW si {};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi {};
+    const std::wstring exe = W(args[0]), dir = std::filesystem::path(exe).parent_path().wstring();
+    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi))
+    {
+        fprintf(stderr, "[3ds] couldn't start the emulator (%lu)\n", (unsigned long)GetLastError());
+        return -1;
+    }
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 0;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    fprintf(stderr, "[3ds] %s: the emulator ended (%lu)\n", g.name.c_str(), (unsigned long)code);
+    return (int)code;
+#else
+    std::vector<char*> argv;
+    for (std::string& a : args) argv.push_back(a.data());
+    argv.push_back(nullptr);
+    const pid_t pid = fork();
+    if (pid == 0)
+    {
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
+    if (pid < 0) return -1;
+    int st = 0;
+    waitpid(pid, &st, 0);
+    const int code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    fprintf(stderr, "[3ds] %s: the emulator ended (%d)\n", g.name.c_str(), code);
+    return code;
+#endif
+}
 
 // A ROM hack's copy, game.3ds in its folder: the player's dump with its game's title id where the program
 // reads it (RetitleDump); the player's own dump is never written to. Beside it, hack-source.txt: the size and

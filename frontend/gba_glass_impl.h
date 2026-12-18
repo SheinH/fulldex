@@ -60,6 +60,7 @@ void Sync(const Page& p)
         b.desc = a.desc;
         b.tip = a.tip;
         b.previewName = a.cardName;
+        b.noArt = a.noArt;
         b.kind = a.kind == TOGGLE ? Menu::K_TOGGLE : a.kind == PICKER ? Menu::K_PICKER : a.kind == LINK ? Menu::K_LINK
                : a.kind == SECTION ? Menu::K_SECTION : a.kind == BACK ? Menu::K_BACK : a.kind == SLOT ? Menu::K_SLOT : a.kind == KEY ? Menu::K_KEY : Menu::K_PLAIN;
         b.keyRow = a.keyRow; b.keyCol = a.keyCol; b.keySpan = a.keySpan;
@@ -75,6 +76,7 @@ void Sync(const Page& p)
         b.preview = Menu::P_NONE;
         if (a.dexCard >= 0 && a.dexCard < (int)p.dex.size()) { b.preview = Menu::P_CDEXMON; b.choice = a.dexCard; }
         if (a.monCard >= 0 && a.monCard < (int)p.mons.size()) { b.preview = Menu::P_CMON; b.choice = a.monCard; }
+        if (a.itemCard >= 0 && a.itemCard < (int)p.bag.size()) { b.preview = Menu::P_CITEM; b.choice = a.itemCard; }
         if (a.placeCard) b.preview = Menu::P_CPLACE;
     }
     // (POKEDEX's cards, as the DS games' entries; seen and caught from the save where it was read.)
@@ -92,6 +94,12 @@ void Sync(const Page& p)
     m.companion.place = p.place; m.companion.area.clear();
     m.companion.map = p.map; m.companion.mapW = p.mapW; m.companion.mapH = p.mapH;
     m.companion.markerX = p.markerX; m.companion.markerY = p.markerY;
+    // (a bag's items, when the page has its own: those the GBA games read live are left as they are otherwise)
+    if (!p.bag.empty())
+    {
+        m.companion.bag.clear();
+        for (const ItemCard& d : p.bag) { Menu::CompanionView::BagItem e; e.name = d.name; e.desc = d.desc; e.pocket = d.pocket; e.quantity = d.quantity; e.icon = d.icon; e.usable = d.usable; m.companion.bag.push_back(std::move(e)); }
+    }
     m.companion.party.clear();
     for (const MonCard& d : p.mons)
     {
@@ -99,6 +107,7 @@ void Sync(const Page& p)
         e.name = d.name; e.item = d.item; e.level = d.level; e.hp = d.hp; e.maxHp = d.maxHp; e.status = d.status; e.egg = d.egg;
         e.icon = d.icon; e.iconW = d.iconW; e.iconH = d.iconH; e.type1 = d.type1; e.type2 = d.type2; e.nature = d.nature; e.ability = d.ability; e.pokerus = d.pokerus;
         for (int i = 0; i < 6; i++) { e.stats[i] = d.stats[i]; e.iv[i] = d.iv[i]; e.ev[i] = d.ev[i]; }
+        e.eggSteps = d.eggSteps;
         for (const auto& mv : d.moves) e.moves.push_back({ mv.name, mv.type, mv.pp, mv.maxPp });
         m.companion.party.push_back(std::move(e));
     }
@@ -302,6 +311,7 @@ const uint32_t* Draw(const Page& page, int w, int h, bool& changed)
     for (const DexCard& d : page.dex) key += "|d" + std::to_string(d.id) + "," + std::to_string(d.pic.size());
     key += "|p" + page.place + std::to_string(page.map.size()) + "," + std::to_string(page.markerX);
     for (const MonCard& d : page.mons) key += "|m" + d.name + "," + std::to_string(d.hp) + "," + std::to_string(d.level);
+    for (const ItemCard& d : page.bag) key += "|i" + d.name + "," + std::to_string(d.quantity);
     changed = key != s.key;
     if (changed)
     {
@@ -355,7 +365,7 @@ int NavHit(const Nav& nav, int w, int h, int x, int y)
 {
     return FdNav::Hit(NavPlace(nav, w, h), x, y);
 }
-const uint32_t* NavCount(int count, int w, int h, bool& changed)
+const uint32_t* NavCount(int count, int w, int h, bool& changed, const char* unit)
 {
     NavPicture& p = NavCounter();
     const std::string key = std::to_string(w) + "x" + std::to_string(h) + "|" + std::to_string(count);
@@ -364,7 +374,7 @@ const uint32_t* NavCount(int count, int w, int h, bool& changed)
     {
         p.c.Resize(w, h);
         p.c.Clear();
-        FdNav::DrawCount(p.c, w, h, count, 0);
+        FdNav::DrawCount(p.c, w, h, count, 0, unit);
         p.key = key;
     }
     return p.c.px.data();

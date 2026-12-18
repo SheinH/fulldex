@@ -479,16 +479,21 @@ inline bool PopUtf8(std::string& s)
     s.resize(i - 1);
     return true;
 }
-inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0) + (PopupNativeBuilt() ? 1 : 0) + (PopupNativeDeletable() ? 1 : 0); }
+// (Windows and Linux: a 3DS game has Play (Emulator), item 15, under Play when FullDex's 3DS emulator is with the
+// 3DS program (n3ds.h EmuHere): the game played by Azahar's core instead of its own program, built or not; set as
+// the menu is drawn, as Popup3ds is. Not on the Switch, whose 3DS games are always built.)
+inline bool& PopupEmu3ds() { static bool b = false; return b; }
+inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0) + (PopupNativeBuilt() ? 1 : 0) + (PopupNativeDeletable() ? 1 : 0) + (PopupEmu3ds() ? 1 : 0); }
 // The game's menu in the order shown: Play, Manage Saves, Add To Home, Rename, Change Picture, Add To
 // Tab, Remove Game (row -> what it is, PopupLabel's numbers).
 inline int PopupItem(int row)
 {
+    if (PopupEmu3ds()) { if (row == 1) return 15; if (row > 1) row -= 1; }
     if (PopupNativeBuilt()) { if (row == 1) return 13; if (row > 1) row -= 1; }
     if (PopupNativeDeletable()) { if (row == 1) return 14; if (row > 1) row -= 1; }
     if (PopupGl()) { if (row == 1) return 12; if (row > 1) row -= 1; }
-    // (English Emerald on Windows: Put On This PC (item 9), Put On My Switch (item 8), then Put On My Phone (item 15))
-    if (PopupNativePc() && !Popup3ds() && !PopupNativeDs()) { if (row == 1) return 9; if (row == 2) return 8; if (row == 3) return 15; if (row > 3) row -= 3; }
+    // (English Emerald on Windows: Put On This PC (item 9), Put On My Switch (item 8), then Put On My Phone (item 16))
+    if (PopupNativePc() && !Popup3ds() && !PopupNativeDs()) { if (row == 1) return 9; if (row == 2) return 8; if (row == 3) return 16; if (row > 3) row -= 3; }
     else if (const int x = PopupExtra()) { if (row >= 1 && row <= x) return x == 1 && Popup3ds() ? 11 : row + 7 + (x == 1 ? 1 : 0); if (row > x) row -= x; } // (Linux or a Mac: its one row is item 9; Linux, a 3DS game: HD Texture Pack, item 11)
     static const int order[] = { 0, 4, 1, 7, 2, 3, 5, 6 };
     return row >= 0 && row < PopupBase() ? (PopupBase() == 8 ? order[row] : order[row < 3 ? row : row + 1]) : row;
@@ -501,6 +506,7 @@ inline std::string PopupLabel(const Game& g, int i)
         if (i == 13) return "Play (Emulator)";
         if (i == 9 || i == 14) return "Delete Native Build";
     }
+    if (i == 15) return "Play (Emulator)"; // (a 3DS game in FullDex's 3DS emulator)
     if (i == 8) return "Put On My Switch";
 #ifdef FULLDEX_NATIVE_PC_MAC
     if (i == 9) return "Put On This Mac";
@@ -509,7 +515,7 @@ inline std::string PopupLabel(const Game& g, int i)
     if (i == 10) return "Put On My iPhone";
     if (i == 11) return g.platform == DS ? "Put On My Phone" : "HD Texture Pack"; // (Windows, a 3DS game: its HD texture pack for playing here, n3ds_setup.h kind 5)
     if (i == 12) return "Launch With OpenGL"; // (Android, a 3DS game: this launch with OpenGL ES, #323)
-    if (i == 15) return "Put On My Phone"; // (Windows, English Emerald: its Android game code, n3ds_setup.h kind 9)
+    if (i == 16) return "Put On My Phone"; // (Windows, English Emerald: its Android game code, n3ds_setup.h kind 9)
     static const char* n[] = { "Play", "", "Rename", "Change Picture", "Manage Saves", "Add To Tab", "Remove Game", "Add To Phone Home Screen" };
 #ifdef __ANDROID__
     // (A 3DS game inside the app: its game code, from a PC's FullDex Builder or built on the phone.)
@@ -13515,7 +13521,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
                     Glass::Glow(c, rx, ry, rw, rowH, 12 * u, u);
                     Glass::Round(c, rx, ry, rw, rowH, 12 * u, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u);
                 }
-                Glass::DrawIcon(c, PopupItem(i) == 15 ? icons[9] : PopupItem(i) == 9 && (g.platform == DS || g.platform == GBA) ? (PopupNativeBuilt() ? icons[6] : Glass::I_MONITOR) : PopupItem(i) == 11 && g.platform == DS ? icons[9] : icons[PopupItem(i)], rx + 22 * u, ry + rowH * 0.5f, 9 * u, ink);
+                Glass::DrawIcon(c, PopupItem(i) == 16 ? icons[9] : PopupItem(i) == 9 && (g.platform == DS || g.platform == GBA) ? (PopupNativeBuilt() ? icons[6] : Glass::I_MONITOR) : PopupItem(i) == 11 && g.platform == DS ? icons[9] : icons[PopupItem(i)], rx + 22 * u, ry + rowH * 0.5f, 9 * u, ink);
                 GT(c, rx + (int)(44 * u), ry + rowH * 0.5f, PopupLabel(g, PopupItem(i)), 17 * u, ink, true);
             }
         }

@@ -1495,3 +1495,7 @@ Each number is 0 to 15	Cada número vai de 0 a 15
 Each number is at most 65535	Cada número é no máximo 65535
 This game keeps no friendship	Este jogo não guarda a amizade
 Making the 3D world	Criando o mundo 3D
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	Este PC faz isso em 5 a 10 minutos.
+Until then it can play through the emulator, without widescreen or 60 fps.	Até lá, dá para jogar pelo emulador, sem widescreen nem 60 fps.
+Get It Ready Now (5 To 10 Minutes)	Preparar agora (5 a 10 minutos)

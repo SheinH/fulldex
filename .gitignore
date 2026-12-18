@@ -41,3 +41,4 @@ fulldex-google-client.txt
 # embeds it at build time if present.
 /gba/art/
 build-android-ds-kit/
+/build-emu3ds/

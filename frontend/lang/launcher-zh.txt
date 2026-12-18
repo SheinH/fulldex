@@ -1510,3 +1510,7 @@ Each number is 0 to 15	每个数字为0到15
 Each number is at most 65535	每个数字最多为65535
 This game keeps no friendship	这个游戏不记录亲密度
 Making the 3D world	正在制作3D世界
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	这台电脑需要5到10分钟。
+Until then it can play through the emulator, without widescreen or 60 fps.	在此之前可以用模拟器游玩（没有宽屏和60帧）。
+Get It Ready Now (5 To 10 Minutes)	立即准备（5到10分钟）

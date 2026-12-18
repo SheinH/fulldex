@@ -31,8 +31,12 @@ constexpr uint32_t Desc = 0xFFD3DAE4, Line = 0x2EFFFFFF;
 
 // Text in pixels (px: the font's size) in either font: the clean font at that size, or the pixel
 // font at the nearest whole scale. title: written in title case (labels are kept in capitals).
+// A label beginning with \x1F is shown exactly as written, the mark left out: a name its player wrote
+// (a 3DS Pokemon's nickname), which title case would change ("SE" read "Se") and no table translates.
+inline bool AsWritten(const std::string& s) { return !s.empty() && s[0] == '\x1F'; }
 inline std::string Shown(const std::string& s, bool title)
 {
+    if (AsWritten(s)) return s.substr(1);
     return title ? CleanFont::Title(UiLang::Tr(s)) : UiLang::Tr(s);
 }
 // A description written in capitals (as the older pages had them) in sentence case: lower case but
@@ -80,14 +84,14 @@ inline int W(const std::string& s, int px, bool bold = false, bool title = true)
 {
     px = UiMinPx(px); // (larger menus: the rows' second lines and values were 6 to 9 pixels)
     if (Menu::UseClean()) return CleanFont::Width(Shown(s, title), px, bold);
-    return Canvas::TextWidth(s, PixelScale(px));
+    return Canvas::TextWidth(AsWritten(s) ? s.substr(1) : s, PixelScale(px));
 }
 // (y: the baseline.)
 inline void T(Canvas& c, int x, int y, const std::string& s, int px, uint32_t col, bool bold = false, bool title = true)
 {
     px = UiMinPx(px);
     if (Menu::UseClean()) CleanFont::Draw(c, x, y, Shown(s, title), px, col, bold);
-    else c.Text(x, y - 7 * PixelScale(px), s, PixelScale(px), col);
+    else c.Text(x, y - 7 * PixelScale(px), AsWritten(s) ? s.substr(1) : s, PixelScale(px), col);
 }
 // The buttons' hint under a page (ENTER: CHANGE   ESC: BACK): one size on every page, as the first page's
 // under its tiles, whatever the page's own scale (it was half the size on the settings pages: now about 1/32 of the screen, as under the tiles).
@@ -101,7 +105,7 @@ inline std::vector<std::string> Wrap(const std::string& s, int px, int maxW, siz
 {
     std::vector<std::string> lines;
     std::string line;
-    const std::string text = UiLang::Tr(s);
+    const std::string text = AsWritten(s) ? s.substr(1) : UiLang::Tr(s);
     // The pieces a line may break between: words at spaces, and in Japanese and Chinese, which
     // have no spaces, between characters (but not before a closing mark: 。、）...). Cut at spaces
     // only, a Japanese answer was one long line running off the panel.
@@ -1306,6 +1310,7 @@ inline void MonSummary(Canvas& c, const Menu::CompanionView::Mon& m, int x0, int
         T(c, tx, y + K(24), m.name, K(22), GlassText, true, false);
         T(c, x0 + w0 - W(lv, K(15), true, false), y + K(24), lv, K(15), GlassHint, true, false);
     }
+    else if (m.egg && m.eggSteps >= 0) T(c, tx, y + K(24), UiLang::F("About {0} steps to hatch", { std::to_string(m.eggSteps) }), K(16), GlassText, true, false);
     else T(c, tx, y + K(24), lv + (m.egg ? "" : "  \xC2\xB7  " + std::to_string(m.hp) + " / " + std::to_string(m.maxHp) + " HP"), K(16), GlassText, true, false);
     int cx = tx;
     if (CompanionTypes::Valid(m.type1)) cx += TypeChip(c, m.type1, cx, y + K(34), k) + K(6);
@@ -1315,8 +1320,10 @@ inline void MonSummary(Canvas& c, const Menu::CompanionView::Mon& m, int x0, int
     if (!m.nature.empty()) line = UiLang::F("{0} nature", { m.nature });
     if (!m.ability.empty()) line += (line.empty() ? "" : "  \xC2\xB7  ") + m.ability;
     if (!line.empty()) { T(c, x0, y + K(12), line, K(13), Desc, false, false); y += K(20); }
-    T(c, x0, y + K(12), UiLang::F("Holding {0}", { m.item.empty() ? UiLang::Tr("nothing") : m.item }), K(13), Desc, false, false);
-    y += K(26);
+    // (an Egg holds nothing: how far it is from hatching instead, when the game's count is known)
+    if (!m.egg) T(c, x0, y + K(12), UiLang::F("Holding {0}", { m.item.empty() ? UiLang::Tr("nothing") : m.item }), K(13), Desc, false, false);
+    else if (m.eggSteps >= 0 && showName) T(c, x0, y + K(12), UiLang::F("About {0} steps to hatch", { std::to_string(m.eggSteps) }), K(13), Desc, false, false);
+    if (!m.egg || (m.eggSteps >= 0 && showName)) y += K(26);
     // (POKERUS, from PokeDaisy 1.7.1's party: it has it now (catching, it spreads to the party) or had it (cured: its
     // EVs still double).)
     if (!m.egg && m.pokerus)
@@ -1411,7 +1418,7 @@ inline void ItemSummary(Canvas& c, const Menu::CompanionView& cv, const Menu::Co
         }
         y += K(56);
     }
-    if (bottom - y > K(28)) T(c, x0, bottom - K(6), "View only: use items through the game.", K(15), GlassHint, false, false);
+    if (!item.usable && bottom - y > K(28)) T(c, x0, bottom - K(6), "View only: use items through the game.", K(15), GlassHint, false, false);
 }
 
 // POKEDEX's summary of one entry (P_CDEXMON): its icon, number, types and whether seen or caught;
