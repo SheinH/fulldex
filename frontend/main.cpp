@@ -4,6 +4,7 @@
 #include <sys/system_properties.h>
 #endif
 #include <algorithm>
+#include "overlay_watch.h" // (BATTLE BY ITS OVERLAY)
 #include "folders.h"
 #include <cmath>
 #include <cstdio>
@@ -11780,6 +11781,30 @@ int main(int argc, char** argv)
             exclusives.DoFrame();
             hmAnywhere.DoFrame(*nds);
             expAll.DoFrame(*nds);
+            // BATTLE BY ITS OVERLAY (overlay_watch.h): a hack's battle known by its battle overlay in memory when the
+            // battle function's address (FuncWatch) is not where the table says. Turned on only when the overlay has
+            // been in memory a second with the function not running: then FuncWatch is told the battle runs.
+            {
+                static OverlayWatch battleOv;
+                static bool ovTried = false, ovFallback = false;
+                static int ovFrames = 0;
+                const int bf = OverlayWatch::BattleOverlay(gameCode) == 16 ? (pt.on ? pt.battle : -1) : bw2.battle;
+                                static const bool ovTest = getenv("SSR_TEST_OVERLAY") != nullptr; // (test runs: watched without the function tables, to see it found)
+                if (!ovTried && (bf >= 0 || ovTest)) { ovTried = true; fprintf(stderr, "[battle overlay] overlay %d: %s\n", OverlayWatch::BattleOverlay(gameCode), battleOv.Init(opt.rom, OverlayWatch::BattleOverlay(gameCode)) ? "watched" : "not read"); }
+                if ((bf >= 0 || ovTest) && battleOv.Ready())
+                {
+                    const bool loaded = battleOv.Loaded(*nds);
+                    static bool wasLoaded = false;
+                    if (loaded != wasLoaded) { wasLoaded = loaded; fprintf(stderr, "[battle overlay] %s at frame %u (battle function %s)\n", loaded ? "in memory" : "gone", funcWatch.CurrentFrame(), bf >= 0 && funcWatch.Ran(bf, 8) ? "running" : "not running"); }
+                    if (!ovFallback && loaded)
+                    {
+                        ovFrames = bf >= 0 && funcWatch.Ran(bf, 8) ? 0 : ovFrames + 1;
+                        if (ovFrames >= 60) { ovFallback = true; fprintf(stderr, "[battle overlay] the battle function doesn't run here (a hack?): battles known by the overlay\n"); }
+                    }
+                    else if (!loaded) ovFrames = 0;
+                    if (ovFallback && loaded && bf >= 0) funcWatch.Entered(bf);
+                }
+            }
             bb2MegaCamera.DoFrame();
             const int avail = nds->SPU.GetOutputSize();
             if (avail > 0)
