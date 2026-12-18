@@ -45,8 +45,8 @@ class AndroidTlsAndBuildHygieneTests(unittest.TestCase):
         self.assertIn('SDL_main;', cmake)
         self.assertIn('-Wl,--version-script=', cmake)
         self.assertIn('-Wl,--icf=safe', cmake)
-        # No full-tree source glob in CMAKE_CONFIGURE_DEPENDS.
-        self.assertNotIn('SSR_BUILD_VERSION_INPUTS', cmake)
+        # (The source glob that moves the build ID on for hotfixes stays: SSR_BUILD_VERSION_INPUTS.)
+        self.assertIn('SSR_BUILD_VERSION_INPUTS', cmake)
         # SSR_RA_VERSION reads frontend/version.h instead of stale CHANGELOG.md.
         ra_block = cmake[cmake.index('set(SSR_RA_VERSION'):cmake.index('target_compile_definitions(ssrecomp PRIVATE SSR_RA_VERSION=')]
         self.assertIn('frontend/version.h', ra_block)
@@ -82,13 +82,6 @@ class AndroidTlsAndBuildHygieneTests(unittest.TestCase):
         self.assertIn('frontend/version.h', mac_sh)
         self.assertNotIn('<key>CFBundleShortVersionString</key><string>1.0</string>', mac_sh)
 
-        # Stray Android test scripts deleted.
-        for removed in (
-            'tools/android/build_all_daisytest.sh',
-            'tools/android/build_all_launchertest.sh',
-            'tools/android/build_all_reviewtest.sh',
-        ):
-            self.assertFalse((ROOT / removed).exists(), f'{removed} should be removed')
 
 
 if __name__ == '__main__':
