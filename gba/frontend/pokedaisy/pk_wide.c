@@ -702,7 +702,6 @@ static struct Foreign* foreignFor(const struct Snap* s, const struct Conn* k) {
             if (!f || foreign[i].used < f->used) f = &foreign[i];
         if (f->used == foreignFrame && f->t.primary) return NULL;   // every slot busy this frame: as the game would
         memset(f->t.done, 0, sizeof(f->t.done));
-        memset(f->t.done, 0, sizeof(f->t.done));
         f->t.primary = k->primary;
         f->t.secondary = k->secondary;
         f->ownPrimary = k->primary != s->primary;
@@ -973,16 +972,6 @@ void pk_follower_show(struct mCore* core, int on) {
     if (on && core && core->platform(core) == mPLATFORM_GBA) hookScanlines((struct GBA*) core->board);
 }
 
-void pk_wide_extras_reset(void) {
-    rideOn = rideHave = false;
-    rideOam = rideSlot = rideRangeFirst = -1;
-    followOn = followHave = false;
-    followState = 0;
-    followOam = followSlot = -1;
-    tintR = tintG = tintB = 256;
-    tintShown = false;
-}
-
 static void followBegin(struct GBAVideoRenderer* r);
 static void followEnd(struct GBAVideoRenderer* r);
 static void rideBegin(struct GBAVideoRenderer* r);
@@ -1130,6 +1119,36 @@ static void hookScanlines(struct GBA* gba) {
         r->writePalette = hookWritePalette;
     }
     hookGba = gba;
+}
+
+void pk_wide_extras_reset(void) {
+    if (hookGba && hookGba->video.renderer) {
+        struct GBAVideoRenderer* r = hookGba->video.renderer;
+        if (r->drawScanline == hookDrawScanline && origDrawScanline) r->drawScanline = origDrawScanline;
+        if (r->writeVRAM == hookWriteVRAM && origWriteVRAM) r->writeVRAM = origWriteVRAM;
+        if (r->writeOAM == hookWriteOAM && origWriteOAM) r->writeOAM = origWriteOAM;
+        if (r->writePalette == hookWritePalette && origWritePalette) r->writePalette = origWritePalette;
+    }
+    hookGba = NULL;
+    origDrawScanline = NULL;
+    origWriteVRAM = NULL;
+    origWriteOAM = NULL;
+    origWritePalette = NULL;
+    lineIoFrames = 0;
+    lineHookless = false;
+    linesWanted = true;
+    rideOn = rideHave = false;
+    rideOam = rideSlot = rideRangeFirst = -1;
+    followOn = followHave = false;
+    followState = 0;
+    followOam = followSlot = -1;
+    flyOn = flyTrack = false;
+    flyOamN = 0;
+    flyDx = flyDy = 0;
+    flyViewAge = 99;
+    partnerOam = partnerBlobOam = -1;
+    tintR = tintG = tintB = 256;
+    tintShown = false;
 }
 
 void pk_tint_set(struct mCore* core, int r, int g, int b) {
