@@ -1277,7 +1277,7 @@ int PickGame(const std::vector<Launcher::Game>& gamesIn, int selected, const std
         else
         {
             {
-                setKey.clear();
+                if (!setKey.empty()) { setKey.clear(); SettingsArt::ClearRowCache(); }
                 FillUpdateStatus(pageUpdateWork);
                 // (FIND ARTWORK ONLINE's answer: the cover kept as the game's picture, as an imported one is.)
                 CoverArt::Answer ca;

@@ -1840,6 +1840,48 @@ inline bool CompanionPicture(Canvas& c, const Menu::CompanionView& cv, int kind,
     return true;
 }
 
+namespace SettingsArt
+{
+struct RowPixels { uint64_t key = 0; uint64_t tick = 0; int w = 0, h = 0; std::vector<uint32_t> px; };
+struct RowLru
+{
+    static constexpr size_t kCap = 32;
+    std::vector<RowPixels> slots;
+    uint64_t clock = 0;
+    void Clear() { slots.clear(); slots.shrink_to_fit(); clock = 0; }
+    RowPixels* Find(uint64_t key, int w, int h)
+    {
+        for (auto& s : slots)
+            if (s.key == key && s.w == w && s.h == h && s.px.size() == (size_t)w * h)
+            {
+                s.tick = ++clock;
+                return &s;
+            }
+        return nullptr;
+    }
+    RowPixels& Acquire(uint64_t key)
+    {
+        for (auto& s : slots)
+            if (s.key == key) { s.tick = ++clock; return s; }
+        if (slots.size() < kCap)
+        {
+            slots.emplace_back();
+            auto& s = slots.back();
+            s.key = key; s.tick = ++clock;
+            return s;
+        }
+        size_t victim = 0;
+        for (size_t j = 1; j < slots.size(); j++)
+            if (slots[j].tick < slots[victim].tick) victim = j;
+        auto& s = slots[victim];
+        s.key = key; s.tick = ++clock;
+        return s;
+    }
+};
+inline RowLru& RowCache() { static RowLru cache; return cache; }
+inline void ClearRowCache() { RowCache().Clear(); }
+}
+
 inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::string& hint) const
 {
     double profT = MenuProfNow();
@@ -1849,7 +1891,8 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
     // press.)
     static std::vector<uint32_t> frame;
     static std::string frameKey;
-    const std::string fk = std::to_string(c.w) + "x" + std::to_string(c.h) + " " + std::to_string(c.BackdropSig()) + " " + std::to_string(UiScale());
+    const uint64_t backdropSig = c.BackdropSig();
+    const std::string fk = std::to_string(c.w) + "x" + std::to_string(c.h) + " " + std::to_string(backdropSig) + " " + std::to_string(UiScale());
     const bool haveFrame = fk == frameKey && frame.size() == c.px.size();
     const bool solid = haveFrame || laneX >= 0 ? c.backdrop.size() == c.px.size() : Glass::Backdrop(c); // (in the launcher: its page is drawn already)
     const int n = (int)items.size();
@@ -2070,23 +2113,39 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
         // Drawing every row each press cost the Switch about 60 ms.)
         const bool selHere = i == selected;
         const bool nearSel = i > 0 && i - 1 == selected; // (the row above's glow, drawn before this one)
-        std::string rk = std::to_string(Row) + "|" + it.label + "|" + it.sub + "|" + it.value + "|" + std::to_string(it.choice) + "|" + std::to_string(it.kind) + "|" +
-            std::to_string(it.preview) + "|" + std::to_string(it.icon) + "|" + std::to_string(it.indent) + "|" + std::to_string(it.disabled) + "|" +
-            std::to_string(it.slider) + "|" + std::to_string(listX) + "," + std::to_string(y) + "," + std::to_string(listW) + "," + std::to_string(rowH) + "|" +
-            std::to_string(nearSel) + std::to_string(tallRows) + std::to_string(rowTall) + std::to_string(kr) + "|" + std::to_string(c.BackdropSig()) + "|" +
-            std::to_string(companion.party.size()) + std::to_string(companion.bag.size()) + std::to_string(companion.dex.size()) + std::to_string(companion.moves.size()) +
-            "|" + std::to_string(it.thumb.size()) + "," + std::to_string(it.thumb.empty() ? 0u : it.thumb[it.thumb.size() / 2]); // (a badge come since)
-        for (const auto& ch : it.choices) rk += "|" + ch;
-        struct RowPixels { std::string key; int x = 0, y = 0, w = 0, h = 0; std::vector<uint32_t> px; };
-        static std::vector<RowPixels> rowCache;
-        if (rowCache.size() < (size_t)n) rowCache.resize(n);
-        RowPixels& rc = rowCache[i];
+        uint64_t rk = 0xcbf29ce484222325ull;
+        auto mixBytes = [&](const void* data, size_t len) {
+            const auto* p = static_cast<const uint8_t*>(data);
+            for (size_t j = 0; j < len; j++) { rk ^= p[j]; rk *= 0x100000001b3ull; }
+        };
+        auto mixU64 = [&](uint64_t v) { mixBytes(&v, sizeof v); };
+        auto mixStr = [&](const std::string& s) { mixU64(s.size()); mixBytes(s.data(), s.size()); };
+        uint32_t rowTallBits = 0, krBits = 0;
+        memcpy(&rowTallBits, &rowTall, sizeof rowTallBits);
+        memcpy(&krBits, &kr, sizeof krBits);
+        mixU64(Row);
+        mixStr(it.label); mixStr(it.sub); mixStr(it.value);
+        mixU64((uint64_t)(uint32_t)it.choice | ((uint64_t)(uint32_t)it.kind << 32));
+        mixU64((uint64_t)(uint32_t)it.preview | ((uint64_t)(uint32_t)it.icon << 32));
+        mixU64((uint64_t)(uint32_t)it.indent | ((uint64_t)(uint32_t)it.disabled << 16) | ((uint64_t)(uint32_t)it.slider << 24) | ((uint64_t)(uint32_t)it.noArt << 32));
+        mixU64((uint64_t)(uint32_t)listX | ((uint64_t)(uint32_t)y << 32));
+        mixU64((uint64_t)(uint32_t)listW | ((uint64_t)(uint32_t)rowH << 32));
+        mixU64((uint64_t)(nearSel ? 1u : 0u) | ((uint64_t)(tallRows ? 2u : 0u)) | ((uint64_t)rowTallBits << 8) | ((uint64_t)krBits << 40));
+        mixU64(backdropSig);
+        mixU64((uint64_t)companion.party.size() | ((uint64_t)companion.bag.size() << 16) | ((uint64_t)companion.dex.size() << 32) | ((uint64_t)companion.moves.size() << 48));
+        mixU64((uint64_t)it.thumb.size() | ((uint64_t)(it.thumb.empty() ? 0u : it.thumb[it.thumb.size() / 2]) << 32));
+        for (const auto& ch : it.choices) mixStr(ch);
+        auto& rowCache = SettingsArt::RowCache();
         const int cx0 = std::max(0, listX), cy0 = std::max(0, y), cx1 = std::min(c.w, listX + listW), cy1 = std::min(c.h, y + rowH);
-        if (!selHere && rc.key == rk && rc.w == cx1 - cx0 && rc.h == cy1 - cy0 && rc.w > 0 && rc.h > 0)
+        const int cw = cx1 - cx0, ch = cy1 - cy0;
+        if (!selHere && cw > 0 && ch > 0)
         {
-            for (int yy = 0; yy < rc.h; yy++) std::copy(&rc.px[(size_t)yy * rc.w], &rc.px[(size_t)yy * rc.w] + rc.w, &c.px[(size_t)(cy0 + yy) * c.w + cx0]);
-            Glass::Mark(c, cx0, cy0, cx1, cy1);
-            continue;
+            if (RowPixels* hit = rowCache.Find(rk, cw, ch))
+            {
+                for (int yy = 0; yy < hit->h; yy++) std::copy(&hit->px[(size_t)yy * hit->w], &hit->px[(size_t)yy * hit->w] + hit->w, &c.px[(size_t)(cy0 + yy) * c.w + cx0]);
+                Glass::Mark(c, cx0, cy0, cx1, cy1);
+                continue;
+            }
         }
         auto drawRow = [&]() {
             const bool sel = i == selected, off = it.disabled;
@@ -2187,7 +2246,13 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
                 }
                 if (line2.empty() && W(label, lp2, bold) > maxW)
                 {
-                    while (label.size() > 1 && W(label + "...", lp2, bold) > maxW) label.pop_back();
+                    while (W(label + "...", lp2, bold) > maxW)
+                    {
+                        size_t cut = label.size();
+                        while (cut > 0 && ((unsigned char)label[cut - 1] & 0xC0) == 0x80) cut--;
+                        if (cut <= 1) break;
+                        label.resize(cut - 1);
+                    }
                     label += "...";
                 }
                 const bool subLine = rowSubs && !it.sub.empty() && line2.empty() && rowH >= KR(52);
@@ -2252,9 +2317,10 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
             }
         };
         drawRow();
-        if (!selHere && cx1 > cx0 && cy1 > cy0)
+        if (!selHere && cw > 0 && ch > 0)
         {
-            rc.key = rk; rc.x = cx0; rc.y = cy0; rc.w = cx1 - cx0; rc.h = cy1 - cy0;
+            RowPixels& rc = rowCache.Acquire(rk);
+            rc.w = cw; rc.h = ch;
             rc.px.resize((size_t)rc.w * rc.h);
             for (int yy = 0; yy < rc.h; yy++) std::copy(&c.px[(size_t)(cy0 + yy) * c.w + cx0], &c.px[(size_t)(cy0 + yy) * c.w + cx0] + rc.w, &rc.px[(size_t)yy * rc.w]);
         }
@@ -2280,8 +2346,8 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
         // (The preview's panel, the same for every row: drawn once and copied after.)
         static std::vector<uint32_t> pvPixels;
         static std::string pvKey;
-        const std::string key = std::to_string(pvX) + "," + std::to_string(pvY) + "," + std::to_string(pvW) + "," + std::to_string(pvH) + " " +
-            std::to_string(k) + " " + std::to_string(c.w) + "x" + std::to_string(c.h) + " " + std::to_string(c.BackdropSig());
+        const std::string key = std::to_string(Row) + " " + std::to_string(pvX) + "," + std::to_string(pvY) + "," + std::to_string(pvW) + "," + std::to_string(pvH) + " " +
+            std::to_string(k) + " " + std::to_string(c.w) + "x" + std::to_string(c.h) + " " + std::to_string(backdropSig);
         const int x0 = std::max(0, pvX), y0 = std::max(0, pvY), x1 = std::min(c.w, pvX + pvW), y1 = std::min(c.h, pvY + pvH);
         if (pvKey == key && pvPixels.size() == (size_t)std::max(0, x1 - x0) * std::max(0, y1 - y0) && x1 > x0)
         {

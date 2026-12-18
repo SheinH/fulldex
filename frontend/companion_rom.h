@@ -8,57 +8,78 @@
 #include "companion_dex.h"
 #include "companion_guides.h"
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <sstream>
 #include <cctype>
 #include <set>
+#include <unordered_map>
 #include <cstring>
 namespace Companion
 {
 // (A file of up to 96 MB: an HG-Engine hack's battle pictures, one set for each of its 1,500 species
 // and forms, are about 40 MB.)
-inline Bytes RomFile(const Bytes& rom,std::string path)
+inline bool RomFileSpan(const Bytes& rom,std::string path,size_t& outBegin,size_t& outSize)
 {
-    if(rom.size()<0x200)return {};
+    outBegin=0;outSize=0;
+    if(rom.size()<0x200)return false;
     if(!path.empty()&&path[0]=='/')path.erase(0,1);
     uint32_t fnt=U32(rom.data()+0x40),fntSize=U32(rom.data()+0x44),fat=U32(rom.data()+0x48),fatSize=U32(rom.data()+0x4C);
-    if(fntSize>0x400000 || !Range(rom.size(),fnt,fntSize)||!Range(rom.size(),fat,fatSize))return {};
+    if(fntSize>0x400000 || !Range(rom.size(),fnt,fntSize)||!Range(rom.size(),fat,fatSize))return false;
     uint16_t dir=0xF000;
     for(int depth=0;depth<32;depth++)
     {
         size_t entry=(dir&0xFFF)*8,slash=path.find('/');
-        if(!Range(fntSize,entry,8))return {};
+        if(!Range(fntSize,entry,8))return false;
         size_t pos=U32(rom.data()+fnt+entry);uint32_t id=U16(rom.data()+fnt+entry+4);
         bool descended=false;
         while(pos<fntSize)
         {
             int tag=rom[fnt+pos++];if(!tag)break;
-            size_t n=tag&127;if(!Range(fntSize,pos,n))return {};
+            size_t n=tag&127;if(!Range(fntSize,pos,n))return false;
             std::string name((const char*)rom.data()+fnt+pos,n);pos+=n;
-            if(tag&128){if(!Range(fntSize,pos,2))return {};uint16_t sub=U16(rom.data()+fnt+pos);pos+=2;if(slash!=std::string::npos && name==path.substr(0,slash)){dir=sub;path=path.substr(slash+1);descended=true;break;}}
-            else {if(slash==std::string::npos && name==path){if(!Range(fatSize,(size_t)id*8,8))return {};uint32_t begin=U32(rom.data()+fat+id*8),end=U32(rom.data()+fat+id*8+4);if(end<begin||end-begin>96*1024*1024||!Range(rom.size(),begin,end-begin))return {};return Bytes(rom.begin()+begin,rom.begin()+end);}id++;}
+            if(tag&128){if(!Range(fntSize,pos,2))return false;uint16_t sub=U16(rom.data()+fnt+pos);pos+=2;if(slash!=std::string::npos && name==path.substr(0,slash)){dir=sub;path=path.substr(slash+1);descended=true;break;}}
+            else {if(slash==std::string::npos && name==path){if(!Range(fatSize,(size_t)id*8,8))return false;uint32_t begin=U32(rom.data()+fat+id*8),end=U32(rom.data()+fat+id*8+4);if(end<begin||end-begin>96*1024*1024||!Range(rom.size(),begin,end-begin))return false;outBegin=begin;outSize=end-begin;return true;}id++;}
         }
-        if(!descended)return {};
+        if(!descended)return false;
     }
-    return {};
+    return false;
+}
+inline Bytes RomFile(const Bytes& rom,std::string path)
+{
+    size_t begin=0,size=0;
+    if(!RomFileSpan(rom,std::move(path),begin,size))return {};
+    return Bytes(rom.begin()+begin,rom.begin()+begin+size);
 }
 // (keep: which members to copy; the others are left empty, as a big archive's unused ones.)
-inline std::vector<Bytes> Narc(const Bytes& data,const std::function<bool(size_t)>& keep=nullptr)
+inline std::vector<Bytes> NarcSpan(const uint8_t* data,size_t size,const std::function<bool(size_t)>& keep=nullptr)
 {
     std::vector<Bytes> result;
-    if(data.size()<16||memcmp(data.data(),"NARC",4))return result;
-    size_t pos=U16(data.data()+12),fat=0,img=0,imgSize=0;uint32_t count=0;
-    for(int i=0;i<16 && Range(data.size(),pos,8);i++)
+    if(!data||size<16||memcmp(data,"NARC",4))return result;
+    size_t pos=U16(data+12),fat=0,img=0,imgSize=0;uint32_t count=0;
+    for(int i=0;i<16 && Range(size,pos,8);i++)
     {
-        uint32_t len=U32(data.data()+pos+4);if(len<8||!Range(data.size(),pos,len))return {};
-        if(!memcmp(data.data()+pos,"BTAF",4)){if(len<12)return {};count=U16(data.data()+pos+8);fat=pos+12;if(count>32768||!Range(len,12,(size_t)count*8))return {};}
-        if(!memcmp(data.data()+pos,"GMIF",4)){img=pos+8;imgSize=len-8;}
+        uint32_t len=U32(data+pos+4);if(len<8||!Range(size,pos,len))return {};
+        if(!memcmp(data+pos,"BTAF",4)){if(len<12)return {};count=U16(data+pos+8);fat=pos+12;if(count>32768||!Range(len,12,(size_t)count*8))return {};}
+        if(!memcmp(data+pos,"GMIF",4)){img=pos+8;imgSize=len-8;}
         pos+=len;
     }
     if(!fat||!img)return {};
-    for(uint32_t i=0;i<count;i++){uint32_t a=U32(data.data()+fat+i*8),b=U32(data.data()+fat+i*8+4);if(b<a||!Range(imgSize,a,b-a))return {};if(keep&&!keep(i)){result.emplace_back();continue;}result.emplace_back(data.begin()+img+a,data.begin()+img+b);}
+    result.reserve(count);
+    for(uint32_t i=0;i<count;i++){uint32_t a=U32(data+fat+i*8),b=U32(data+fat+i*8+4);if(b<a||!Range(imgSize,a,b-a))return {};if(keep&&!keep(i)){result.emplace_back();continue;}result.emplace_back(data+img+a,data+img+b);}
     return result;
+}
+inline std::vector<Bytes> Narc(const Bytes& data,const std::function<bool(size_t)>& keep=nullptr)
+{
+    return NarcSpan(data.data(),data.size(),keep);
+}
+inline std::vector<Bytes> NarcFromRom(const Bytes& rom,const std::string& path,const std::function<bool(size_t)>& keep=nullptr)
+{
+    size_t begin=0,size=0;
+    if(!RomFileSpan(rom,path,begin,size))return {};
+    return NarcSpan(rom.data()+begin,size,keep);
 }
 inline std::vector<std::string> Text(const Bytes& file,bool gen5)
 {
@@ -173,6 +194,13 @@ struct Metadata
     std::vector<uint16_t> machineMoves;
     std::vector<std::vector<uint16_t>> eggMoves;
     std::vector<Bytes> battlePics,dexSizes;
+    // Lazy/packed battle-picture NARC state so boot avoids copying 40-96 MB and allocating ~15k vectors.
+    std::string battlePicsPath;
+    size_t battlePicsRomOff=0,battlePicsRomSize=0;
+    mutable bool battlePicsIndexReady=false;
+    mutable size_t battlePicsGmifOff=0,battlePicsImgSize=0;
+    mutable std::vector<std::pair<uint32_t,uint32_t>> battlePicsSpan;
+    Bytes battlePicsBlob;
     std::vector<uint16_t> tutorMoves;
     std::vector<uint64_t> tutorBits; // (by species: bit i, tutorMoves[i])
     std::vector<uint16_t> Tutors(int species)const
@@ -233,12 +261,97 @@ struct Metadata
         return MachineLabel(gen5,index);
     }
     const std::vector<uint16_t>& EggMoves(int species)const{static const std::vector<uint16_t> none;return species>0&&species<(int)eggMoves.size()?eggMoves[species]:none;}
+    void EnsureBattlePicsIndex()const
+    {
+        if(battlePicsIndexReady||battlePicsPath.empty()||battlePicsRomSize<16)return;
+        battlePicsIndexReady=true;
+        std::ifstream f(std::filesystem::u8path(battlePicsPath),std::ios::binary);
+        if(!f)return;
+        uint8_t hdr[16];
+        f.seekg((std::streamoff)battlePicsRomOff,std::ios::beg);
+        if(!f.read(reinterpret_cast<char*>(hdr),16)||memcmp(hdr,"NARC",4))return;
+        size_t pos=U16(hdr+12),fat=0,img=0,imgSize=0;uint32_t count=0;
+        for(int i=0;i<16&&Range(battlePicsRomSize,pos,8);i++)
+        {
+            uint8_t ch[12];
+            f.seekg((std::streamoff)(battlePicsRomOff+pos),std::ios::beg);
+            if(!f.read(reinterpret_cast<char*>(ch),8))return;
+            uint32_t len=U32(ch+4);if(len<8||!Range(battlePicsRomSize,pos,len))return;
+            if(!memcmp(ch,"BTAF",4))
+            {
+                if(len<12||!f.read(reinterpret_cast<char*>(ch+8),4))return;
+                count=U16(ch+8);fat=pos+12;
+                if(count>32768||!Range(len,12,(size_t)count*8))return;
+            }
+            if(!memcmp(ch,"GMIF",4)){img=pos+8;imgSize=len-8;}
+            pos+=len;
+        }
+        if(!fat||!img)return;
+        Bytes rawFat((size_t)count*8);
+        f.seekg((std::streamoff)(battlePicsRomOff+fat),std::ios::beg);
+        if(!f.read(reinterpret_cast<char*>(rawFat.data()),(std::streamsize)rawFat.size()))return;
+        std::vector<std::pair<uint32_t,uint32_t>> spans(count);
+        for(uint32_t i=0;i<count;i++)
+        {
+            uint32_t a=U32(rawFat.data()+i*8),b=U32(rawFat.data()+i*8+4);
+            if(b<a||!Range(imgSize,a,b-a))return;
+            spans[i]={a,b-a};
+        }
+        battlePicsGmifOff=img;battlePicsImgSize=imgSize;battlePicsSpan=std::move(spans);
+    }
+    bool LoadBattlePicMember(size_t idx,Bytes& dst)const
+    {
+        if(idx>=battlePicsSpan.size())return false;
+        const auto [off,len]=battlePicsSpan[idx];
+        if(!len)return false;
+        if(!battlePicsBlob.empty())
+        {
+            if(!Range(battlePicsBlob.size(),off,len))return false;
+            dst.assign(battlePicsBlob.begin()+off,battlePicsBlob.begin()+off+len);
+            return true;
+        }
+        if(battlePicsPath.empty()||!Range(battlePicsImgSize,off,len))return false;
+        std::ifstream f(std::filesystem::u8path(battlePicsPath),std::ios::binary);
+        if(!f)return false;
+        dst.resize(len);
+        f.seekg((std::streamoff)(battlePicsRomOff+battlePicsGmifOff+off),std::ios::beg);
+        if(!f.read(reinterpret_cast<char*>(dst.data()),(std::streamsize)len)){dst.clear();return false;}
+        return true;
+    }
     MapImage Picture(int species,bool shiny,bool female=false)const
     {
         // (A Black 2 hack's later Pokemon: theirs after Black 2's, or none where that is not known.)
-        if(gen5&&gen5First&&species>=gen5First)
-            return gen5PictureBase<0||species>gen5Max?MapImage{}:BattlePicture(battlePics,gen5,species,shiny,female,gen5PictureBase+20*(species-gen5First));
-        return BattlePicture(battlePics,gen5,species,shiny,female);
+        if(!battlePics.empty())
+        {
+            if(gen5&&gen5First&&species>=gen5First)
+                return gen5PictureBase<0||species>gen5Max?MapImage{}:BattlePicture(battlePics,gen5,species,shiny,female,gen5PictureBase+20*(species-gen5First));
+            return BattlePicture(battlePics,gen5,species,shiny,female);
+        }
+        EnsureBattlePicsIndex();
+        if(battlePicsSpan.empty()||species<0)return {};
+        if(gen5)
+        {
+            size_t at=0;
+            if(gen5First&&species>=gen5First)
+            {
+                if(gen5PictureBase<0||species>gen5Max)return {};
+                at=(size_t)gen5PictureBase+20*(size_t)(species-gen5First);
+            }
+            else at=(size_t)species*20;
+            std::vector<Bytes> mini(20);
+            const size_t palSlot=shiny?19:18;
+            if(!LoadBattlePicMember(at+palSlot,mini[palSlot]))return {};
+            LoadBattlePicMember(at+(female?1:0),mini[female?1:0]);
+            LoadBattlePicMember(at+(female?0:1),mini[female?0:1]);
+            return BattlePicture(mini,true,0,shiny,female,0);
+        }
+        const size_t at=(size_t)species*6;
+        std::vector<Bytes> mini(6);
+        const size_t palSlot=shiny?5:4;
+        if(!LoadBattlePicMember(at+palSlot,mini[palSlot]))return {};
+        LoadBattlePicMember(at+(female?2:3),mini[female?2:3]);
+        LoadBattlePicMember(at+(female?3:2),mini[female?3:2]);
+        return BattlePicture(mini,false,0,shiny,female);
     }
     bool gen5=false;
     MapImage regionMap;
@@ -297,17 +410,24 @@ struct Metadata
     std::vector<Bytes> itemIcons;
     std::vector<std::array<int,2>> itemIconIds;
     std::vector<int> itemDataIds; // (each item's data file, from the same table: HeartGold's not item i's file i past the TMs)
+    mutable std::unordered_map<int,std::vector<uint32_t>> itemPaletteCache;
     bool ItemIcon(int item,std::vector<uint32_t>& out)const
     {
         if(item<=0||item>=(int)itemIconIds.size())return false;
         const auto ids=itemIconIds[item];
         if(ids[0]>=(int)itemIcons.size()||ids[1]>=(int)itemIcons.size())return false;
-        const auto pals=CompanionIcons::Palettes(itemIcons[ids[1]]);
-        return !pals.empty()&&CompanionIcons::Icon(itemIcons[ids[0]],pals[0],out);
+        auto it=itemPaletteCache.find(ids[1]);
+        if(it==itemPaletteCache.end())
+        {
+            const auto pals=CompanionIcons::Palettes(itemIcons[ids[1]]);
+            it=itemPaletteCache.emplace(ids[1],pals.empty()?std::vector<uint32_t>{}:pals[0]).first;
+        }
+        return !it->second.empty()&&CompanionIcons::Icon(itemIcons[ids[0]],it->second,out);
     }
     void LoadItemIcons(const Bytes& rom,const Bytes& arm,bool hg)
     {
-        itemIcons=Narc(RomFile(rom,gen5?"a/0/2/5":hg?"a/0/1/8":"itemtool/itemdata/item_icon.narc"));
+        itemPaletteCache.clear();
+        itemIcons=NarcFromRom(rom,gen5?"a/0/2/5":hg?"a/0/1/8":"itemtool/itemdata/item_icon.narc");
         const int n=(int)itemIcons.size();
         if(n<2||arm.size()<8*64)return;
         auto u16=[&](size_t o){return (int)U16(arm.data()+o);};
@@ -1027,10 +1147,14 @@ struct Metadata
         }
         return out;
     }
-    void Load(const Bytes& rom,const std::string& code,const Profile& profile)
+    void Load(const Bytes& rom,const std::string& code,const Profile& profile,const std::string& romPath={})
     {
         // (The type chart a game before this one set, a hack's own or a GBA hack's: this game's own from here.)
         CompanionTypes::fairy=false;CompanionTypes::romChart.clear();
+        ResetFindSave();
+        battlePics.clear();battlePicsPath.clear();battlePicsRomOff=0;battlePicsRomSize=0;
+        battlePicsIndexReady=false;battlePicsGmifOff=0;battlePicsImgSize=0;battlePicsSpan.clear();battlePicsBlob.clear();
+        itemPaletteCache.clear();
         if(!profile.supported)return;
         gen5=profile.gen5;
         const std::string family=code.substr(0,std::min<size_t>(3,code.size()));
@@ -1042,7 +1166,7 @@ struct Metadata
         // (Black 2 and White 2: UPR ZX's gen5_offsets.ini text banks and archives, each bank checked
         // by what it holds and else looked for.)
         const bool b2=family=="IRE"||family=="IRD";
-        auto msg=Narc(RomFile(rom,gen5?"a/0/0/2":hg?"a/0/2/7":dp?"msgdata/msg.narc":"msgdata/pl_msg.narc"));
+        auto msg=NarcFromRom(rom,gen5?"a/0/0/2":hg?"a/0/2/7":dp?"msgdata/msg.narc":"msgdata/pl_msg.narc");
         auto bank=[&](int n){return n>=0&&n<(int)msg.size()?Text(msg[n],gen5):std::vector<std::string>{};};
         // HeartGold and SoulSilver's text banks (the US numbers), or Origin HeartGold's (#295: built on
         // the Japanese game with 817 banks, each moved 3 to 12 places; found by their sizes, so a
@@ -1078,19 +1202,19 @@ struct Metadata
             unreadable=true;species.clear();moves.clear();items.clear();places.clear();
             return;
         }
-        regionMap=ReferenceMap(Narc(RomFile(rom,gen5?"a/0/8/5":hg?"a/1/4/4":"graphic/tmap_gra.narc")),gen5,hg);
-        if(!gen5){monIcons=Narc(RomFile(rom,hg?"a/0/2/0":dp?"poketool/icongra/poke_icon.narc":"poketool/icongra/pl_poke_icon.narc"));if(!monIcons.empty())iconPalettes=CompanionIcons::Palettes(monIcons[0]);}
+        regionMap=ReferenceMap(NarcFromRom(rom,gen5?"a/0/8/5":hg?"a/1/4/4":"graphic/tmap_gra.narc"),gen5,hg);
+        const Bytes arm9=RomArm9(rom);
+        if(!gen5){monIcons=NarcFromRom(rom,hg?"a/0/2/0":dp?"poketool/icongra/poke_icon.narc":"poketool/icongra/pl_poke_icon.narc");if(!monIcons.empty())iconPalettes=CompanionIcons::Palettes(monIcons[0]);}
         else
         {
-            monIcons=Narc(RomFile(rom,"a/0/0/7"));
-            const Bytes arm=RomArm9(rom);
-            if(!monIcons.empty()){iconPalettes=CompanionIcons::Palettes(monIcons[0]);FindGen5IconPalettes(arm);}
+            monIcons=NarcFromRom(rom,"a/0/0/7");
+            if(!monIcons.empty()){iconPalettes=CompanionIcons::Palettes(monIcons[0]);FindGen5IconPalettes(arm9);}
             for(size_t i=0;i<monIcons.size()&&i<16;i++)if(monIcons[i].size()>4&&!memcmp(monIcons[i].data(),"RGCN",4)){gen5IconStart=(int)i;break;}
-            LoadItemIcons(rom,arm,false);
+            LoadItemIcons(rom,arm9,false);
         }
         if(gen5)
         {
-            auto zones=Narc(RomFile(rom,"a/0/1/2"));
+            auto zones=NarcFromRom(rom,"a/0/1/2");
             if(!zones.empty()&&zones[0].size()%48==0&&zones[0].size()/48<=4096)
                 for(size_t at=0;Range(zones[0].size(),at,48);at+=48)
                 {
@@ -1101,20 +1225,22 @@ struct Metadata
                     mapPlaces.push_back(record.place);mapRecords.push_back(record);
                 }
         }
-        const size_t wildRecordCount=Narc(RomFile(rom,b2?"a/1/2/7":gen5?"a/1/2/6":hg?(ss?"a/1/3/6":"a/0/3/7"):dp?(pearl?"fielddata/encountdata/p_enc_data.narc":"fielddata/encountdata/d_enc_data.narc"):"fielddata/encountdata/pl_enc_data.narc")).size();
+        wildRecords=NarcFromRom(rom,b2?"a/1/2/7":gen5?"a/1/2/6":hg?(ss?"a/1/3/6":"a/0/3/7"):dp?(pearl?"fielddata/encountdata/p_enc_data.narc":"fielddata/encountdata/d_enc_data.narc"):"fielddata/encountdata/pl_enc_data.narc");
+        const size_t wildRecordCount=wildRecords.size();
         if(!gen5)
         {
-            auto arm=RomArm9(rom),names=RomFile(rom,"fielddata/maptable/mapname.bin");
-            LoadItemIcons(rom,arm,hg);
+            auto names=RomFile(rom,"fielddata/maptable/mapname.bin");
+            LoadItemIcons(rom,arm9,hg);
             size_t offset=hg?0xF6BE0:0xE601C,count=names.size()/16;
+            const Bytes* hdrBytes=&arm9;
             // (Another revision: the headers looked for, each place a name and each encounter table
             // one of the ROM's or none.)
             auto fits=[&](size_t at)
             {
-                if(!Range(arm.size(),at,count*24))return false;
+                if(!Range(hdrBytes->size(),at,count*24))return false;
                 for(size_t n=0;n<count;n++)
                 {
-                    const auto* h=arm.data()+at+n*24;
+                    const auto* h=hdrBytes->data()+at+n*24;
                     if(h[18]>=places.size())return false;
                     const int e=hg?(h[0]==255?-1:h[0]):(U16(h+14)==65535?-1:U16(h+14));
                     if(e>=(int)wildRecordCount)return false;
@@ -1126,20 +1252,20 @@ struct Metadata
             Bytes dynamic;
             if(hg)
             {
-                auto headers=Narc(RomFile(rom,"a/0/5/0"));
+                auto headers=NarcFromRom(rom,"a/0/5/0");
                 bool all=count>0&&headers.size()==count;
                 for(size_t n=0;n<headers.size()&&all;n++)all=headers[n].size()==24;
                 if(all){for(const auto& h:headers)dynamic.insert(dynamic.end(),h.begin(),h.end());}
-                if(all){arm.swap(dynamic);offset=0;if(!fits(0)){arm.swap(dynamic);dynamic.clear();}}
+                if(all){hdrBytes=&dynamic;offset=0;if(!fits(0)){hdrBytes=&arm9;dynamic.clear();}}
             }
-            if(dynamic.empty()&&count>0&&!fits(offset))for(size_t at=0;at+count*24<=arm.size();at+=4)if(fits(at)){offset=at;break;}
+            if(dynamic.empty()&&count>0&&!fits(offset))for(size_t at=0;at+count*24<=hdrBytes->size();at+=4)if(fits(at)){offset=at;break;}
             // UPR ZX gen4_offsets.ini/loadWildMapNames: fixed 24-byte headers, place at +18.
-            if(names.size()%16==0&&count>0&&count<=4096&&Range(arm.size(),offset,count*24))
+            if(names.size()%16==0&&count>0&&count<=4096&&Range(hdrBytes->size(),offset,count*24))
             {
                 std::vector<MapRecord> records;std::vector<int> mapped;
                 for(size_t n=0;n<count;n++)
                 {
-                    const auto* h=arm.data()+offset+n*24;MapRecord record;record.place=h[18];
+                    const auto* h=hdrBytes->data()+offset+n*24;MapRecord record;record.place=h[18];
                     if(record.place>=(int)places.size()){records.clear();break;}
                     record.matrix=U16(h+(hg?4:2));record.encounter=hg?(h[0]==255?-1:h[0]):(U16(h+14)==65535?-1:U16(h+14));
                     if(hg){unsigned coords=U16(h+2);record.worldX=(coords>>4)&63;record.worldY=coords>>10;record.scripts=U16(h+6);record.events=U16(h+16);}
@@ -1150,7 +1276,7 @@ struct Metadata
         }
         else
         {
-            placePoints.assign(places.size(),{-1,-1});auto towns=Narc(RomFile(rom,"a/0/8/6"));
+            placePoints.assign(places.size(),{-1,-1});auto towns=NarcFromRom(rom,"a/0/8/6");
             if(!towns.empty()&&towns[0].size()%54==0&&towns[0].size()/54<=4096)
                 for(size_t at=0;Range(towns[0].size(),at,54);at+=54)
                 {
@@ -1158,28 +1284,30 @@ struct Metadata
                     if(map<(int)mapPlaces.size()&&mapPlaces[map]<(int)placePoints.size()&&x<regionMap.width&&y<regionMap.height)placePoints[mapPlaces[map]]={x,y};
                 }
         }
-        wildRecords=Narc(RomFile(rom,b2?"a/1/2/7":gen5?"a/1/2/6":hg?(ss?"a/1/3/6":"a/0/3/7"):dp?(pearl?"fielddata/encountdata/p_enc_data.narc":"fielddata/encountdata/d_enc_data.narc"):"fielddata/encountdata/pl_enc_data.narc"));
         itemDescriptions=bank(b2?63:gen5?53:hg?hgb.itemDesc:dp?343:391);
         descriptions=bank(b2?442:gen5?235:hg?(hgb.dex!=803?hgb.dex:ss?804:803):dp?(pearl?616:615):706);abilities=b2?checked(374,1,"STENCH"):bank(gen5?182:hg?hgb.abilities:dp?552:610);
         // Trainer layouts and name banks are documented by UPR ZX Gen4/Gen5RomHandler.
-        trainerData=Narc(RomFile(rom,b2?"a/0/9/1":gen5?"a/0/9/2":hg?"a/0/5/5":"poketool/trainer/trdata.narc"));
-        trainerTeams=Narc(RomFile(rom,b2?"a/0/9/2":gen5?"a/0/9/3":hg?"a/0/5/6":"poketool/trainer/trpoke.narc"));
+        trainerData=NarcFromRom(rom,b2?"a/0/9/1":gen5?"a/0/9/2":hg?"a/0/5/5":"poketool/trainer/trdata.narc");
+        trainerTeams=NarcFromRom(rom,b2?"a/0/9/2":gen5?"a/0/9/3":hg?"a/0/5/6":"poketool/trainer/trpoke.narc");
         trainerNames=bank(b2?382:gen5?190:hg?hgb.trainerNames:dp?559:618);
         const auto trainerClasses=bank(b2?383:gen5?191:hg?hgb.trainerClasses:dp?560:619);
-        personal=Narc(RomFile(rom,gen5?"a/0/1/6":hg?"a/0/0/2":dp?(pearl&&!RomFile(rom,"poketool/personal/personal_pearl.narc").empty()?"poketool/personal/personal_pearl.narc":"poketool/personal/personal.narc"):"poketool/personal/pl_personal.narc"));
-        evolutions=Narc(RomFile(rom,gen5?"a/0/1/9":hg?"a/0/3/4":"poketool/personal/evo.narc"));
-        learnsets=Narc(RomFile(rom,gen5?"a/0/1/8":hg?"a/0/3/3":"poketool/personal/wotbl.narc"));
-        moveRecords=Narc(RomFile(rom,gen5?"a/0/2/1":hg?"a/0/1/1":dp?"poketool/waza/waza_tbl.narc":"poketool/waza/pl_waza_tbl.narc"));
-        if(b2)FindGen5Later(RomArm9(rom));
-        LoadDex(rom,hg,b2);
+        size_t pearlBegin=0,pearlSize=0;
+        personal=NarcFromRom(rom,gen5?"a/0/1/6":hg?"a/0/0/2":dp?(pearl&&RomFileSpan(rom,"poketool/personal/personal_pearl.narc",pearlBegin,pearlSize)?"poketool/personal/personal_pearl.narc":"poketool/personal/personal.narc"):"poketool/personal/pl_personal.narc");
+        evolutions=NarcFromRom(rom,gen5?"a/0/1/9":hg?"a/0/3/4":"poketool/personal/evo.narc");
+        learnsets=NarcFromRom(rom,gen5?"a/0/1/8":hg?"a/0/3/3":"poketool/personal/wotbl.narc");
+        moveRecords=NarcFromRom(rom,gen5?"a/0/2/1":hg?"a/0/1/1":dp?"poketool/waza/waza_tbl.narc":"poketool/waza/pl_waza_tbl.narc");
+        if(b2)FindGen5Later(arm9);
+        std::vector<Bytes> hgAddons,hgEggs;
+        if(hg){hgAddons=NarcFromRom(rom,"a/0/2/8");hgEggs=NarcFromRom(rom,"a/2/2/9");}
+        LoadDex(rom,arm9,hg,b2,hg?&hgEggs:nullptr,romPath);
         // (An HG-Engine hack: its own tables in place of HeartGold's.)
-        if(hg&&engine.Load(rom,personal,learnsets,species,std::max(moves.size(),moveRecords.size()),items,abilities.size(),msg))
+        if(hg&&engine.Load(rom,personal,learnsets,species,std::max(moves.size(),moveRecords.size()),items,abilities.size(),msg,&hgAddons,&hgEggs))
         {
             if(!engine.machines.empty())machineMoves=engine.machines;
             // (Its item icons: each item's at 2 + 2 x its number, its palette next (hg-engine
             // src/item.c GetItemNarcData), not HeartGold's table.)
             if(itemIcons.size()>=items.size()*2+2&&itemIcons[4].size()>4&&!memcmp(itemIcons[4].data(),"RGCN",4)&&itemIcons[5].size()>4&&!memcmp(itemIcons[5].data(),"RLCN",4))
-            {itemIconIds.clear();itemDataIds.clear();for(size_t i=0;i<items.size();i++)itemIconIds.push_back({(int)i*2+2,(int)i*2+3});}
+            {itemIconIds.clear();itemDataIds.clear();itemPaletteCache.clear();for(size_t i=0;i<items.size();i++)itemIconIds.push_back({(int)i*2+2,(int)i*2+3});}
             // (Its item descriptions: a text bank for each generation's items, 830 then every
             // fourth to 850 (hg-engine include/constants/file.h), together one for each item.)
             {
@@ -1220,7 +1348,7 @@ struct Metadata
         {
             // Each item's pocket (its data's bits 7-10, 7 the key items) and where each item is found:
             // given, item balls and hidden items, from each map's scripts and events.
-            const auto data=Narc(RomFile(rom,"a/0/1/7"));
+            const auto data=NarcFromRom(rom,"a/0/1/7");
             // (Item i's data: its file in the ARM9's table where there is one (HeartGold's, and the
             // engine's earlier builds'), else file i (the engine's own, a file for each item).)
             for(size_t id=0;id<items.size();id++)
@@ -1231,7 +1359,7 @@ struct Metadata
             std::vector<ItemSpotMap> maps;
             for(const auto& r:mapRecords)maps.push_back({r.place,r.scripts,r.events});
             if(!maps.empty()&&!items.empty())
-                itemSpots=FindItemSpots(maps,Narc(RomFile(rom,"a/0/1/2")),Narc(RomFile(rom,"a/0/3/2")),Narc(RomFile(rom,"a/0/2/8")),items.size(),RomArm9(rom));
+                itemSpots=FindItemSpots(maps,NarcFromRom(rom,"a/0/1/2"),NarcFromRom(rom,"a/0/3/2"),hgAddons,items.size(),arm9);
         }
     }
     // GUIDE's pages. An HG-Engine hack's own HMs and key items, where its scripts and maps put them,
@@ -1353,23 +1481,25 @@ struct Metadata
             if(x==black2Pictures)gen5PictureBase=black2Pictures;
         }
     }
-    void LoadDex(const Bytes& rom,bool hg,bool b2)
+    void LoadDex(const Bytes& rom,const Bytes& arm9,bool hg,bool b2,const std::vector<Bytes>* preloadedHgEggs=nullptr,const std::string& romPath={})
     {
-        machineMoves=FindMachineMoves(RomArm9(rom),gen5);
+        machineMoves=FindMachineMoves(arm9,gen5);
+        Bytes platOv5;
         if(gen5)
         {
-            auto eggs=Narc(RomFile(rom,b2?"a/1/2/4":"a/1/2/3"));
+            auto eggs=NarcFromRom(rom,b2?"a/1/2/4":"a/1/2/3");
             for(auto& m:eggs)eggMoves.push_back(Gen5EggMoves(m));
         }
         else if(hg)
         {
-            auto eggs=Narc(RomFile(rom,"a/2/2/9"));
+            std::vector<Bytes> ownEggs;
+            const std::vector<Bytes>& eggs=preloadedHgEggs?*preloadedHgEggs:(ownEggs=NarcFromRom(rom,"a/2/2/9"));
             if(!eggs.empty())eggMoves=Gen4EggMoves(eggs[0],0);
         }
         else
         {
-            auto overlay=RomOverlay(rom,5);size_t at=FindGen4EggList(overlay);
-            if(at!=std::string::npos)eggMoves=Gen4EggMoves(overlay,at);
+            platOv5=RomOverlay(rom,5);size_t at=FindGen4EggList(platOv5);
+            if(at!=std::string::npos)eggMoves=Gen4EggMoves(platOv5,at);
         }
         // (Move tutors: Platinum's in overlay 5, 12 bytes each, the species' 5 bytes of bits after them;
         // HeartGold and SoulSilver's in overlay 1, 4 bytes each, the bits 8 bytes a species in
@@ -1416,25 +1546,76 @@ struct Metadata
                 }
                 else
                 {
-                    auto overlay=RomOverlay(rom,5);
-                    tutorMoves=FindTutorMoves(overlay,first,12,38,at);
+                    tutorMoves=FindTutorMoves(platOv5,first,12,38,at);
                     if(!tutorMoves.empty())
                     {
                         tutorBits.assign(personal.size(),0);
                         const size_t bits=at+38*12;
-                        for(size_t sp=1;sp<personal.size()&&Range(overlay.size(),bits+(sp-1)*5,5);sp++)
-                            for(int i=0;i<38;i++)if(overlay[bits+(sp-1)*5+i/8]>>(i%8)&1)tutorBits[sp]|=1ull<<i;
+                        for(size_t sp=1;sp<personal.size()&&Range(platOv5.size(),bits+(sp-1)*5,5);sp++)
+                            for(int i=0;i<38;i++)if(platOv5[bits+(sp-1)*5+i/8]>>(i%8)&1)tutorBits[sp]|=1ull<<i;
                     }
                 }
             }
         }
-        if(!gen5)dexSizes=Narc(RomFile(rom,hg?"a/0/7/4":"application/zukanlist/zkn_data/zukan_data_gira.narc"));
+        if(!gen5)dexSizes=NarcFromRom(rom,hg?"a/0/7/4":"application/zukanlist/zkn_data/zukan_data_gira.narc");
         if(dexSizes.size()>2)dexSizes.resize(2);
         // Only the members a front picture uses are kept (the archive also has backs and animations).
         // (A Black 2 hack's later Pokemon: their twenty from gen5PictureBase.)
-        const int later=gen5PictureBase;
-        battlePics=Narc(RomFile(rom,gen5?"a/0/0/4":hg?"a/0/0/4":dpGame?"poketool/pokegra/pokegra.narc":"poketool/pokegra/pl_pokegra.narc"),
-            gen5?std::function<bool(size_t)>([later](size_t i){const size_t k=later>=0&&i>=(size_t)later?(i-later)%20:i%20;return k<=1||k>=18;}):std::function<bool(size_t)>([](size_t i){return i%6>=2;}));
+        const char* picPath=gen5?"a/0/0/4":hg?"a/0/0/4":dpGame?"poketool/pokegra/pokegra.narc":"poketool/pokegra/pl_pokegra.narc";
+        size_t picBegin=0,picSize=0;
+        if(RomFileSpan(rom,picPath,picBegin,picSize)&&picSize>=16)
+        {
+            if(!romPath.empty()&&std::ifstream(std::filesystem::u8path(romPath),std::ios::binary).good())
+            {
+                battlePicsPath=romPath;battlePicsRomOff=picBegin;battlePicsRomSize=picSize;
+            }
+            else
+            {
+                // Pack kept front-picture members into one contiguous buffer directly from rom (no 40-96 MB copy, no 15k vector allocs).
+                const uint8_t* data=rom.data()+picBegin;
+                if(!memcmp(data,"NARC",4))
+                {
+                    size_t pos=U16(data+12),fat=0,img=0,imgSize=0;uint32_t count=0;
+                    bool ok=true;
+                    for(int i=0;i<16&&Range(picSize,pos,8);i++)
+                    {
+                        uint32_t len=U32(data+pos+4);if(len<8||!Range(picSize,pos,len)){ok=false;break;}
+                        if(!memcmp(data+pos,"BTAF",4)){if(len<12){ok=false;break;}count=U16(data+pos+8);fat=pos+12;if(count>32768||!Range(len,12,(size_t)count*8)){ok=false;break;}}
+                        if(!memcmp(data+pos,"GMIF",4)){img=pos+8;imgSize=len-8;}
+                        pos+=len;
+                    }
+                    if(ok&&fat&&img)
+                    {
+                        const int later=gen5PictureBase;
+                        auto keep=[&](size_t i){
+                            if(gen5){const size_t k=later>=0&&i>=(size_t)later?(i-later)%20:i%20;return k<=1||k>=18;}
+                            return i%6>=2;
+                        };
+                        size_t total=0;
+                        for(uint32_t i=0;i<count;i++)
+                        {
+                            uint32_t a=U32(data+fat+i*8),b=U32(data+fat+i*8+4);
+                            if(b<a||!Range(imgSize,a,b-a)){ok=false;break;}
+                            if(keep(i))total+=b-a;
+                        }
+                        if(ok)
+                        {
+                            battlePicsSpan.assign(count,{0u,0u});
+                            battlePicsBlob.reserve(total);
+                            for(uint32_t i=0;i<count;i++)
+                            {
+                                if(!keep(i))continue;
+                                uint32_t a=U32(data+fat+i*8),b=U32(data+fat+i*8+4),len=b-a;
+                                uint32_t dstOff=(uint32_t)battlePicsBlob.size();
+                                battlePicsBlob.insert(battlePicsBlob.end(),data+img+a,data+img+b);
+                                battlePicsSpan[i]={dstOff,len};
+                            }
+                            battlePicsIndexReady=true;
+                        }
+                    }
+                }
+            }
+        }
     }
 };
 }

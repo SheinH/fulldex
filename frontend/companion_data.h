@@ -477,32 +477,50 @@ inline bool MainRange(uint32_t at,size_t size) { return at>=0x02000000 && at<0x0
 // Where the save is in memory, for a cart whose addresses are not known: the party's header (its
 // size, 6, then how many, 1 to 6) where the save keeps it, with the Pokedex's mark (0xBEEFCAFE) where
 // the save keeps that. Looked for at most once a second (Read is called often); kept while it holds.
+struct FindSaveState
+{
+    uint32_t found=0,tries=0;
+    uint32_t lastParty=0,lastDex=0,lastPointer=0;
+    bool lastGen5=false,hasProfile=false;
+    std::vector<uint8_t> scratch;
+};
+inline FindSaveState& FindSaveCache(){static FindSaveState s;return s;}
+inline void ResetFindSave()
+{
+    auto& st=FindSaveCache();
+    st.found=0;st.tries=0;st.hasProfile=false;
+}
 inline uint32_t FindSave(const Profile& p,const Reader& read)
 {
-    static uint32_t found=0,tries=0;
-    auto at=[&](uint32_t a,size_t n){std::vector<uint8_t> v(n);return read(a,v.data(),n)?v:std::vector<uint8_t>();};
+    auto& st=FindSaveCache();
+    if(!st.hasProfile||st.lastParty!=p.party||st.lastDex!=p.dex||st.lastPointer!=p.pointer||st.lastGen5!=p.gen5)
+    {
+        st.found=0;st.tries=0;
+        st.lastParty=p.party;st.lastDex=p.dex;st.lastPointer=p.pointer;st.lastGen5=p.gen5;st.hasProfile=true;
+    }
     auto holds=[&](uint32_t base)
     {
         if(!MainRange(base,p.dex+8)||!MainRange(base,p.party+8))return false;
-        auto head=at(base+p.party,8),dex=at(base+p.dex,4);
-        return head.size()==8&&dex.size()==4&&U32(head.data())==6&&U32(head.data()+4)>=1&&U32(head.data()+4)<=6&&U32(dex.data())==0xBEEFCAFE;
+        uint8_t head[8],dex[4];
+        return read(base+p.party,head,8)&&read(base+p.dex,dex,4)&&U32(head)==6&&U32(head+4)>=1&&U32(head+4)<=6&&U32(dex)==0xBEEFCAFE;
     };
-    if(found&&holds(found))return found;
-    found=0;
-    if(tries++%2)return 0; // (Read: every half second; a look: once a second)
+    if(st.found&&holds(st.found))return st.found;
+    st.found=0;
+    if(st.tries++%2)return 0; // (Read: every half second; a look: once a second)
     const uint32_t chunk=0x40000;
+    if(st.scratch.size()<chunk+8)st.scratch.resize(chunk+8);
     for(uint32_t start=0x02000000;start<0x02800000;start+=chunk)
     {
-        auto block=at(start,std::min<uint32_t>(chunk+8,0x02800000-start));
-        if(block.size()<8)continue;
-        for(uint32_t o=0;o+8<=block.size();o+=4)
+        const size_t n=std::min<uint32_t>(chunk+8,0x02800000-start);
+        if(n<8||!read(start,st.scratch.data(),n))continue;
+        for(uint32_t o=0;o+8<=n;o+=4)
         {
-            if(U32(block.data()+o)!=6)continue;
-            const uint32_t count=U32(block.data()+o+4);
+            if(U32(st.scratch.data()+o)!=6)continue;
+            const uint32_t count=U32(st.scratch.data()+o+4);
             if(count<1||count>6)continue;
             const uint32_t base=start+o-p.party; // (the party's place less its offset: where the save starts)
             if(start+o<p.party+0x02000000)continue;
-            if(holds(base)){found=base;return found;}
+            if(holds(base)){st.found=base;return st.found;}
         }
     }
     return 0;

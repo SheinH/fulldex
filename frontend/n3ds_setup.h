@@ -947,15 +947,16 @@ inline void SetupStart(const std::string& drive, bool toFolder)
             appDir = j.appDir; id = j.id; code = j.code; rom = j.rom; out = j.out; name = j.name; kind = j.kind; needTools = j.needTools; toFolder = j.toFolder;
         }
         auto fail = [&](const std::string& why) { std::lock_guard<std::mutex> l(j.m); if (j.error.empty()) j.error = why; };
+        auto noError = [&] { std::lock_guard<std::mutex> l(j.m); return j.error.empty(); };
         auto step = [&](int s) { std::lock_guard<std::mutex> l(j.m); j.step = s; j.stepAt = std::chrono::steady_clock::now(); };
         namespace fs = std::filesystem;
         std::error_code ec;
         std::string why;
         if (needTools && kind != 5 && !SetupHaveTools(appDir) && !SetupGetTools(appDir, why)) fail(why);
-        if (needTools && (kind == 4 || kind == 6 || kind == 7 || kind == 8) && j.error.empty() && !NativeHaveTools(appDir) && !NativeGetTools(appDir, why)) fail(why);
-        if (needTools && (kind == 6 || kind == 7 || kind == 8) && j.error.empty() && !NativeHaveWinKit(appDir) && !NativeGetWinKit(appDir, why)) fail(why);
+        if (needTools && (kind == 4 || kind == 6 || kind == 7 || kind == 8) && noError() && !NativeHaveTools(appDir) && !NativeGetTools(appDir, why)) fail(why);
+        if (needTools && (kind == 6 || kind == 7 || kind == 8) && noError() && !NativeHaveWinKit(appDir) && !NativeGetWinKit(appDir, why)) fail(why);
         const std::string tools = SetupToolsDir(appDir);
-        if (j.error.empty())
+        if (noError())
         {
             // (room for it: on the SD card the dump and about 100 MB, else 300 MB here)
             const double dumpGb = (double)fs::file_size(W(rom), ec) / (1024.0 * 1024 * 1024);
@@ -977,7 +978,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
             }
             // (kind 4: the build's own room here: about 4 GB the first time, its downloads kept for the next)
             ULARGE_INTEGER here {};
-            if ((kind == 4 || kind == 6 || kind == 7 || kind == 8) && j.error.empty() && GetDiskFreeSpaceExW(W(appDir).c_str(), &here, nullptr, nullptr))
+            if ((kind == 4 || kind == 6 || kind == 7 || kind == 8) && noError() && GetDiskFreeSpaceExW(W(appDir).c_str(), &here, nullptr, nullptr))
             {
                 // (HeartGold / SoulSilver: the source archive, the laid-out game and its objects, about 1 GB)
                 const bool hgss = NativeIsHgss(code) || NativeIsPlat(code);   // (Platinum: about the same)
@@ -991,7 +992,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
                 }
             }
         }
-        if (j.error.empty())
+        if (noError())
         {
             const std::string bat = kind == 8 ? appDir + "/ds/builder/android.bat" : kind == 7 ? appDir + "/ds/builder/ios.bat" : kind == 6 ? appDir + "/ds/builder/pc.bat" : kind == 4 ? appDir + "/ds/builder/switch.bat" : appDir + "/3ds/builder/" + (kind == 1 ? "switch.bat" : kind == 3 ? "ios.bat" : "android.bat");
             fs::create_directories(W(appDir + (kind == 4 || kind == 6 || kind == 7 || kind == 8 ? "/ds/builder" : "/3ds/builder")), ec);
@@ -1064,7 +1065,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
             }, j.job);
             if (rc != 0) fail("Building it didn't work. Try again; if it fails again, please report it with this PC's log.");
             // (then the HD texture packs, one at a time: one dropped while these are copied is taken too)
-            for (bool any = true; any && j.error.empty() && kind != 3 && kind != 4 && kind != 7 && kind != 8;)
+            for (bool any = true; any && noError() && kind != 3 && kind != 4 && kind != 7 && kind != 8;)
             {
                 std::shared_ptr<TexPack> next;
                 int before = 0;
