@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <atomic>
+#include <thread>
 
 namespace AutoState
 {
@@ -32,4 +34,16 @@ struct Timer
     }
     void Saved(uint32_t now) { since = now; armed = true; }
 };
+// AUTO SAVE STATE's minute-by-minute state, written to the file on a thread of its own (main.cpp, saveAutomatic):
+// the console's state is taken at once, in memory, and the slow part, the file, while the game goes on. On the
+// Switch's SD card that write stopped the game for about a second each time (Discord: Boundless Black 2's
+// one-second freezes, gone with AUTO SAVE STATE off). Joined before the next one and as the program ends.
+struct Writer
+{
+    std::thread t;
+    std::atomic<int> failed { 0 };
+    void Join() { if (t.joinable()) t.join(); }
+    ~Writer() { Join(); }
+};
+inline Writer& Background() { static Writer w; return w; }
 }

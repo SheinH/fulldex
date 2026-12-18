@@ -2922,18 +2922,6 @@ int main(int argc, char** argv)
     bool autoStateBlocked = false;
     std::string autoStateNote;
     AutoState::Timer autoStateTimer;
-    // AUTO SAVE STATE's minute-by-minute state, written to the file on a thread of its own: the console's state
-    // is taken at once (in memory, a few milliseconds), the slow part, the file, while the game goes on. On the
-    // Switch's SD card that write stopped the game for about a second each time (Discord: Boundless Black 2's
-    // one-second freezes every few minutes, gone with AUTO SAVE STATE off). Joined before the next one and
-    // before the program ends (the last state, as it closes, is written as before, waited for).
-    struct AutoStateWriter
-    {
-        std::thread t;
-        std::atomic<int> failed { 0 };
-        void Join() { if (t.joinable()) t.join(); }
-        ~AutoStateWriter() { Join(); }
-    } autoStateWriter;
     RewindHistory rewindHistory;
     ScreenEffect screenEffect;
     StatePreview statePreview;
@@ -10793,6 +10781,7 @@ int main(int argc, char** argv)
     };
     auto saveQuick = [&]() {saveAt(quickState);};
     auto saveAutomatic = [&](bool background = false) {
+        AutoState::Writer& autoStateWriter = AutoState::Background();
         autoStateWriter.Join(); // (the last one written first)
         if (autoStateWriter.failed.exchange(0))
         {
@@ -10829,7 +10818,7 @@ int main(int argc, char** argv)
         };
         if (background)
         {
-            autoStateWriter.t = std::thread([write, &autoStateWriter]() { if (!write()) autoStateWriter.failed = 1; });
+            autoStateWriter.t = std::thread([write]() { if (!write()) AutoState::Background().failed = 1; });
             return;
         }
         if (!write())
