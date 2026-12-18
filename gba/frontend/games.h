@@ -539,7 +539,11 @@ inline bool KnownGb(const std::vector<uint8_t>& rom, std::string& key, std::stri
 inline bool IsHackFileName(const std::string& file)
 {
     const std::string n = Lower(file);
-    for (const char* w : { "hack", "kaizo", "plus", "+", "remaster", "redux", "chaos", "brown", "prism", "maize", "orange" })
+    // (Crystal Legacy, Crystal Clear, Polished Crystal, the speedchoice and randomised builds: listed as
+    // POKEMON CRYSTAL, Gold's picture and Crystal's save (Discord: dilfat, Jeezer).)
+    for (const char* w : { "hack", "kaizo", "plus", "+", "remaster", "redux", "chaos", "brown", "prism", "maize", "orange",
+                           "legacy", "clear", "polished", "speedchoice", "random", "nuzlocke", "rebalance", "rocket",
+                           "extended", "perfect" })
         if (n.find(w) != std::string::npos) return true;
     return false;
 }

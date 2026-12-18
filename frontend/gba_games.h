@@ -69,6 +69,14 @@ inline void Add(const std::string& roms, const std::string& saves, std::vector<L
         g.rom = l.file;
         g.folder = saves;
         g.code = CodeOf(l.key);
+        // (A Game Boy hack, Crystal Legacy: shown as Game Boy, not GBA; GBH- is still a hack, Launcher::IsHack.)
+        {
+            std::string low = l.file;
+            for (char& ch : low) ch = (char)tolower((unsigned char)ch);
+            const bool gbFile = low.size() > 3 && (low.compare(low.size() - 3, 3, ".gb") == 0 ||
+                                                   (low.size() > 4 && low.compare(low.size() - 4, 4, ".gbc") == 0));
+            if (gbFile && g.code.rfind("GBA-", 0) == 0) g.code = "GBH-" + l.key;
+        }
         g.name = l.name;
         g.saveName = l.key + ".sav";
         g.known = true; // (any GBA game plays: with widescreen when it is one of these)
