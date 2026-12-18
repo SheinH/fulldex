@@ -991,3 +991,6 @@ Open Shortcuts	Abrir Atalhos
 Tap a row to change it, or drag its slider.	Toque numa linha para mudá-la ou arraste o controle deslizante.
 Tap Picture to choose one of your photos.	Toque em Imagem para escolher uma das suas fotos.
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	O código foi copiado e a página do Google está aberta: cole o código lá, permita o Fulldex e volte.
+Save Folder	Pasta do save
+No Other Game Folders	Nenhuma outra pasta de jogo
+Save Folder Changed	Pasta do save alterada

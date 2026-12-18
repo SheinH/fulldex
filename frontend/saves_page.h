@@ -175,7 +175,7 @@ inline int SavesCloud(std::string& label)
     const auto it = h.results.find(Saves().cloudKey);
     if (it != h.results.end() && it->second.outcome == CloudSaves::Outcome::Conflict) { label = "Different"; return 2; }
     if (it != h.results.end() && it->second.outcome == CloudSaves::Outcome::Failed) { label = "Not Reached"; return 3; }
-    if (h.synced.count(std::filesystem::u8path(Saves().cloudKey).filename().u8string())) { label = "Synced"; return 1; }
+    if (h.synced.count(GameFolders::FileKey(Saves().cloudKey))) { label = "Synced"; return 1; }
     label = "Not Synced"; return 3;
 }
 inline bool SavesCloudOn() { HubLoad(); HubState& h = Hub(); std::lock_guard<std::mutex> l(h.m); return HubOnLocked(h); }

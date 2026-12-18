@@ -1006,3 +1006,6 @@ Open Shortcuts	打开快捷指令
 Tap a row to change it, or drag its slider.	轻点一行即可更改,或拖动它的滑块。
 Tap Picture to choose one of your photos.	轻点“图片”选择你的一张照片。
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	代码已复制,Google 页面已打开:在那里粘贴代码,允许 Fulldex,然后回来。
+Save Folder	存档文件夹
+No Other Game Folders	没有其他游戏文件夹
+Save Folder Changed	已更改存档文件夹

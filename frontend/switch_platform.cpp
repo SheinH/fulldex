@@ -987,6 +987,12 @@ int PickGame(const std::vector<Launcher::Game>& gamesIn, int selected, const std
                                 if (selected < 0 && !games.empty()) selected = 0;
                                 note = !ok ? "COULD NOT SAVE THE LIST" : was ? "BACK IN THE LIST" : "HIDDEN FROM THE LIST";
                             }
+                            else if (F.pact == 1 && F.prow >= 0 && F.prow < (int)roms.size())
+                            {
+                                note = Launcher::RomSaveFolderNext(roms[F.prow]); // (SAVE FOLDER: the next game folder)
+                                refresh(selected);
+                                if (selected < 0 && !games.empty()) selected = 0;
+                            }
                         }
                         else if (F.page == Launcher::SIDE_LAUNCHER) { if (Launcher::LookDo(F.prow, 1) == 2) { kbLayer = 0; kbBuild(); } } // (2: My Themes' keyboard)
                         else if (F.page == Launcher::SIDE_HUB)

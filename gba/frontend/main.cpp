@@ -44,6 +44,7 @@ bool IosHardwareKeyboard(); // (frontend/ios_orient.mm, in the same program)
 #ifdef GBAW_EMBEDDED
 #include "embed.h"
 #include "gba_glass.h" // (the pause menu as the DS games draw it; Fulldex's frontend folder)
+#include "game_folders.h" // (ONE FOLDER PER GAME)
 #include "controls.h"  // (KEYS AND BUTTONS: the DS games' bindings, Fulldex's frontend folder)
 #include "android_second_screen.h" // (TWO SCREENS: the companion on a dual-screen handheld's second display)
 #include "companion_tabs.h"
@@ -1700,7 +1701,8 @@ struct App
             return false;
         }
         // The save: saves/<game>.sav, or one put beside the ROM, copied in the first time.
-        const std::string save = saves + "/" + g.key + ".sav";
+        // (ONE FOLDER PER GAME: saves/<game>/save.sav, a save from before moved there first; game_folders.h.)
+        const std::string save = getenv("SSR_NO_GAME_FOLDERS") ? saves + "/" + g.key + ".sav" : GameFolders::Use(saves, g.key + ".sav", GameFolders::GbaFolderFor(saves, g.key, g.name, g.fileName));
         ExploredLoad(saves + "/" + g.key + ".explored");
         if (!Games::Exists(save) && Games::Exists(Games::SaveBeside(g)))
         {
@@ -5414,7 +5416,7 @@ struct App
         std::vector<uint8_t> wide, plain;
         std::string error;
         if (!Games::Prepare(o, wide, error, &plain, false)) { Toast(error); return; }
-        const std::string sv = saves + "/" + o.key + ".sav";
+        const std::string sv = getenv("SSR_NO_GAME_FOLDERS") ? saves + "/" + o.key + ".sav" : saves + "/" + GameFolders::GbaFolderFor(saves, o.key, o.name, o.fileName) + "/" + GameFolders::kSave;
         if (!Games::Exists(sv) && Games::Exists(Games::SaveBeside(o)))
         {
             std::vector<uint8_t> s;

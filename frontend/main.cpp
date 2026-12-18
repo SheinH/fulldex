@@ -2643,6 +2643,8 @@ int main(int argc, char** argv)
     {
         const size_t fwSlash = opt.save.find_last_of("/\\");
         Host::FirmwarePath = (fwSlash == std::string::npos ? std::string(".") : opt.save.substr(0, fwSlash)) + "/firmware.bin";
+        // (ONE FOLDER PER GAME: still one for all the games, in saves, not one in each game's folder.)
+        if (GameFolders::InFolder(opt.save)) Host::FirmwarePath = GameFolders::DirName(GameFolders::DirName(opt.save)) + "/firmware.bin";
     }
     auto nds = MakeConsole(rom, sav, opt.headless);
     if (!nds) return 1;
@@ -2894,6 +2896,8 @@ int main(int argc, char** argv)
 
     const size_t slash = opt.save.find_last_of("/\\");
     std::string dir = slash == std::string::npos ? "." : opt.save.substr(0, slash);
+    // (ONE FOLDER PER GAME: saves/<game>/save.sav; the folder made if it's new, the settings one up, in saves.)
+    if (GameFolders::InFolder(opt.save)) { FolderSet::MakeDirs(dir); FolderSet::MakeDirs(GameFolders::StatesOf(opt.save)); dir = GameFolders::DirName(dir); }
     if (opt.config.empty()) opt.config = dir + "/ssrecomp.cfg";
     if (!FolderSet::States().empty()) FolderSet::MakeDirs(FolderSet::States());
     const std::string quickState = FolderSet::StateOf(opt.save); // (FOLDERS: in the states folder, or beside the save)

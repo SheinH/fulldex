@@ -401,6 +401,7 @@ struct List
 // The cheats folder for a save: beside a folder called saves, otherwise in the save's own folder.
 inline std::string FolderFor(const std::string& save)
 {
+    if (GameFolders::InFolder(save)) return GameFolders::CheatsOf(save); // (ONE FOLDER PER GAME: its own cheats)
     if (!FolderSet::CheatsDir().empty()) return FolderSet::CheatsDir(); // (FOLDERS: a cheats folder of the player's own)
     const size_t slash = save.find_last_of("/\\");
     const std::string dir = slash == std::string::npos ? "." : save.substr(0, slash);

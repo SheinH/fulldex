@@ -1,4 +1,5 @@
 // Cloud saves (cloud_saves.h): which save wins, and the three places saves can be kept.
+#include "game_folders.h"
 #include "cloud_saves.h"
 #include "net_http.h"
 
@@ -118,7 +119,7 @@ static std::string BackUp(const std::string& savePath, const std::vector<uint8_t
     {
         char when[32];
         strftime(when, sizeof when, "%Y%m%d-%H%M%S", localtime(&now));
-        const fs::path out = dir / (p.stem().u8string() + "-" + when + ".sav");
+        const fs::path out = dir / (fs::u8path(GameFolders::FileKey(savePath)).stem().u8string() + "-" + when + ".sav");
         if (fs::exists(out, ec)) continue;
         std::string error;
         if (WriteAtomic(out.u8string(), data, error)) return out.u8string();
@@ -731,7 +732,8 @@ Sync::~Sync() {}
 
 const char* Sync::BackendName() const { return d->backend->Name(); }
 
-static std::string FileName(const std::string& savePath) { return fs::u8path(savePath).filename().u8string(); }
+// (A save's name in the cloud: a game folder's save.sav goes by its game's key, black2.sav or hack-<name>.sav, as before 2.0.)
+static std::string FileName(const std::string& savePath) { return GameFolders::FileKey(savePath); }
 
 Result Sync::BeforePlay(const std::string& savePath)
 {

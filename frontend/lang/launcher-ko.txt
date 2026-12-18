@@ -1006,3 +1006,6 @@ Open Shortcuts	단축어 열기
 Tap a row to change it, or drag its slider.	행을 탭해 바꾸거나 슬라이더를 끄세요.
 Tap Picture to choose one of your photos.	사진을 고르려면 이미지를 탭하세요.
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	코드를 복사하고 Google 페이지를 열었어요. 그곳에 코드를 붙여 넣고 Fulldex를 허용한 다음 돌아오세요.
+Save Folder	세이브 폴더
+No Other Game Folders	다른 게임 폴더가 없습니다
+Save Folder Changed	세이브 폴더를 바꿨습니다

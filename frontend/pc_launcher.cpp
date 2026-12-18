@@ -2161,6 +2161,14 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         reorderLibrary();
                         note = !ok ? "COULD NOT SAVE THE LIST" : was ? "BACK IN THE LIST" : "HIDDEN FROM THE LIST";
                     }
+                    else if (F.pact == (Launcher::CanChooseRomFolder() ? 2 : 1))
+                    {
+                        // (SAVE FOLDER: the next game folder, the list read again so the save is found there.)
+                        note = Launcher::RomSaveFolderNext(roms[F.prow]);
+                        games = FindGames(fo, artCache);
+                        Launcher::BuildRomList(games, fo.settings);
+                        reorderLibrary();
+                    }
                     else
                     {
                         std::string url = "file:///" + rom.substr(0, rom.find_last_of("/\\"));

@@ -1,4 +1,6 @@
 #pragma once
+#include "game_folders.h"
+#include <sys/stat.h>
 // The GBA games in the all-games list (launcher.h), from Pokemon GBA Widescreen built in
 // (embed.h, SSR_GBA): each as a Launcher::Game of the GBA section, with its box art.
 #ifdef SSR_GBA
@@ -81,6 +83,15 @@ inline void Add(const std::string& roms, const std::string& saves, std::vector<L
         g.saveName = l.key + ".sav";
         g.known = true; // (any GBA game plays: with widescreen when it is one of these)
         g.hasSave = l.hasSave;
+        // (ONE FOLDER PER GAME: saves/<game>/save.sav, its save from before moved there; game_folders.h.)
+        if (!getenv("SSR_NO_GAME_FOLDERS"))
+        {
+            const std::string folder = GameFolders::GbaFolderFor(saves, l.key, l.name, l.file); // (or the one chosen: SAVE FOLDER)
+            struct stat st;
+            if (stat((saves + "/" + g.saveName).c_str(), &st) == 0) GameFolders::Use(saves, g.saveName, folder);
+            g.saveName = folder + "/" + GameFolders::kSave;
+            g.hasSave = stat((saves + "/" + g.saveName).c_str(), &st) == 0;
+        }
         auto it = artCache.find(g.rom);
         if (it == artCache.end())
         {

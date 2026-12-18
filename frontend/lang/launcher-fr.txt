@@ -1006,3 +1006,6 @@ Open Shortcuts	Ouvrir Raccourcis
 Tap a row to change it, or drag its slider.	Touchez une ligne pour la modifier, ou faites glisser son curseur.
 Tap Picture to choose one of your photos.	Touchez Image pour choisir une de vos photos.
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Le code est copié et la page de Google est ouverte : collez-y le code, autorisez Fulldex, puis revenez.
+Save Folder	Dossier de sauvegarde
+No Other Game Folders	Aucun autre dossier de jeu
+Save Folder Changed	Dossier de sauvegarde changé
