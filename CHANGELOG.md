@@ -13,6 +13,7 @@
 - **GBA games: no more clicking in the sound at normal speed with REPEL PROMPT on** (#374, #296, #271). REPEL PROMPT checked your Repel every few frames by running a piece of the game between frames, which put a click in the sound each time (on phones, the Switch and Steam Deck above all). It now reads the steps left straight from the save in memory, so the sound is as clean as with the prompt off, and the prompt still opens when a Repel wears off.
 - **FireRed (first release) and Ultra Violet 1.22: Fly, PC Boxes and the bag's actions in the Companion** (PR #389 by MoWerr). They worked only with FireRed's later revision.
 - **Black 2 and White 2: the X menu is made for one screen** (PR #395 by Volcano08). On a single-screen layout the menu's buttons sit in the bottom right corner, at a sharp whole-pixel size, with a bar along the bottom whose ✕ closes it. Boundless Black 2's Definitive Edition also gets its Options screen on one screen, whole type icons and ability banners in battle, HP boxes that stay at the edges, and 3D cutscenes as one tall picture.
+- **DS games: STEADY fast forward keeps the music after a save state is loaded** (PR #394 by wedabestong). FullDex only noticed a song when the game started it, so after loading a state (or Resume on Start) the song already playing went unnoticed until the next one, and fast forward stretched the sped-up sound instead. FullDex now finds the song that is already playing.
 
 ## FullDex 1.9.3 (15 December 2026)
 
