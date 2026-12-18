@@ -27,6 +27,7 @@ class NativeTransitions(unittest.TestCase):
             self.assertEqual(source.read_text(), body)
 
     @unittest.skipUnless(shutil.which("c++"), "needs a host C++ compiler")
+    @unittest.skipUnless((ANDROID / "ntr_view.cpp").exists(), "the Android Gen 4 native kit (PR #358) is not in this branch")
     def test_native_transitions(self):
         view = (ANDROID / "ntr_view.cpp").read_text()
         masks = view[view.index("struct WipeRows"):view.index("struct Effects")]
