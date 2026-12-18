@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BattleWideTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("c++"), "C++ compiler required")
+    @unittest.skipUnless((ROOT / "tools/android/native/fdx_sdl").is_dir(), "BattleWide::GrabEngine and the SDL stand-in come with PR #358, not in this branch")
     def test_trainer_intro(self):
         with tempfile.TemporaryDirectory() as folder:
             exe = Path(folder) / "battlewide"
