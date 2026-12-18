@@ -4,14 +4,16 @@ import argparse
 p=argparse.ArgumentParser();p.add_argument('source',type=Path);p.add_argument('output',type=Path);a=p.parse_args()
 source=a.source.resolve();output=a.output.resolve()
 if source==output or source in output.parents:raise ValueError('Use an independent build-local output')
+written=set()
 def write(path,data):
  path.parent.mkdir(parents=True,exist_ok=True)
+ written.add(path.resolve())
  if not path.exists() or path.read_bytes()!=data:path.write_bytes(data)
 for name in ['CMakeLists.txt','LICENSE','frontend','tools','art','patches']:
  root=source/name
  if not root.exists():continue
  for f in ([root] if root.is_file() else root.rglob('*')):
-  if not f.is_file():continue
+  if not f.is_file() or f.suffix.lower()=='.orig':continue
   if f.suffix.lower() in ['.nds','.gba','.sav','.state','.st','.nef','.sbin']:raise ValueError('Unexpected game/test file in GBA source')
   write(output/f.relative_to(source),f.read_bytes())
 ui=(source/'frontend/ui.h').read_text(encoding='utf-8')
@@ -37,3 +39,5 @@ write(output/"frontend/touchlayout.h",host_editor.read_bytes())
 touch=(source/'frontend/touch.h').read_text(encoding='utf-8')
 touch=touch.replace('c.TextCentred(r.x + r.w / 2, r.y + (r.h - 7) / 2, label, 1, text);','if(UiLang::Tr(label)!=label)TouchLayout::DrawAction(c,r.x,r.x+r.w,r.y,r.h,label,1,text);else c.TextCentred(r.x + r.w / 2, r.y + (r.h - 7) / 2, label, 1, text);')
 write(output/'frontend/touch.h',touch.encode())
+for existing in output.rglob('*'):
+ if existing.is_file() and existing.resolve() not in written:existing.unlink()

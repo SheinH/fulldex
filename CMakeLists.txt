@@ -8,14 +8,9 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT DEFINED CMAKE_OSX_DEPLOYMENT
     endif()
 endif()
 project(ssrecomp LANGUAGES C CXX)
-# Reconfigure after source edits so the packaged binary build ID advances for hotfixes,
-# including incremental builds that do not explicitly invoke CMake first.
-file(GLOB_RECURSE SSR_BUILD_VERSION_INPUTS CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/frontend/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/frontend/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/frontend/*.mm" "${CMAKE_CURRENT_SOURCE_DIR}/runtime/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/melonDS/src/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/melonDS/src/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/melonDS/src/*.S")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SSR_BUILD_VERSION_INPUTS})
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/frontend/version.h")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/frontend/version.h")
+endif()
 
 set(SSR_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/gen" CACHE PATH "Generated game sources")
 
@@ -53,7 +48,15 @@ set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
 # (Android arm64 only: on x86_64, LTO left the thread-local variables needing __tls_get_addr, which
 # Android does not have, and the link failed.)
 if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
+    set(CMAKE_C_VISIBILITY_PRESET hidden)
+    set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+    set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
     set(ENABLE_LTO_RELEASE ON CACHE BOOL "" FORCE)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT SSR_IPO_SUPPORTED)
+    if(SSR_IPO_SUPPORTED)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+    endif()
 else()
     set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
 endif()
@@ -109,6 +112,7 @@ target_include_directories(gamecode PRIVATE melonDS/src runtime "${SSR_GENERATED
 # Generated code is huge and uniform; -O1 keeps build times reasonable.
 target_compile_options(gamecode PRIVATE -O1 -g0 -fno-exceptions -fno-rtti "$<$<COMPILE_LANGUAGE:CXX>:-fno-stack-protector>"
     "$<$<COMPILE_LANGUAGE:ASM>:-Wa,-I${SSR_GENERATED_DIR}>")
+set_target_properties(gamecode PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE FALSE)
 
 # RetroAchievements (frontend/achievements.cpp): RetroAchievements' own rcheevos library, as it
 # comes (frontend/thirdparty/rcheevos, MIT).
@@ -198,6 +202,14 @@ if(ANDROID)
     # the emulation thread's samples in a profile of fast forward on the Air X. Nothing here is
     # meant to be interposed on, so bind them at link time.)
     target_link_options(ssrecomp PRIVATE -Wl,-Bsymbolic-functions)
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        set(_ssr_android_exports "${CMAKE_CURRENT_BINARY_DIR}/libmain.map")
+        file(WRITE "${_ssr_android_exports}" "{\n    global:\n        SDL_main;\n    local:\n        *;\n};\n")
+        set_target_properties(ssrecomp PROPERTIES LINK_DEPENDS "${_ssr_android_exports}")
+        target_link_options(ssrecomp PRIVATE
+            "$<$<CONFIG:Release>:-Wl,--version-script=${_ssr_android_exports}>"
+            "$<$<CONFIG:Release>:-Wl,--icf=safe>")
+    endif()
     if(SSR_GPU3D)
         target_link_libraries(ssrecomp PRIVATE EGL GLESv3)
     endif()
@@ -460,8 +472,16 @@ if(SSR_GBA_DIR AND (SSR_PC_ALL_GAMES OR SSR_ALL_GAMES))
     if(NOT SSR_GBA_UI_RESULT EQUAL 0)
         message(FATAL_ERROR "Could not prepare the localised GBA interface")
     endif()
+    file(GLOB_RECURSE SSR_GBA_UI_INPUTS CONFIGURE_DEPENDS
+        "${SSR_GBA_DIR}/CMakeLists.txt"
+        "${SSR_GBA_DIR}/frontend/*.c"
+        "${SSR_GBA_DIR}/frontend/*.cpp"
+        "${SSR_GBA_DIR}/frontend/*.h"
+        "${SSR_GBA_DIR}/tools/*.py")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/tools/localisation/prepare_gba.py" "${CMAKE_CURRENT_SOURCE_DIR}/frontend/touchlayout.h" "${SSR_GBA_DIR}/frontend/ui.h" "${SSR_GBA_DIR}/frontend/main.cpp")
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/localisation/prepare_gba.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/frontend/touchlayout.h"
+        ${SSR_GBA_UI_INPUTS})
     add_subdirectory("${SSR_GBA_UI_SOURCE}" gbaw EXCLUDE_FROM_ALL)
     target_include_directories(gbawide PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/frontend")
     target_link_libraries(ssrecomp PRIVATE gbawide)
@@ -489,8 +509,20 @@ if(ANDROID)
     # (Black and White too, with eidos's host from the native DS kit, SSR_ANDROID_DS_KIT: the ios-native-ds-kit unpacked)
     set(SSR_ANDROID_DS_KIT "" CACHE PATH "The unpacked native DS kit (ios-native-ds-kit), empty for none")
     if(SSR_ANDROID_DS_KIT)
+        set(_ssr_saved_c_vis "${CMAKE_C_VISIBILITY_PRESET}")
+        set(_ssr_saved_cxx_vis "${CMAKE_CXX_VISIBILITY_PRESET}")
+        set(_ssr_saved_inl_vis "${CMAKE_VISIBILITY_INLINES_HIDDEN}")
+        set(_ssr_saved_ipo "${CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE}")
+        unset(CMAKE_C_VISIBILITY_PRESET)
+        unset(CMAKE_CXX_VISIBILITY_PRESET)
+        unset(CMAKE_VISIBILITY_INLINES_HIDDEN)
+        unset(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE)
         set(SSR_IOS_DS_FRONTEND "${CMAKE_CURRENT_SOURCE_DIR}/frontend" CACHE PATH "" FORCE)
         add_subdirectory("${SSR_ANDROID_DS_KIT}" "${CMAKE_BINARY_DIR}/android-native-ds")
+        set(CMAKE_C_VISIBILITY_PRESET "${_ssr_saved_c_vis}")
+        set(CMAKE_CXX_VISIBILITY_PRESET "${_ssr_saved_cxx_vis}")
+        set(CMAKE_VISIBILITY_INLINES_HIDDEN "${_ssr_saved_inl_vis}")
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE "${_ssr_saved_ipo}")
         target_compile_definitions(ssrecomp PRIVATE SSR_ANDROID_NATIVE_BW=1)
         target_link_libraries(ssrecomp PRIVATE eidos_ios)
     endif()
@@ -555,7 +587,13 @@ elseif(UNIX AND NOT ANDROID)
     target_link_libraries(ssrecomp PRIVATE ${CMAKE_DL_LIBS})
 endif()
 set(SSR_RA_VERSION "0.0.0")
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/CHANGELOG.md")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/frontend/version.h")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS frontend/version.h)
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/frontend/version.h" _ssr_ra_version REGEX "^#define FULLDEX_VERSION \"")
+    if(_ssr_ra_version)
+        string(REGEX REPLACE "^#define FULLDEX_VERSION \"([^\"]+)\".*" "\\1" SSR_RA_VERSION "${_ssr_ra_version}")
+    endif()
+elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/CHANGELOG.md")
     file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/CHANGELOG.md" _ssr_releases REGEX "^## v[0-9]")
     if(_ssr_releases)
         list(GET _ssr_releases 0 SSR_RA_VERSION)
