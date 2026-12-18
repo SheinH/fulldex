@@ -25,6 +25,9 @@
 - **Android: a home screen shortcut to a 3DS game** opens it instead of crashing.
 - **Export Save** says when the save is still empty, instead of exporting a blank file.
 - **The keypad's Enter works in the pause menu** (#398).
+- **HeartGold and SoulSilver: trainers, battles and menus look right again** (PRs #388 and #390 by tripplyons). Trainers stay whole as they walk in and send out their Pokemon, the native battle and evolution wipes are back, the PC menus and Yes/No questions show their cursor, choosing a move to forget keeps its fifth row in view, and the level-up gains and totals stay clear of the battle message.
+- **Faster DS and GBA play** (PRs #382 to #385 by tripplyons). The widescreen 2D and 3D drawing, the widescreen battle layout and the merged layout do less work each frame, the GBA player redraws its menus only when they change, the Companion finds item spots faster, and a few rare crashes from two threads touching the same data are gone.
+- **Android: a smaller, faster app on 64-bit phones** (PR #386 by tripplyons), still working on Android 9.
 
 ## FullDex 1.9.3 (15 December 2026)
 
