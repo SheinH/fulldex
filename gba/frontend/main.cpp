@@ -10,7 +10,11 @@
 // game's real pace on the graphics card, reporting how steadily the frames came), --data DIR
 // (the folder for roms, saves and settings).
 #include <sys/stat.h>
+#include <cerrno>
 #include <ctime>
+#if !defined(_WIN32) && !defined(__SWITCH__)
+#include <time.h>
+#endif
 #include <cctype>
 #include <mgba/flags.h>
 #include <mgba/core/config.h>
@@ -64,7 +68,7 @@
 #define STBI_NO_STDIO
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
-#include "third_party/stb_image.h"
+#include "thirdparty/stb_image.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -321,26 +325,91 @@ struct Settings
 {
     std::string path;
     std::map<std::string, std::string> values;
+    struct Hot
+    {
+        std::string widescreen, scaling;
+        bool hdFilter = false, colour = false, lcd = false;
+        bool showFps = false, ffMute = false, fastToggleBtn = false;
+        bool zoom = false, zoomText = false;
+        bool dayNight = false, follower = false, flightClouds = false;
+        bool runIndoors = false, autoState = false;
+        bool buttonsPositions = false, gbaStartIsStart = false;
+        bool repelPrompt = true, navOff = false;
+        bool itemPopups = true, levelCap = false, shinyAlert = true;
+        int volume = 100, ffSpeed = 4, wildEncounters = 100, shinyOdds = 0;
+        int expShare = 0;
+        int battleSpeed = 1, textSpeed = 1, bikeSpeed = 1, surfSpeed = 1;
+    };
+    Hot hot;
+    uint64_t gen = 0;
+    bool steamDeck = false;
+
+    static bool ReadSteamDeck()
+    {
+        const char* d = std::getenv("SteamDeck");
+        return d && !strcmp(d, "1");
+    }
+
+    Settings() : steamDeck(ReadSteamDeck()) { Refresh(); }
+
+    void Refresh()
+    {
+        hot.widescreen = Get("widescreen");
+        hot.scaling = Get("scaling");
+        hot.hdFilter = Get("hd_filter") == "1";
+        hot.colour = Get("colour") == "1";
+        hot.lcd = Get("lcd") == "1";
+        hot.showFps = Int("show_fps") != 0;
+        hot.ffMute = Get("ff_mute") == "1";
+        hot.fastToggleBtn = Get("fast_button") == "toggle";
+        hot.zoom = Get("zoom") == "1";
+        hot.zoomText = Get("zoom_text") == "1";
+        hot.dayNight = Get("day_night") == "1";
+        hot.follower = Get("follower") == "1";
+        hot.flightClouds = Get("flight_clouds") == "1";
+        hot.runIndoors = Get("run_indoors") == "1";
+        hot.autoState = Get("auto_state") == "1";
+        hot.buttonsPositions = Get("buttons") == "positions";
+        hot.gbaStartIsStart = Get("gba_start") == "start";
+        hot.repelPrompt = Get("repel_prompt") != "0";
+        hot.navOff = Get("nav_style") == "off";
+        hot.itemPopups = Get("item_popups") != "0";
+        hot.levelCap = Get("level_cap") == "1";
+        hot.shinyAlert = Get("shiny_alert") != "0";
+        hot.volume = Int("volume");
+        hot.ffSpeed = Int("ff_speed");
+        hot.wildEncounters = atoi(Get("wild_encounters").c_str());
+        hot.shinyOdds = atoi(Get("shiny_odds").c_str());
+        hot.expShare = atoi(Get("exp_share").c_str());
+        hot.battleSpeed = Int("battle_speed");
+        hot.textSpeed = Int("text_speed");
+        hot.bikeSpeed = Int("bike_speed");
+        hot.surfSpeed = Int("surf_speed");
+        gen++;
+    }
 
     void Load(const std::string& p)
     {
         path = p;
         values.clear();
         std::vector<uint8_t> data;
-        if (!Games::ReadFile(path, data, 1 << 20)) return;
-        std::string line;
-        data.push_back('\n');
-        for (uint8_t c : data)
+        if (Games::ReadFile(path, data, 1 << 20))
         {
-            if (c == '\n' || c == '\r')
+            std::string line;
+            data.push_back('\n');
+            for (uint8_t c : data)
             {
-                const size_t eq = line.find('=');
-                if (eq != std::string::npos) values[line.substr(0, eq)] = line.substr(eq + 1);
-                line.clear();
+                if (c == '\n' || c == '\r')
+                {
+                    const size_t eq = line.find('=');
+                    if (eq != std::string::npos) values[line.substr(0, eq)] = line.substr(eq + 1);
+                    line.clear();
+                }
+                else
+                    line += (char)c;
             }
-            else
-                line += (char)c;
         }
+        Refresh();
     }
     void Save() const
     {
@@ -362,6 +431,7 @@ struct Settings
             if (std::string(st.key) == to)
                 for (const auto& o : st.values) known |= o.first == v;
         if (known) values[to] = v;
+        Refresh();
         Save();
         if (known) ToHost(to);
     }
@@ -369,8 +439,7 @@ struct Settings
     {
         auto it = values.find(key);
         if (it != values.end()) return it->second;
-        const char* deck = std::getenv("SteamDeck");
-        if (!strcmp(key, "gba_start") && deck && !strcmp(deck, "1")) return "menu";
+        if (!strcmp(key, "gba_start") && steamDeck) return "menu";
         for (const Setting& s : SettingsList())
             if (!strcmp(s.key, key)) return s.def;
         if (!strcmp(key, "fullscreen")) return "1";
@@ -386,6 +455,7 @@ struct Settings
             if (s.values[j].first == v) i = (int)j;
         const int n = (int)s.values.size();
         values[s.key] = s.values[(i + d + n) % n].first;
+        Refresh();
         Save();
         ToHost(s.key);
     }
@@ -744,6 +814,12 @@ struct App
     SDL_Texture* hdTex = nullptr;     // HD FILTER: the picture redrawn by xBRZ, HdFactor times as big
     SDL_Texture* lcdTex = nullptr;    // LCD EFFECT: the grid, the size the picture is drawn at
     int lcdW = 0, lcdH = 0, lcdCols = 0, lcdRows = 0;
+    uint64_t videoGen = 1, zoomGen = 1, cableGen = 1;
+    uint64_t gameTexGen = 0, hdTexGen = 0, bigTexGen = 0, zoomTexGen = 0, zoomHdTexGen = 0, cableTexGen = 0;
+    int gameTexW = 0, gameTexH = 0, hdTexW = 0, hdTexH = 0;
+    int bigTexSrcW = 0, bigTexSrcH = 0, bigTexN = 0;
+    int zoomTexW = 0, zoomTexH = 0, zoomHdTexW = 0, zoomHdTexH = 0, zoomHdTexF = 0;
+    bool gameTexColour = false, hdTexColour = false, bigTexColour = false, zoomTexColour = false, zoomHdTexColour = false;
     std::vector<uint32_t> fxSrc, fxOut, colourLut;
     // Helpers for HD FILTER: xBRZ shares the picture out among the processor's cores by rows.
     struct Workers
@@ -814,6 +890,60 @@ struct App
     int glassTexW = 0, glassTexH = 0;
     int uiTexW = 0, uiTexH = 0;
     Canvas ui;
+    struct UiStateKey
+    {
+        int uiW = 0, uiH = 0;
+        int screen = -1;
+        bool paused = false;
+        bool hasCore = false;
+        bool touchUi = false;
+        bool padLast = false;
+        uint32_t touchHeld = 0;
+        bool fastToggle = false;
+        bool navOpen = false;
+        bool zoomOn = false;
+        uint64_t touchProfileGen = 0;
+        bool showFps = false;
+        int fpsShown = -1;
+        bool toastActive = false;
+        uint64_t toastGen = 0;
+        bool needFolder = false;
+        uint64_t listGen = 0;
+        int listSel = -1;
+        int settingsBack = -1;
+        int settingsSel = -1;
+        uint64_t setGen = 0;
+        int pausePage = -1;
+        int pauseSel = -1;
+        uint64_t pauseHash = 0;
+        bool operator==(const UiStateKey& o) const
+        {
+            return uiW == o.uiW && uiH == o.uiH && screen == o.screen && paused == o.paused &&
+                   hasCore == o.hasCore && touchUi == o.touchUi && padLast == o.padLast &&
+                   touchHeld == o.touchHeld && fastToggle == o.fastToggle && navOpen == o.navOpen &&
+                   zoomOn == o.zoomOn && touchProfileGen == o.touchProfileGen &&
+                   showFps == o.showFps && fpsShown == o.fpsShown &&
+                   toastActive == o.toastActive && toastGen == o.toastGen &&
+                   needFolder == o.needFolder && listGen == o.listGen && listSel == o.listSel &&
+                   settingsBack == o.settingsBack && settingsSel == o.settingsSel && setGen == o.setGen &&
+                   pausePage == o.pausePage && pauseSel == o.pauseSel && pauseHash == o.pauseHash;
+        }
+        bool operator!=(const UiStateKey& o) const { return !(*this == o); }
+    };
+    UiStateKey lastUiKey;
+    bool uiHasContent = false;
+    bool uiForceRedraw = true;
+    uint64_t touchProfileGen = 1, toastGen = 0, listGen = 1;
+    int touchLayoutW = 0, touchLayoutH = 0;
+    uint64_t touchLayoutProfGen = 0;
+    int settingsScroll = 0;
+    bool shortcutWas[3] = {};
+    int zframes = 0;
+    void ResetTexCaches()
+    {
+        gameTexGen = hdTexGen = bigTexGen = zoomTexGen = zoomHdTexGen = cableTexGen = 0;
+        uiForceRedraw = true;
+    }
     bool testMode = false;
     // Built into the all-in-one launcher (embed.h): no list of its own; QUIT GAME ends Run.
     bool embedded = false;
@@ -965,6 +1095,7 @@ struct App
     bool navRepelAvailable = false;
     SDL_Texture* navTex = nullptr;
     int navTexW = 0, navTexH = 0;
+    bool navLastOpen = false;
     std::vector<int> glassRow;
     int glassSel = -1;
     PausePage glassPage = P_ROOT;
@@ -1193,6 +1324,7 @@ struct App
     {
         toast = t;
         toastUntil = SDL_GetTicks() + ms;
+        toastGen++;
         fprintf(stderr, "%s\n", t.c_str());
     }
 
@@ -1244,6 +1376,7 @@ struct App
         Games::MakeDir(states);
         set.Load(data + "/settings.ini");
         touchProfile.Load(data + "/touch-layout-gba.cfg");
+        touchProfileGen++;
         listCache = saves + "/rom-list.txt";
     }
 
@@ -1261,6 +1394,7 @@ struct App
         set.Load(data + "/gba-settings.ini");
         set.TakeAlias("aspect", "widescreen");
         touchProfile.Load(data + "/touch-layout-gba.cfg");
+        touchProfileGen++;
         listCache = saves + "/gba-rom-list.txt";
     }
 
@@ -1335,6 +1469,7 @@ struct App
         const bool full = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
         SDL_SetWindowFullscreen(win, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
         set.values["fullscreen"] = full ? "0" : "1";
+        set.Refresh();
         set.Save();
 #endif
     }
@@ -1397,12 +1532,12 @@ struct App
         {
             // (Letting go drops what waited to be heard; the short device queue plays on.)
             ffAudio.Clear();
-            if (ff && set.Get("ff_mute") == "1") SDL_ClearQueuedAudio(audio);
+            if (ff && set.hot.ffMute) SDL_ClearQueuedAudio(audio);
             ffWas = ff;
         }
         // (FAST FORWARD SOUND off: silent also through a direction's quarter second at normal speed,
         // tapSlow. Heard there, every move through a menu played a burst of the game's sound.)
-        if ((ff || tapSlow) && set.Get("ff_mute") == "1") queue = false;
+        if ((ff || tapSlow) && set.hot.ffMute) queue = false;
         std::shared_ptr<const GbaFfMusic::Clip> clip;
         bool waitClip = false;
         if (ff && queue && ffMusic.Supported() && ffKey)
@@ -1421,7 +1556,7 @@ struct App
             if (ffPlayer.key != ffKey || ffPlayer.clip != clip)
                 ffPlayer.Begin(clip, ffKey, (size_t)((uint64_t)(SDL_GetTicks() - ffKeyAt) * (uint64_t)have.freq / 1000));
             n = (size_t)std::min(want, (int)(audioTmp.size() / 2));
-            ffPlayer.Fill(audioTmp.data(), (int)n, std::max(0, std::min(256, set.Int("volume") * 256 / 100)));
+            ffPlayer.Fill(audioTmp.data(), (int)n, std::max(0, std::min(256, set.hot.volume * 256 / 100)));
         }
         else if (waitClip || !queue)
         {
@@ -1524,10 +1659,6 @@ struct App
             mCoreConfigSetDefaultIntValue(&core->config, "sgb.borders", 0);
         }
         wideExtra = WantedExtra();
-        // (The game takes its width as it starts and keeps it: a state made from a game started at 4:3
-        // stays at 240 columns, centred, when resumed wide. The width it started with goes in the mark.)
-        // (A Game Boy game draws the same whatever the width: the renderer adds the columns.)
-        sessionMark = romMark + ":" + (gb ? std::string(gbWidePatched ? "w" : "0") : std::to_string(wideExtra));
         {
             int ow = 0, oh = 0;
             if (ren) SDL_GetRendererOutputSize(ren, &ow, &oh);
@@ -1549,6 +1680,11 @@ struct App
                         gbWidePatched = true;
                         fprintf(stderr, "[gb wide] %s-wide.ips applied\n", pn);
                     }
+        // (The game takes its width as it starts and keeps it: a state made from a game started at 4:3
+        // stays at 240 columns, centred, when resumed wide. The width it started with goes in the mark.)
+        // (A Game Boy game draws the same whatever the width: the renderer adds the columns, and its
+        // widescreen IPS patch must be decided before recording the mark.)
+        sessionMark = romMark + ":" + (gb ? std::string(gbWidePatched ? "w" : "0") : std::to_string(wideExtra));
         struct VFile* vf = VFileMemChunk(rom.data(), rom.size());
         if (!vf || !core->loadROM(core, vf))
         {
@@ -1660,6 +1796,15 @@ struct App
         camera.level = 0;
         zoomShown = false;
         zoomAsk = 0;
+        videoGen++;
+        zoomGen++;
+        cableGen++;
+        ResetTexCaches();
+        shortcutWas[0] = shortcutWas[1] = shortcutWas[2] = false;
+        zframes = 0;
+#ifdef GBAW_EMBEDDED
+        navLastOpen = false;
+#endif
         fprintf(stderr, "[gba] zoom: %s\n", pkWide ? "this game is known" : "off for this game");
         game = g;
         screen = PLAY;
@@ -1723,8 +1868,11 @@ struct App
         cable.Stop(); // (LINK CABLE: the second game's save written too)
         if (gbWide.g2 || gbWide.g1) fprintf(stderr, "[gb wide] frames with the map either side: %u, without: %u\n", gbWide.framesOn, gbWide.framesOff);
         gbWide.Detach();
+        pk_wide_extras_reset();
+        pk_wide_reset();
         core->deinit(core); // (writes the save)
         core = nullptr;
+        ResetTexCaches();
         if (embedded)
         {
             quit = true; // (back to the launcher's list)
@@ -1768,12 +1916,26 @@ struct App
         for (auto& kv : artTex)
             if (kv.second) SDL_DestroyTexture(kv.second);
         artTex.clear();
-        for (SDL_Texture** t : { &uiTex, &glassTex, &bigTex, &gameTex, &hdTex, &lcdTex, &zoomTex, &zoomHdTex })
+        for (SDL_Texture** t : { &uiTex, &glassTex, &bigTex, &gameTex, &hdTex, &lcdTex, &zoomTex, &zoomHdTex, &cableTex })
             if (*t)
             {
                 SDL_DestroyTexture(*t);
                 *t = nullptr;
             }
+#ifdef GBAW_EMBEDDED
+        if (navTex)
+        {
+            SDL_DestroyTexture(navTex);
+            navTex = nullptr;
+        }
+        navTexW = navTexH = 0;
+        navLastOpen = false;
+#endif
+        uiTexW = uiTexH = glassTexW = glassTexH = bigW = bigH = zoomHdW = zoomHdH = 0;
+        lcdW = lcdH = lcdCols = lcdRows = 0;
+        settingsScroll = 0;
+        shortcutWas[0] = shortcutWas[1] = shortcutWas[2] = false;
+        ResetTexCaches();
         if (ren) SDL_DestroyRenderer(ren);
         if (win) SDL_DestroyWindow(win);
         ren = nullptr;
@@ -1789,7 +1951,7 @@ struct App
 #if defined(__SWITCH__)
         return true;
 #else
-        return set.Get("buttons") != "positions";
+        return !set.hot.buttonsPositions;
 #endif
     }
 
@@ -1872,6 +2034,7 @@ struct App
         }
         const bool ok = mCoreLoadStateNamed(core, vf, SAVESTATE_RTC);
         vf->close(vf);
+        if (ok) { videoGen++; zoomGen++; }
         if (ok && ZoomOn()) { camera.Reset(); pk_wide_jump(core, frame240.data()); zoomShown = false; }
         if (ok) { narrowCheckUntil = gameFrames + 600; bothBlackFrames = 0; }
         // (SHINY ODDS rolls again for a wild Pokemon the state already holds: a hunt by loading a state
@@ -2019,6 +2182,8 @@ struct App
         }
         shiny.Reset();
         camera.Reset();
+        videoGen++;
+        zoomGen++;
         if (ZoomOn()) { pk_wide_jump(core, frame240.data()); zoomShown = false; }
 #ifdef GBAW_CHEATS
         cheats.Reset();
@@ -2034,7 +2199,7 @@ struct App
     {
         if (gb) return GbWantedExtra();
         if (noPatch) return 0; // (no patch: the game draws its own 240; EXPAND, if any, fills the sides)
-        const std::string w = set.Get("widescreen");
+        const std::string& w = set.hot.widescreen;
         double aspect;
         if (w == "off" || w == "3:2" || w == "4:3") return 0;
         if (w == "auto")
@@ -2056,7 +2221,7 @@ struct App
     int GbWantedExtra() const
     {
         if (!GbWide::PatchFor(gbCart)) return 0;
-        const std::string w = set.Get("widescreen");
+        const std::string& w = set.hot.widescreen;
         if (w == "off" || w == "3:2" || w == "4:3") return 0;
         double aspect = 16.0 / 9;
         if (w == "auto")
@@ -2125,7 +2290,7 @@ struct App
             const Uint32 now = SDL_GetTicks();
             const bool stAlone = (st && !sel && !comboOn && now - plusAt >= 150) || (int32_t)(plusPulse - now) > 0;
             const bool selAlone = (sel && !st && !comboOn && now - minusAt >= 150) || (int32_t)(minusPulse - now) > 0;
-            if (set.Get("gba_start") == "start")
+            if (set.hot.gbaStartIsStart)
             {
                 if (stAlone) on(K_START);
                 if (selAlone) on(K_SELECT);
@@ -2160,7 +2325,7 @@ struct App
     }
     bool FastForward() const
     {
-        return fastButton.Requested(set.Get("fast_button") == "toggle", FastDown(), fastToggle);
+        return fastButton.Requested(set.hot.fastToggleBtn, FastDown(), fastToggle);
     }
 
     // Runs one GBA frame, with sound if `sound`.
@@ -2168,28 +2333,59 @@ struct App
     // picture the widescreen patch draws (whose own pixels are laid over the middle); a frame not shown only notes
     // the game's memory for the next.
     double zoomCost = 0, zoomCostMax = 0, zoomDrawCost = 0;   // ms in pk_wide_view and DrawZoom (test log)
+    bool ZoomIdleAt1x(bool flying) const
+    {
+        return camera.level == 0 && std::fabs(camera.stickX) < 0.2f && std::fabs(camera.stickY) < 0.2f &&
+               camera.Plain() && !SceneWanted() && !flying && !expandOnly && zoomAsk == 0;
+    }
+    void ZoomSkipFinalHidden()
+    {
+        const bool flying = FlightView();
+        if (!ZoomOn() && !flying)
+        {
+            if (pkWide && !SceneWanted()) pk_wide_lines(0);
+            return;
+        }
+        sceneFresh = false;
+        if (ZoomIdleAt1x(flying))
+        {
+            pk_wide_lines(0);
+            return;
+        }
+        pk_wide_lines(1);
+        pk_wide_skip(core, frame240.data());
+    }
     void ZoomFrame(bool shown)
     {
         zoomShown = false;
         // (FREE FLIGHT: drawn through WIDE's view at any zoom, 1x too, as PokeDaisy's EXPAND does: its smooth camera moves
         // the map evenly, where the game steps it a tile at a time.)
         const bool flying = FlightView();
-        if (!ZoomOn() && !flying) return;
+        if (!ZoomOn() && !flying)
+        {
+            if (pkWide && !SceneWanted()) pk_wide_lines(0);
+            return;
+        }
         if (!shown)
         {
-            // (Hidden fast-forward frame: keep WIDE's RAM history without copying pixels or stepping the camera.)
+            // (Hidden fast-forward frame: keep WIDE's RAM history without copying pixels or stepping the camera,
+            // and skip snapshots altogether while WIDE is idle at 1x.)
             sceneFresh = false;
+            if (ZoomIdleAt1x(flying))
+            {
+                pk_wide_lines(0);
+                return;
+            }
+            pk_wide_lines(1);
             pk_wide_skip(core, frame240.data());
             return;
         }
         const int e = std::max(0, wideExtra);
-        for (int y = 0; y < GbaH; y++)
-            memcpy(frame240.data() + (size_t)y * GbaW, video.data() + (size_t)y * MaxW + e, GbaW * 4);
         int ow = 0, oh = 0;
         if (ren) SDL_GetRendererOutputSize(ren, &ow, &oh);
         camera.viewW = ow;
         camera.viewH = oh;
-        camera.zoomOnText = set.Get("zoom_text") == "1";
+        camera.zoomOnText = set.hot.zoomText;
         const int dirs = pads.Dirs();
         camera.walking = !paused && ((GameKeys() & 0xF0) != 0 || dirs);
         float sx = pads.Axis(SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f, sy = pads.Axis(SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
@@ -2209,7 +2405,6 @@ struct App
         const bool inside = w.valid && w.x >= -e && w.y >= 0 && w.x + w.w <= GbaW + e && w.y + w.h <= GbaH;
         // (Tests: GBAW_ZOOM_LOG=file, the camera every 30 frames.)
         static FILE* zlog = getenv("GBAW_ZOOM_LOG") ? fopen(getenv("GBAW_ZOOM_LOG"), "w") : nullptr;
-        static int zframes = 0;
         if (zlog && ++zframes % 30 == 0)
         {
             fprintf(zlog, "frame %d scene %d score %d level %d view %dx%d win %d,%d %dx%d scale %.3f plain %d inside %d extra %d shown %d"
@@ -2228,10 +2423,14 @@ struct App
         // (EXPAND, expandOnly: no patch draws the sides, so the plain 1x view is WIDE's too.)
         if (!shown || !w.valid || (idle && camera.Plain() && !SceneWanted() && !flying && !expandOnly && zoomAsk == 0))
         {
+            pk_wide_lines(0);
             sceneFresh = false;
             pk_wide_skip(core, frame240.data());
             return;
         }
+        pk_wide_lines(1);
+        for (int y = 0; y < GbaH; y++)
+            memcpy(frame240.data() + (size_t)y * GbaW, video.data() + (size_t)y * MaxW + e, GbaW * 4);
         if (zoomAsk > 0 && --zoomAsk == 0) ZoomCycle();   // (the scene from the frame before this one: fresh)
         sceneFresh = true;
         if (((camera.Plain() && !expandOnly) || inside) && !flying)
@@ -2251,6 +2450,7 @@ struct App
             pk_flight_draw_wide(zoomBuf.data(), v.w, v.h, v.x, v.y);   // (its clouds over the whole picture)
             zoomWin = w;
             zoomShown = true;
+            zoomGen++;
             return;
         }
         // The widescreen patch's own picture where the window covers it: the game's real pixels, its sides included,
@@ -2263,11 +2463,12 @@ struct App
                 memcpy(zoomBuf.data() + (size_t)(y - w.y) * w.w + (x0 - w.x), video.data() + (size_t)y * MaxW + x0 + e, (size_t)(x1 - x0) * 4);
         zoomWin = w;
         zoomShown = true;
+        zoomGen++;
     }
 
     bool FlightView() const { return flightRec && pkWide && pk_flight_state() != PK_FLIGHT_IDLE; }
     // ZOOM AND LOOK AROUND on, for a game WIDE knows.
-    bool ZoomOn() const { return pkWide && (set.Get("zoom") == "1" || expandOnly); }
+    bool ZoomOn() const { return pkWide && (set.hot.zoom || expandOnly); }
 
     // ZOOM: the next step out (back to 1x after the last), said in a toast.
     void ZoomCycle()
@@ -2282,6 +2483,7 @@ struct App
         // Monomyth bugs battles and loading scenes").)
         if (camera.level == 0 && !sceneFresh)
         {
+            pk_wide_lines(1);
             zoomAsk = 2;
             return;
         }
@@ -2296,14 +2498,14 @@ struct App
         Toast(l == 0 ? "ZOOM 1X" : t, 1200);
     }
 
-    void RunFrame(bool sound, bool ff = false, bool shown = true)
+    void RunFrame(bool sound, bool ff = false, bool shown = true, bool skipWide = false)
     {
         gbWide.frame++;
         const int e = WantedExtra();
         if (e != wideExtra)
         {
             // (In game.log: how wide the picture is asked to be, and why, for reports like #303.)
-            fprintf(stderr, "[gba] wide columns each side: %d (was %d; ASPECT RATIO %s, patch %s)\n", e, wideExtra, set.Get("widescreen").c_str(), noPatch ? "none" : "on");
+            fprintf(stderr, "[gba] wide columns each side: %d (was %d; ASPECT RATIO %s, patch %s)\n", e, wideExtra, set.hot.widescreen.c_str(), noPatch ? "none" : "on");
             wideExtra = e;
             mCoreConfigSetIntValue(&core->config, gb ? "gb.wideExtra" : "gba.wideExtra", wideExtra);
             core->reloadConfigOption(core, gb ? "gb.wideExtra" : "gba.wideExtra", nullptr);
@@ -2319,7 +2521,7 @@ struct App
             keys = 0;
         }
         core->setKeys(core, keys);
-        if (gpField && !paused) gpState = pk_field_state(core, set.Get("run_indoors") == "1", WildKeep());
+        if (gpField && !paused) gpState = pk_field_state(core, set.hot.runIndoors, WildKeep());
         if (!paused) ShinyFrame();
         if (!paused) ExpShareFrame();
         if (!paused) ShinyAlertFrame();
@@ -2341,7 +2543,12 @@ struct App
                 }
                 if ((long long)gameFrames == sw) cable.controlP2 = !cable.controlP2;
             }
-        if (cable.on) cable.RunFrame(keys); // (LINK CABLE: the second game beside it, the keys to the one being played)
+        if (cable.on)
+        {
+            cable.RunFrame(keys); // (LINK CABLE: the second game beside it, the keys to the one being played)
+            videoGen++;
+            cableGen++;
+        }
         else
         {
             // (Hidden fast-forward frames are immediately overwritten before Draw: skip PPU scanlines
@@ -2354,6 +2561,7 @@ struct App
                     ((struct GB*)core->board)->video.frameskipCounter = shown ? 0 : 1;
             }
             core->runFrame(core);
+            if (shown) videoGen++;
         }
         fly.FrameEnded();
         if (!paused) { FlyFrame(); TmFrame(); }
@@ -2368,12 +2576,12 @@ struct App
         if (raReady && ra->frame) ra->frame(ra->ud);
 #endif
         if (touchTapFrames > 0 && --touchTapFrames == 0) touchTap = 0;
-        ZoomFrame(shown);
+        if (!skipWide) ZoomFrame(shown);
         if (ffMusic.Supported())
         {
             const uint32_t k = GbaFfMusic::CurrentKey(core);
             if (k != ffKey) { ffKey = k; ffKeyAt = SDL_GetTicks(); }
-            if (k && set.Get("ff_mute") == "0") ffMusic.Request(k);
+            if (k && !set.hot.ffMute) ffMusic.Request(k);
         }
         Sound(sound, ff);
         fpsFrames++;
@@ -2390,6 +2598,7 @@ struct App
     {
         games = Games::Scan(roms, saves, listCache);
         listSel = std::max(0, std::min(listSel, (int)games.size() - 1));
+        listGen++;
     }
 
     // The pause menu's rows for the page that is open (the root, or RetroAchievements' pages).
@@ -2928,8 +3137,7 @@ struct App
     void ExpShareFrame()
     {
         if (!gpExp.sentPokes || !GameplayOffered("exp_share")) return;
-        const std::string mode = set.Get("exp_share");
-        if (mode != "1" && mode != "2") return;
+        if (set.hot.expShare != 1 && set.hot.expShare != 2) return;
         uint8_t mask = 0;
         for (int i = 0; i < 6; i++)
         {
@@ -2951,7 +3159,7 @@ struct App
     void ItemPopupFrame()
     {
         if (!compConfig || !core || ++itemPopupTick % 30) return;
-        if (set.Get("item_popups") == "0") { itemSeenOk = false; return; }
+        if (!set.hot.itemPopups) { itemSeenOk = false; return; }
         const GbaCompanion::Snapshot s = GbaCompanion::Take(*compConfig, [&](uint32_t at, uint32_t n, uint8_t* out) {
             const bool ram = (at >= 0x02000000u && at + n <= 0x02040000u) || (at >= 0x03000000u && at + n <= 0x03008000u) ||
                              (at >= 0x08000000u && at + n <= 0x08000000u + dexRom.size());
@@ -3013,7 +3221,7 @@ struct App
     {
         if (gpCap.empty() || ++gpCapTick % 60) return;
         int want = 0;
-        if (set.Get("level_cap") == "1" && GameplayOffered("level_cap"))
+        if (set.hot.levelCap && GameplayOffered("level_cap"))
         {
             const int b = Badges();
             if (b >= 0) want = CapLevels()[std::min(b, 8)];
@@ -3028,7 +3236,7 @@ struct App
     void ShinyAlertFrame()
     {
         const uint32_t enemy = EnemyParty();
-        if (!enemy || set.Get("shiny_alert") == "0") return;
+        if (!enemy || !set.hot.shinyAlert) return;
         if (!(core->busRead8(core, compConfig->gMain + compConfig->inBattleOff) & 2)) { shinyAlerted = false; shinyAlertPid = 0; return; }
         if (shinyAlerted) return;
         const uint32_t pid = core->busRead32(core, enemy), ot = core->busRead32(core, enemy + 4);
@@ -3043,7 +3251,7 @@ struct App
     }
     void ShinyFrame()
     {
-        const int odds = atoi(set.Get("shiny_odds").c_str());
+        const int odds = set.hot.shinyOdds;
         const uint32_t enemy = EnemyParty();
         if (!enemy || odds <= 0 || odds >= 8192) return;
         shiny.Tick(odds, enemy, compConfig->saveBlock2, compConfig->staticSaveBlocks, compConfig->gMain + compConfig->inBattleOff,
@@ -3054,9 +3262,11 @@ struct App
     int SceneSpeed() const
     {
         if (!gpField || !(gpState & PK_FIELD_KNOWN)) return 1;
-        const char* key = (gpState & PK_FIELD_BATTLE) ? "battle_speed" : (gpState & (PK_FIELD_TEXT | PK_FIELD_WINDOW)) ? "text_speed"
-            : (gpState & PK_FIELD_BIKE) ? "bike_speed" : (gpState & PK_FIELD_SURF) ? "surf_speed" : nullptr;
-        return key ? std::max(1, std::min(4, set.Int(key))) : 1;
+        const int sp = (gpState & PK_FIELD_BATTLE) ? set.hot.battleSpeed
+            : (gpState & (PK_FIELD_TEXT | PK_FIELD_WINDOW)) ? set.hot.textSpeed
+            : (gpState & PK_FIELD_BIKE) ? set.hot.bikeSpeed
+            : (gpState & PK_FIELD_SURF) ? set.hot.surfSpeed : 1;
+        return std::max(1, std::min(4, sp));
     }
     // DAY AND NIGHT: the tint for the hour (red, green, blue of 256), between the day's keys.
     static void DayNightAt(float hour, int out[3])
@@ -3069,13 +3279,14 @@ struct App
         const float t = (hour - keys[i].h) / (keys[i + 1].h - keys[i].h);
         for (int c = 0; c < 3; c++) out[c] = (int)(keys[i].c[c] + (keys[i + 1].c[c] - keys[i].c[c]) * std::max(0.0f, std::min(1.0f, t)));
     }
-    bool DayNightOn() const { return set.Get("day_night") == "1" && pkWide && gpField; }
-    bool FollowerOn() const { return set.Get("follower") == "1" && pkWide && gpField && compConfig; }
+    bool DayNightOn() const { return set.hot.dayNight && pkWide && gpField; }
+    bool FollowerOn() const { return set.hot.follower && pkWide && gpField && compConfig; }
     // (WIDE's scene, for DAY AND NIGHT and the FOLLOWER: zoom notes it; without zoom a one-pixel view each frame shown.)
     bool SceneWanted() const { return DayNightOn() || FollowerOn() || FogWanted(); }
     void SceneFrame()
     {
         if (ZoomOn() || !SceneWanted() || zoomShown) return;
+        pk_wide_lines(1);
         const int e = std::max(0, wideExtra);
         for (int y = 0; y < GbaH; y++) memcpy(frame240.data() + (size_t)y * GbaW, video.data() + (size_t)y * MaxW + e, GbaW * 4);
         uint32_t px = 0;
@@ -3248,8 +3459,9 @@ struct App
     // The clouds: drawn into the picture after each frame while flying (and taken out again before the next, where
     // the renderer left a line as it was), over every 8 px cell whose map isn't explored, soft at the edges.
     std::vector<uint32_t> fogBefore, fogAfter;
+    std::vector<float> fogMask, fogTmp;
     bool fogDrawn = false;
-    bool FogWanted() const { return flightRec && set.Get("flight_clouds") == "1" && pk_flight_state() != PK_FLIGHT_IDLE; }
+    bool FogWanted() const { return flightRec && set.hot.flightClouds && pk_flight_state() != PK_FLIGHT_IDLE; }
     void FogUndo()
     {
         if (!fogDrawn) return;
@@ -3257,17 +3469,37 @@ struct App
         for (size_t i = 0; i < fogAfter.size(); i++)
             if (video[i] == fogAfter[i]) video[i] = fogBefore[i];
     }
+    static const float* FogNoiseLut()
+    {
+        static float lut[256 * 256];
+        static bool ready = false;
+        if (!ready)
+        {
+            auto h = [](int a, int b, uint32_t seed) {
+                uint32_t v = (uint32_t)a * 374761393u + (uint32_t)b * 668265263u + seed;
+                v = (v ^ (v >> 13)) * 1274126177u;
+                return (float)((v ^ (v >> 16)) & 1023) / 1023.0f;
+            };
+            auto vn = [&](int px, int py, int sc, uint32_t seed) {
+                const int cells = 256 / sc;
+                const int gx = px / sc, gy = py / sc;
+                const int gx1 = (gx + 1) % cells, gy1 = (gy + 1) % cells;
+                const float fx = (float)(px - gx * sc) / (float)sc, fy = (float)(py - gy * sc) / (float)sc;
+                const float sx = fx * fx * (3.0f - 2.0f * fx), sy = fy * fy * (3.0f - 2.0f * fy);
+                const float a = h(gx, gy, seed), b = h(gx1, gy, seed), c = h(gx, gy1, seed), d = h(gx1, gy1, seed);
+                return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+            };
+            for (int y = 0; y < 256; y++)
+                for (int x = 0; x < 256; x++)
+                    lut[(size_t)y * 256 + x] = 0.55f * vn(x, y, 32, 0u) + 0.30f * vn(x, y, 16, 1013904223u) + 0.15f * vn(x, y, 8, 2246822519u);
+            ready = true;
+        }
+        return lut;
+    }
     static float FogNoise(int x, int y)
     {
-        auto h = [](int a, int b) { uint32_t v = (uint32_t)a * 374761393u + (uint32_t)b * 668265263u; v = (v ^ (v >> 13)) * 1274126177u; return (float)((v ^ (v >> 16)) & 1023) / 1023.0f; };
-        auto vn = [&](int px, int py, int sc) {
-            const int gx = (px >= 0 ? px : px - sc + 1) / sc, gy = (py >= 0 ? py : py - sc + 1) / sc;
-            const float fx = (float)(px - gx * sc) / sc, fy = (float)(py - gy * sc) / sc;
-            const float sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-            const float a = h(gx, gy), b = h(gx + 1, gy), c = h(gx, gy + 1), d = h(gx + 1, gy + 1);
-            return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
-        };
-        return 0.55f * vn(x, y, 40) + 0.3f * vn(x + 1000, y + 500, 17) + 0.15f * vn(x - 300, y + 900, 7);
+        const float* lut = FogNoiseLut();
+        return lut[((size_t)(y & 255) << 8) | (size_t)(x & 255)];
     }
     void FogFrame()
     {
@@ -3290,34 +3522,48 @@ struct App
         // The cells' marks: 1 = a map not yet explored, every 8 px from 40 px left of and above the picture (so the
         // blur below reaches in from past its edges).
         const int M = 40, cw = (W + 2 * M) / 8 + 1, ch = (Hh + 2 * M) / 8 + 1;
-        std::vector<float> m((size_t)cw * ch, 0.0f), t((size_t)cw * ch);
+        const size_t nCells = (size_t)cw * ch;
+        fogMask.assign(nCells, 0.0f);
+        fogTmp.resize(nCells);
         bool any = false;
         for (int j = 0; j < ch; j++)
             for (int i = 0; i < cw; i++)
             {
                 int g, n;
                 const int sx = ox - M + 4 + i * 8, sy = oy - M + 4 + j * 8;
-                if (pk_wide_map_at(sx, sy, &g, &n) && !Explored(g, n)) { m[(size_t)j * cw + i] = 1.0f; any = true; }
+                if (pk_wide_map_at(sx, sy, &g, &n) && !Explored(g, n)) { fogMask[(size_t)j * cw + i] = 1.0f; any = true; }
             }
         if (!any) return;
-        // (Blurred four times over 3 x 3 cells: the edge a soft slope about 32 px wide.)
+        // (Blurred four times over 3 x 3 cells using separable H+V 3-tap passes: identical edge slope, far less work.)
+        constexpr float inv3 = 1.0f / 3.0f;
         for (int pass = 0; pass < 4; pass++)
         {
             for (int j = 0; j < ch; j++)
-                for (int i = 0; i < cw; i++)
+            {
+                const float* srcRow = fogMask.data() + (size_t)j * cw;
+                float* dstRow = fogTmp.data() + (size_t)j * cw;
+                if (cw == 1)
                 {
-                    float sum = 0; int cnt = 0;
-                    for (int dj = -1; dj <= 1; dj++)
-                        for (int di = -1; di <= 1; di++)
-                        {
-                            const int jj = std::min(ch - 1, std::max(0, j + dj)), ii = std::min(cw - 1, std::max(0, i + di));
-                            sum += m[(size_t)jj * cw + ii]; cnt++;
-                        }
-                    t[(size_t)j * cw + i] = sum / cnt;
+                    dstRow[0] = srcRow[0];
+                    continue;
                 }
-            m.swap(t);
+                dstRow[0] = (srcRow[0] + srcRow[0] + srcRow[1]) * inv3;
+                for (int i = 1; i < cw - 1; i++)
+                    dstRow[i] = (srcRow[i - 1] + srcRow[i] + srcRow[i + 1]) * inv3;
+                dstRow[cw - 1] = (srcRow[cw - 2] + srcRow[cw - 1] + srcRow[cw - 1]) * inv3;
+            }
+            for (int j = 0; j < ch; j++)
+            {
+                const float* r0 = fogTmp.data() + (size_t)(j > 0 ? j - 1 : 0) * cw;
+                const float* r1 = fogTmp.data() + (size_t)j * cw;
+                const float* r2 = fogTmp.data() + (size_t)(j + 1 < ch ? j + 1 : ch - 1) * cw;
+                float* dstRow = fogMask.data() + (size_t)j * cw;
+                for (int i = 0; i < cw; i++)
+                    dstRow[i] = (r0[i] + r1[i] + r2[i]) * inv3;
+            }
         }
         if (undo) fogBefore.assign(video.begin(), video.end());
+        const float* const noiseLut = FogNoiseLut();
         auto smooth = [](float a, float b, float v) { v = std::min(1.0f, std::max(0.0f, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
         for (int y = 0; y < Hh; y++)
             for (int x = 0; x < W; x++)
@@ -3325,16 +3571,17 @@ struct App
                 const float fx = (x + M - 4) / 8.0f, fy = (y + M - 4) / 8.0f;
                 const int ix = std::min(cw - 2, (int)fx), iy = std::min(ch - 2, (int)fy);
                 const float tx = fx - ix, ty = fy - iy;
-                const float a = m[(size_t)iy * cw + ix], b = m[(size_t)iy * cw + ix + 1], c = m[(size_t)(iy + 1) * cw + ix], d = m[(size_t)(iy + 1) * cw + ix + 1];
+                const float a = fogMask[(size_t)iy * cw + ix], b = fogMask[(size_t)iy * cw + ix + 1], c = fogMask[(size_t)(iy + 1) * cw + ix], d = fogMask[(size_t)(iy + 1) * cw + ix + 1];
                 const float k = (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
                 if (k <= 0.02f) continue;
                 // (Billows: the slope pushed in and out by the noise, so the edge is a row of puffs; anchored to the map.)
                 const int wx = camX + ox + x, wy = camY + oy + y;
-                const float nz = FogNoise(wx, wy);
+                const float nz = noiseLut[((size_t)(wy & 255) << 8) | (size_t)(wx & 255)];
                 const float alpha = 0.97f * smooth(0.28f, 0.52f, k + (nz - 0.5f) * 1.05f);
                 if (alpha <= 0.01f) continue;
                 // (Light from the top left: brighter where the noise rises that way, a cool grey in the hollows.)
-                const float lit = std::min(1.04f, std::max(0.88f, 0.97f + (nz - FogNoise(wx + 3, wy + 4)) * 1.2f));
+                const float nz2 = noiseLut[((size_t)((wy + 4) & 255) << 8) | (size_t)((wx + 3) & 255)];
+                const float lit = std::min(1.04f, std::max(0.88f, 0.97f + (nz - nz2) * 1.2f));
                 const float cr = std::min(255.0f, 236 * lit), cg = std::min(255.0f, 241 * lit), cb = std::min(255.0f, 250 * lit);
                 uint32_t& p = buf[(size_t)y * stride + x];
                 const float r = (p & 0xFF) * (1 - alpha) + cr * alpha, gg = ((p >> 8) & 0xFF) * (1 - alpha) + cg * alpha, bb = ((p >> 16) & 0xFF) * (1 - alpha) + cb * alpha;
@@ -3344,7 +3591,9 @@ struct App
         {
             fogAfter.assign(video.begin(), video.end());
             fogDrawn = true;
+            videoGen++;
         }
+        else zoomGen++;
     }
     // FLY ON a legendary: Emerald's, FireRed's and LeafGreen's own object sprites (FireRed and LeafGreen: the three birds,
     // Navel Rock's Lugia and Ho-Oh, Birth Island's Deoxys); Emerald's (the ones its story shows: Southern Island's Latias and Latios,
@@ -4381,7 +4630,7 @@ struct App
             }
         if (changed || (tinted && ++tintFrames % 60 == 0)) pk_tint_set(core, tintSent[0], tintSent[1], tintSent[2]);
     }
-    int WildKeep() const { return gpWild ? std::max(0, std::min(100, atoi(set.Get("wild_encounters").c_str()))) : 100; }
+    int WildKeep() const { return gpWild ? std::max(0, std::min(100, set.hot.wildEncounters)) : 100; }
     // INSTANT TEXT and REUSABLE TMS into the running game, or the ROM's own bytes back.
     void ApplyGameplay()
     {
@@ -4506,6 +4755,7 @@ struct App
         if (in.accept && pause.items[i].label == "TOUCH CONTROLS")
         {
             const bool saved = TouchLayout::Edit<Canvas>(ren, touchProfile, data + "/touch-layout-gba.cfg", Touch::Defaults);
+            touchProfileGen++;
             fingers.clear(); touchHeld = touchTap = 0; touchTapFrames = 0;
             std::fill(std::begin(key), std::end(key), false);
             Toast(saved ? "TOUCH LAYOUT SAVED" : "TOUCH LAYOUT UNCHANGED");
@@ -4978,6 +5228,7 @@ struct App
                 {
                     set.values["fly_on"] = "any";
                     set.values["fly_on_mon"] = l.substr(4);
+                    set.Refresh();
                     set.Save();
                     GoPage(P_FLY, "FLY ON");
                 }
@@ -5108,6 +5359,8 @@ struct App
     void ResetGame()
     {
         core->reset(core);
+        videoGen++;
+        zoomGen++;
         shiny.Reset();
         pk_wide_reset();
         camera.Reset();
@@ -5920,7 +6173,7 @@ struct App
         if (testRepelAt == -2) { testRepelAt = -1; if (const char* e = getenv("GBAW_TEST_REPEL")) { int a = -1; sscanf(e, "%d,%d", &a, &testRepelSteps); testRepelAt = a; } }
         if (testRepelAt >= 0 && (long long)gameFrames >= testRepelAt && items.SetRepelSteps(testRepelSteps))
         { fprintf(stderr, "[test] repel steps %d at frame %lld, read back %d\n", testRepelSteps, (long long)gameFrames, items.RepelSteps()); testRepelAt = -1; navRepelWas = testRepelSteps; }
-        if (gameFrames % 4 == 0 && items.Supported() && set.Get("repel_prompt") != "0" && set.Get("nav_style") != "off")
+        if (gameFrames % 4 == 0 && items.Supported() && set.hot.repelPrompt && !set.hot.navOff)
         {
             const int now = items.RepelSteps();
             if (now >= 0)
@@ -6049,9 +6302,8 @@ struct App
             changed = true;
         }
         if (!navTex || !px) return;
-        static bool lastOpen = false;
-        if (changed || lastOpen != navOpen) SDL_UpdateTexture(navTex, nullptr, px, ow * 4);
-        lastOpen = navOpen;
+        if (changed || navLastOpen != navOpen) SDL_UpdateTexture(navTex, nullptr, px, ow * 4);
+        navLastOpen = navOpen;
         SDL_RenderCopy(ren, navTex, nullptr, nullptr);
     }
 
@@ -6235,6 +6487,7 @@ struct App
         {
             fastToggle = !fastToggle;
             set.values["fast_lock"] = fastToggle ? "1" : "0";
+            set.Refresh();
             set.Save();
             set.ToHost("fast_lock");
             pause.items[pause.selected].value = fastToggle ? "ON" : "OFF";
@@ -6300,6 +6553,7 @@ struct App
         else if (item == "TOUCH CONTROLS")
         {
             const bool saved = TouchLayout::Edit<Canvas>(ren, touchProfile, data + "/touch-layout-gba.cfg", Touch::Defaults);
+            touchProfileGen++;
             fingers.clear(); touchHeld = touchTap = 0; touchTapFrames = 0;
             std::fill(std::begin(key), std::end(key), false);
             Toast(saved ? "TOUCH LAYOUT SAVED" : "TOUCH LAYOUT UNCHANGED");
@@ -6335,6 +6589,8 @@ struct App
         else if (item == "RESET GAME")
         {
             core->reset(core);
+            videoGen++;
+            zoomGen++;
             shiny.Reset();
             pk_wide_reset();
             camera.Reset();
@@ -6478,52 +6734,63 @@ struct App
     void DrawZoom()
     {
         const PkWideCamera::Window& w = zoomWin;
-        const bool hd = set.Get("hd_filter") == "1", colour = set.Get("colour") == "1", lcd = set.Get("lcd") == "1";
+        const bool hd = set.hot.hdFilter, colour = set.hot.colour, lcd = set.hot.lcd;
         const SDL_Rect src = { 0, 0, w.w, w.h };
         const SDL_Rect dst = { (int)std::floor(w.offX), (int)std::floor(w.offY), (int)std::ceil(w.w * w.scale), (int)std::ceil(w.h * w.scale) };
-        if (hd || colour)
-        {
-            if (colour && colourLut.empty()) BuildColourLut();
-            fxSrc.resize((size_t)w.w * w.h);
-            for (size_t i = 0; i < fxSrc.size(); i++)
-            {
-                uint32_t p = zoomBuf[i]; // (ABGR: R in the low byte)
-                if (colour) p = colourLut[((p >> 3) & 31) | (((p >> 11) & 31) << 5) | (((p >> 19) & 31) << 10)];
-                if (hd) p = (p & 0xFF00FF00u) | (p & 0xFF) << 16 | ((p >> 16) & 0xFF);
-                fxSrc[i] = p;
-            }
-        }
         if (hd)
         {
             const int f = std::max(2, std::min(HdFactor, (int)std::ceil(w.scale - 0.01)));
             const int ow = w.w * f, oh = w.h * f;
-            if (!workersStarted)
+            const SDL_Rect r = { 0, 0, ow, oh };
+            const bool hdDirty = !zoomHdTex || zoomHdW < ow || zoomHdH < oh ||
+                                 zoomHdTexGen != zoomGen || zoomHdTexW != w.w || zoomHdTexH != w.h ||
+                                 zoomHdTexF != f || zoomHdTexColour != colour;
+            if (hdDirty)
             {
-                workersStarted = true;
+                if (colour && colourLut.empty()) BuildColourLut();
+                fxSrc.resize((size_t)w.w * w.h);
+                for (size_t i = 0; i < fxSrc.size(); i++)
+                {
+                    uint32_t p = zoomBuf[i]; // (ABGR: R in the low byte)
+                    if (colour) p = colourLut[((p >> 3) & 31) | (((p >> 11) & 31) << 5) | (((p >> 19) & 31) << 10)];
+                    p = (p & 0xFF00FF00u) | (p & 0xFF) << 16 | ((p >> 16) & 0xFF);
+                    fxSrc[i] = p;
+                }
+                if (!workersStarted)
+                {
+                    workersStarted = true;
 #if defined(__SWITCH__)
-                workers.Start(2);
+                    workers.Start(2);
 #else
-                const unsigned cores = std::thread::hardware_concurrency();
-                workers.Start((int)std::min(3u, cores > 1 ? cores - 1 : 0u));
+                    const unsigned cores = std::thread::hardware_concurrency();
+                    workers.Start((int)std::min(3u, cores > 1 ? cores - 1 : 0u));
 #endif
-            }
-            fxOut.resize((size_t)ow * oh);
-            const int slices = 8;
-            workers.Run(slices, [&](int i) {
-                xbrz::scale(f, fxSrc.data(), fxOut.data(), w.w, w.h, xbrz::ColorFormat::RGB, xbrz::ScalerCfg(), w.h * i / slices, w.h * (i + 1) / slices);
-            });
-            if (!zoomHdTex || zoomHdW < ow || zoomHdH < oh)
-            {
-                if (zoomHdTex) SDL_DestroyTexture(zoomHdTex);
-                zoomHdW = std::max(zoomHdW, ow);
-                zoomHdH = std::max(zoomHdH, oh);
-                zoomHdTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, zoomHdW, zoomHdH);
-                if (zoomHdTex) SDL_SetTextureScaleMode(zoomHdTex, SDL_ScaleModeLinear);
+                }
+                fxOut.resize((size_t)ow * oh);
+                const int slices = 8;
+                workers.Run(slices, [&](int i) {
+                    xbrz::scale(f, fxSrc.data(), fxOut.data(), w.w, w.h, xbrz::ColorFormat::RGB, xbrz::ScalerCfg(), w.h * i / slices, w.h * (i + 1) / slices);
+                });
+                if (!zoomHdTex || zoomHdW < ow || zoomHdH < oh)
+                {
+                    if (zoomHdTex) SDL_DestroyTexture(zoomHdTex);
+                    zoomHdW = std::max(zoomHdW, ow);
+                    zoomHdH = std::max(zoomHdH, oh);
+                    zoomHdTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, zoomHdW, zoomHdH);
+                    if (zoomHdTex) SDL_SetTextureScaleMode(zoomHdTex, SDL_ScaleModeLinear);
+                }
+                if (zoomHdTex)
+                {
+                    SDL_UpdateTexture(zoomHdTex, &r, fxOut.data(), ow * 4);
+                    zoomHdTexGen = zoomGen;
+                    zoomHdTexW = w.w;
+                    zoomHdTexH = w.h;
+                    zoomHdTexF = f;
+                    zoomHdTexColour = colour;
+                }
             }
             if (zoomHdTex)
             {
-                const SDL_Rect r = { 0, 0, ow, oh };
-                SDL_UpdateTexture(zoomHdTex, &r, fxOut.data(), ow * 4);
                 SDL_RenderCopy(ren, zoomHdTex, &r, &dst);
                 if (lcd) DrawLcd(dst, w.w, w.h);
                 return;
@@ -6532,10 +6799,28 @@ struct App
         if (!zoomTex)
         {
             zoomTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, PkWideCamera::Camera::MaxW, PkWideCamera::Camera::MaxH);
+            zoomTexGen = 0;
             if (!zoomTex) return;
         }
-        SDL_UpdateTexture(zoomTex, &src, colour ? fxSrc.data() : zoomBuf.data(), w.w * 4);
-        SDL_SetTextureScaleMode(zoomTex, set.Get("scaling") == "smooth" ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        if (zoomTexGen != zoomGen || zoomTexW != w.w || zoomTexH != w.h || zoomTexColour != colour)
+        {
+            if (colour)
+            {
+                if (colourLut.empty()) BuildColourLut();
+                fxSrc.resize((size_t)w.w * w.h);
+                for (size_t i = 0; i < fxSrc.size(); i++)
+                {
+                    const uint32_t p = zoomBuf[i]; // (ABGR: R in the low byte)
+                    fxSrc[i] = colourLut[((p >> 3) & 31) | (((p >> 11) & 31) << 5) | (((p >> 19) & 31) << 10)];
+                }
+            }
+            SDL_UpdateTexture(zoomTex, &src, colour ? fxSrc.data() : zoomBuf.data(), w.w * 4);
+            zoomTexGen = zoomGen;
+            zoomTexW = w.w;
+            zoomTexH = w.h;
+            zoomTexColour = colour;
+        }
+        SDL_SetTextureScaleMode(zoomTex, set.hot.scaling == "smooth" ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
         SDL_RenderCopy(ren, zoomTex, &src, &dst);
         if (lcd) DrawLcd(dst, w.w, w.h);
     }
@@ -6582,61 +6867,87 @@ struct App
         const int H = gb ? GbH : GbaH;
         int ow, oh;
         SDL_GetRendererOutputSize(ren, &ow, &oh);
-        const std::string scaling = set.Get("scaling");
-        const bool hd = set.Get("hd_filter") == "1", colour = set.Get("colour") == "1", lcd = set.Get("lcd") == "1";
+        const std::string& scaling = set.hot.scaling;
+        const bool hd = set.hot.hdFilter, colour = set.hot.colour, lcd = set.hot.lcd;
         double scale = std::min((double)ow / w, (double)oh / H);
         if (scaling == "whole") scale = std::max(1.0, std::floor(scale));
         const int dw = (int)lround(w * scale), dh = (int)lround(H * scale);
         const SDL_Rect dst = { (ow - dw) / 2, (oh - dh) / 2, dw, dh };
         const SDL_Rect src = { 0, 0, w, H };
-        if (hd || colour)
-        {
-            // The picture's w columns, colour corrected; for xBRZ as ARGB (it weighs the channels).
-            if (colour && colourLut.empty()) BuildColourLut();
-            fxSrc.resize((size_t)w * H);
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    uint32_t p = video[(size_t)y * MaxW + x];
-                    if (colour) p = colourLut[((p >> 3) & 31) | (((p >> 11) & 31) << 5) | (((p >> 19) & 31) << 10)];
-                    if (hd) p = (p & 0xFF00FF00u) | (p & 0xFF) << 16 | ((p >> 16) & 0xFF);
-                    fxSrc[(size_t)y * w + x] = p;
-                }
-        }
         if (hd)
         {
-            if (!workersStarted)
+            const SDL_Rect r = { 0, 0, w * HdFactor, H * HdFactor };
+            const bool hdDirty = !hdTex || hdTexGen != videoGen || hdTexW != w || hdTexH != H || hdTexColour != colour;
+            if (hdDirty)
             {
-                workersStarted = true;
+                // The picture's w columns, colour corrected; for xBRZ as ARGB (it weighs the channels).
+                if (colour && colourLut.empty()) BuildColourLut();
+                fxSrc.resize((size_t)w * H);
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        uint32_t p = video[(size_t)y * MaxW + x];
+                        if (colour) p = colourLut[((p >> 3) & 31) | (((p >> 11) & 31) << 5) | (((p >> 19) & 31) << 10)];
+                        p = (p & 0xFF00FF00u) | (p & 0xFF) << 16 | ((p >> 16) & 0xFF);
+                        fxSrc[(size_t)y * w + x] = p;
+                    }
+                if (!workersStarted)
+                {
+                    workersStarted = true;
 #if defined(__SWITCH__)
-                workers.Start(2); // (on cores 1 and 2: see Loop)
+                    workers.Start(2); // (on cores 1 and 2: see Loop)
 #else
-                const unsigned cores = std::thread::hardware_concurrency();
-                workers.Start((int)std::min(3u, cores > 1 ? cores - 1 : 0u));
+                    const unsigned cores = std::thread::hardware_concurrency();
+                    workers.Start((int)std::min(3u, cores > 1 ? cores - 1 : 0u));
 #endif
-            }
-            fxOut.resize((size_t)w * HdFactor * H * HdFactor);
-            const int slices = 8;
-            workers.Run(slices, [&](int i) {
-                xbrz::scale(HdFactor, fxSrc.data(), fxOut.data(), w, H, xbrz::ColorFormat::RGB, xbrz::ScalerCfg(),
-                            H * i / slices, H * (i + 1) / slices);
-            });
-            if (!hdTex)
-            {
-                hdTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MaxW * HdFactor, GbaH * HdFactor);
-                if (hdTex) SDL_SetTextureScaleMode(hdTex, SDL_ScaleModeLinear);
+                }
+                fxOut.resize((size_t)w * HdFactor * H * HdFactor);
+                const int slices = 8;
+                workers.Run(slices, [&](int i) {
+                    xbrz::scale(HdFactor, fxSrc.data(), fxOut.data(), w, H, xbrz::ColorFormat::RGB, xbrz::ScalerCfg(),
+                                H * i / slices, H * (i + 1) / slices);
+                });
+                if (!hdTex)
+                {
+                    hdTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MaxW * HdFactor, GbaH * HdFactor);
+                    if (hdTex) SDL_SetTextureScaleMode(hdTex, SDL_ScaleModeLinear);
+                }
+                if (hdTex)
+                {
+                    SDL_UpdateTexture(hdTex, &r, fxOut.data(), w * HdFactor * 4);
+                    hdTexGen = videoGen;
+                    hdTexW = w;
+                    hdTexH = H;
+                    hdTexColour = colour;
+                }
             }
             if (hdTex)
             {
-                const SDL_Rect r = { 0, 0, w * HdFactor, H * HdFactor };
-                SDL_UpdateTexture(hdTex, &r, fxOut.data(), w * HdFactor * 4);
                 SDL_RenderCopy(ren, hdTex, &r, &dst);
                 if (lcd) DrawLcd(dst, w, H);
                 return;
             }
         }
-        if (colour) SDL_UpdateTexture(gameTex, &src, fxSrc.data(), w * 4);
-        else SDL_UpdateTexture(gameTex, gb ? &src : nullptr, video.data(), MaxW * 4);
+        if (gameTexGen != videoGen || gameTexW != w || gameTexH != H || gameTexColour != colour)
+        {
+            if (colour)
+            {
+                if (colourLut.empty()) BuildColourLut();
+                fxSrc.resize((size_t)w * H);
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        const uint32_t p = video[(size_t)y * MaxW + x];
+                        fxSrc[(size_t)y * w + x] = colourLut[((p >> 3) & 31) | (((p >> 11) & 31) << 5) | (((p >> 19) & 31) << 10)];
+                    }
+                SDL_UpdateTexture(gameTex, &src, fxSrc.data(), w * 4);
+            }
+            else SDL_UpdateTexture(gameTex, &src, video.data(), MaxW * 4);
+            gameTexGen = videoGen;
+            gameTexW = w;
+            gameTexH = H;
+            gameTexColour = colour;
+        }
         if (scaling == "sharp" && scale > 1)
         {
             // Sharp: first a whole-number zoom with square pixels, then smoothly to the screen,
@@ -6650,13 +6961,23 @@ struct App
                 bigH = GbaH * n;
                 bigTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, bigW, bigH);
                 if (bigTex) SDL_SetTextureScaleMode(bigTex, SDL_ScaleModeLinear);
+                bigTexGen = 0;
             }
             if (bigTex)
             {
-                SDL_SetRenderTarget(ren, bigTex);
                 const SDL_Rect bd = { 0, 0, w * n, H * n };
-                SDL_RenderCopy(ren, gameTex, &src, &bd);
-                SDL_SetRenderTarget(ren, nullptr);
+                if (bigTexGen != videoGen || bigTexSrcW != w || bigTexSrcH != H || bigTexN != n || bigTexColour != colour)
+                {
+                    SDL_SetTextureScaleMode(gameTex, SDL_ScaleModeNearest);
+                    SDL_SetRenderTarget(ren, bigTex);
+                    SDL_RenderCopy(ren, gameTex, &src, &bd);
+                    SDL_SetRenderTarget(ren, nullptr);
+                    bigTexGen = videoGen;
+                    bigTexSrcW = w;
+                    bigTexSrcH = H;
+                    bigTexN = n;
+                    bigTexColour = colour;
+                }
                 SDL_RenderCopy(ren, bigTex, &bd, &dst);
                 if (lcd) DrawLcd(dst, w, H);
                 return;
@@ -6831,7 +7152,7 @@ struct App
         }
         const int top = 36, bottom = c.h - 22, lineH = 10;
         const int fit = std::max(1, (bottom - top) / lineH);
-        static int scroll = 0;
+        int& scroll = settingsScroll;
         if (selFirst < scroll) scroll = selFirst;
         if (selLast >= scroll + fit) scroll = selLast - fit + 1;
         scroll = std::max(0, std::min(scroll, (int)out.size() - fit));
@@ -6863,9 +7184,14 @@ struct App
         {
             cableTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, 240, 160);
             if (cableTex) SDL_SetTextureScaleMode(cableTex, SDL_ScaleModeNearest);
+            cableTexGen = 0;
         }
         if (!cableTex || cable.video.size() < 240 * 160) return;
-        SDL_UpdateTexture(cableTex, nullptr, cable.video.data(), 240 * 4);
+        if (cableTexGen != cableGen)
+        {
+            SDL_UpdateTexture(cableTex, nullptr, cable.video.data(), 240 * 4);
+            cableTexGen = cableGen;
+        }
         SDL_Rect dst;
         if (cable.controlP2)
         {
@@ -6905,140 +7231,211 @@ struct App
 #endif
         if (testMode && getenv("GBAW_TEST_LINES")) lines = std::max(100, atoi(getenv("GBAW_TEST_LINES"))); // (a phone's, on a PC)
         const int k = std::max(1, std::min(oh / lines, ow / 600));
-        ui.Resize(std::max(1, ow / k), std::max(1, oh / k));
-        ui.Clear();
+        const int uiW = std::max(1, ow / k), uiH = std::max(1, oh / k);
         uiScale = k;
-        uiOffX = (ow - ui.w * k) / 2;
-        uiOffY = (oh - ui.h * k) / 2;
-        tapRects.clear();
-        artSpots.clear();
-        backRect = UiRect();
-        settingsRect = UiRect();
-        touchLayout = Touch::Make(ui.w, ui.h);
-        Touch::Apply(touchLayout, touchProfile, ui.w, ui.h);
-        touchLayout.zoomOn = ZoomOn(); // (made again for each picture: the ZOOM button's, Touch::Layout::zoomOn)
-        bool any = true;
-        if (screen == LIST) DrawList(ui);
-        else if (screen == SETTINGS) DrawSettings(ui);
-#ifdef GBAW_EMBEDDED
-        else if (paused && core)
+        uiOffX = (ow - uiW * k) / 2;
+        uiOffY = (oh - uiH * k) / 2;
+        const bool zoomOn = ZoomOn();
+        if (touchLayoutW != uiW || touchLayoutH != uiH || touchLayoutProfGen != touchProfileGen || touchLayout.zoomOn != zoomOn)
         {
-            DrawGlass(ow, oh); // (shown here, under the messages)
-            any = false;
+            touchLayout = Touch::Make(uiW, uiH);
+            Touch::Apply(touchLayout, touchProfile, uiW, uiH);
+            touchLayout.zoomOn = zoomOn;
+            touchLayoutW = uiW;
+            touchLayoutH = uiH;
+            touchLayoutProfGen = touchProfileGen;
         }
+#ifdef GBAW_EMBEDDED
+        if (screen == PLAY && paused && core) DrawGlass(ow, oh); // (shown here, under the messages)
 #endif
+        const Uint32 now = SDL_GetTicks();
+        const bool showFps = set.hot.showFps && screen == PLAY && !paused;
+        if (showFps && now - fpsSince >= 1000)
+        {
+            fpsShown = (int)lround(fpsFrames * 1000.0 / std::max<Uint32>(1, now - fpsSince));
+            fpsFrames = 0;
+            fpsSince = now;
+        }
+        const bool toastActive = !toast.empty() && now < toastUntil;
+
+        UiStateKey key;
+        key.uiW = uiW;
+        key.uiH = uiH;
+        key.screen = (int)screen;
+        key.paused = paused;
+        key.hasCore = core != nullptr;
+        key.touchUi = touchUi;
+        key.padLast = padLast;
+        key.touchHeld = touchHeld;
+        key.fastToggle = fastToggle;
+#ifdef GBAW_EMBEDDED
+        key.navOpen = navOpen;
+#endif
+        key.zoomOn = zoomOn;
+        key.touchProfileGen = touchProfileGen;
+        key.showFps = showFps;
+        key.fpsShown = showFps ? fpsShown : -1;
+        key.toastActive = toastActive;
+        key.toastGen = toastActive ? toastGen : 0;
+        if (screen == LIST)
+        {
+            key.needFolder = needFolder;
+            key.listGen = listGen;
+            key.listSel = listSel;
+        }
+        else if (screen == SETTINGS)
+        {
+            key.settingsBack = (int)settingsBack;
+            key.settingsSel = settingsSel;
+            key.setGen = set.gen;
+        }
         else if (paused)
         {
-            std::string title = game.name;
-            std::string hint = Hint("ENTER: CHOOSE   ESC: BACK TO THE GAME", "A: CHOOSE   B: BACK TO THE GAME", "TAP TO CHOOSE, OUTSIDE TO GO BACK");
 #ifdef GBAW_EMBEDDED
-            if (pausePage == P_RA)
+            if (!core)
             {
-                title = "RETROACHIEVEMENTS";
-                char detail[80] = {};
-                if (ra && ra->detail && ra->detail(ra->ud, detail, sizeof detail) && detail[0]) hint = detail;
-                else hint = Hint("LEFT/RIGHT: ON OR OFF   ESC: BACK", "LEFT/RIGHT: ON OR OFF   B: BACK", "TAP TO CHANGE");
+                key.pausePage = (int)pausePage;
+                key.pauseSel = pause.selected;
             }
-            else if (pausePage == P_LIST)
-            {
-                title = "ACHIEVEMENTS";
-                if (pause.selected >= 0 && pause.selected < (int)achDesc.size() && !achDesc[pause.selected].empty())
-                    hint = achDesc[pause.selected];
-            }
-#ifdef GBAW_CHEATS
-            else if (pausePage == P_CHEATS)
-            {
-                title = "CHEATS";
-                const int i = pause.selected;
-                if (i >= 0 && i < GbaCheats::COUNT)
-                    hint = cheats.Has(i) ? GbaCheats::About(i).note : "NOT FOR THIS VERSION OF THE GAME";
-            }
-#endif
-            else if (IsSettingsPage())
-            {
-                title = SettingsPageName();
-                hint = Hint("ARROWS: CHANGE   ESC: BACK", "D-PAD: CHOOSE AND CHANGE   B: BACK", "TAP TO CHANGE");
-            }
-            else if (pausePage == P_LOGIN)
-            {
-                title = "LOG IN";
-                hint = Hint("TYPE, THEN ENTER   ESC: CANCEL", "TYPE WITH THE KEYBOARD   B: CANCEL", "TYPE, THEN TAP LOG IN");
-            }
-#endif
-            pause.Draw(ui, title, hint, touchUi && !padLast);
-#ifdef GBAW_EMBEDDED
-            // The chosen setting's explanation, under the menu (as the settings screen has it).
-            const int sel = pause.selected;
-            if ((IsSettingsPage()) && sel >= 0 && sel < (int)pageSettings.size())
-            {
-                const UiRect& b = pause.box;
-                const std::vector<std::string> lines = Wrap(pageSettings[sel]->text, std::max(10, (b.w - 12) / 6));
-                const int h = (int)lines.size() * 10 + 6;
-                const int y = std::min(b.y + b.h + 4, ui.h - h - 2);
-                ui.Frame(b.x, y, b.w, h, 1, Colour::BoxEdge);
-                ui.Fill(b.x, y, b.w, h, Colour::Box);
-                for (size_t l = 0; l < lines.size(); l++) ui.TextCentred(b.x + b.w / 2, y + 4 + (int)l * 10, lines[l], 1, Colour::Hint);
-            }
-#endif
-        }
-#ifdef GBAW_EMBEDDED
-        else if (touchUi) Touch::Draw(ui, touchLayout, touchHeld, fastToggle, navOpen);
 #else
-        else if (touchUi) Touch::Draw(ui, touchLayout, touchHeld, fastToggle);
+            key.pauseSel = pause.selected;
+            uint64_t h = 1469598103934665603ull;
+            auto mix = [&](const std::string& s) {
+                for (unsigned char ch : s) { h ^= ch; h *= 1099511628211ull; }
+                h ^= 0xFFu; h *= 1099511628211ull;
+            };
+            for (const auto& it : pause.items) { mix(it.label); mix(it.value); }
+            key.pauseHash = h;
 #endif
-        else any = false;
-        const Uint32 now = SDL_GetTicks();
-        if (set.Int("show_fps") && screen == PLAY && !paused)
+        }
+
+        const bool uiDirty = uiForceRedraw || key != lastUiKey || (uiHasContent && (!uiTex || uiTexW != uiW || uiTexH != uiH));
+        if (uiDirty)
         {
-            if (now - fpsSince >= 1000)
-            {
-                fpsShown = (int)lround(fpsFrames * 1000.0 / std::max<Uint32>(1, now - fpsSince));
-                fpsFrames = 0;
-                fpsSince = now;
-            }
-            const std::string f = std::to_string(fpsShown) + " FPS";
-            int fpsX = 2, fpsY = 2;
-#ifdef __ANDROID__
-            fpsX = std::max(2, ui.w / 20);
-            fpsY = std::max(2, ui.h / 20);
+            ui.Resize(uiW, uiH);
+            ui.Clear();
+            tapRects.clear();
+            artSpots.clear();
+            backRect = UiRect();
+            settingsRect = UiRect();
+            bool any = true;
+            if (screen == LIST) DrawList(ui);
+            else if (screen == SETTINGS) DrawSettings(ui);
+#ifdef GBAW_EMBEDDED
+            else if (paused && core) any = false;
 #endif
-            ui.Fill(fpsX, fpsY, Canvas::TextWidth(f, 1) + 6, 11, 0xA0000000);
-            ui.Text(fpsX + 3, fpsY + 2, f, 1, Colour::Bright);
-            any = true;
-        }
-        if (!toast.empty() && now < toastUntil)
-        {
-            const std::vector<std::string> lines = Wrap(toast, std::max(10, (ui.w - 40) / 6));
-            int tw = 0;
-            for (const std::string& l : lines) tw = std::max(tw, Canvas::TextWidth(l, 1));
-            const int th = (int)lines.size() * 10 + 8, ty = ui.h - th - 28;
-            ui.Fill((ui.w - tw) / 2 - 6, ty, tw + 12, th, 0xE0101828);
-            int y = ty + 5;
-            for (const std::string& l : lines)
+            else if (paused)
             {
-                ui.TextCentred(ui.w / 2, y, l, 1, Colour::Bright);
-                y += 10;
-            }
-            any = true;
-        }
-        if (any)
-        {
-            if (!uiTex || uiTexW != ui.w || uiTexH != ui.h)
-            {
-                if (uiTex) SDL_DestroyTexture(uiTex);
-                uiTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ui.w, ui.h);
-                uiTexW = ui.w;
-                uiTexH = ui.h;
-                if (uiTex)
+                std::string title = game.name;
+                std::string hint = Hint("ENTER: CHOOSE   ESC: BACK TO THE GAME", "A: CHOOSE   B: BACK TO THE GAME", "TAP TO CHOOSE, OUTSIDE TO GO BACK");
+#ifdef GBAW_EMBEDDED
+                if (pausePage == P_RA)
                 {
-                    SDL_SetTextureBlendMode(uiTex, SDL_BLENDMODE_BLEND);
-                    SDL_SetTextureScaleMode(uiTex, SDL_ScaleModeNearest);
+                    title = "RETROACHIEVEMENTS";
+                    char detail[80] = {};
+                    if (ra && ra->detail && ra->detail(ra->ud, detail, sizeof detail) && detail[0]) hint = detail;
+                    else hint = Hint("LEFT/RIGHT: ON OR OFF   ESC: BACK", "LEFT/RIGHT: ON OR OFF   B: BACK", "TAP TO CHANGE");
                 }
+                else if (pausePage == P_LIST)
+                {
+                    title = "ACHIEVEMENTS";
+                    if (pause.selected >= 0 && pause.selected < (int)achDesc.size() && !achDesc[pause.selected].empty())
+                        hint = achDesc[pause.selected];
+                }
+#ifdef GBAW_CHEATS
+                else if (pausePage == P_CHEATS)
+                {
+                    title = "CHEATS";
+                    const int i = pause.selected;
+                    if (i >= 0 && i < GbaCheats::COUNT)
+                        hint = cheats.Has(i) ? GbaCheats::About(i).note : "NOT FOR THIS VERSION OF THE GAME";
+                }
+#endif
+                else if (IsSettingsPage())
+                {
+                    title = SettingsPageName();
+                    hint = Hint("ARROWS: CHANGE   ESC: BACK", "D-PAD: CHOOSE AND CHANGE   B: BACK", "TAP TO CHANGE");
+                }
+                else if (pausePage == P_LOGIN)
+                {
+                    title = "LOG IN";
+                    hint = Hint("TYPE, THEN ENTER   ESC: CANCEL", "TYPE WITH THE KEYBOARD   B: CANCEL", "TYPE, THEN TAP LOG IN");
+                }
+#endif
+                pause.Draw(ui, title, hint, touchUi && !padLast);
+#ifdef GBAW_EMBEDDED
+                // The chosen setting's explanation, under the menu (as the settings screen has it).
+                const int sel = pause.selected;
+                if ((IsSettingsPage()) && sel >= 0 && sel < (int)pageSettings.size())
+                {
+                    const UiRect& b = pause.box;
+                    const std::vector<std::string> lines = Wrap(pageSettings[sel]->text, std::max(10, (b.w - 12) / 6));
+                    const int h = (int)lines.size() * 10 + 6;
+                    const int y = std::min(b.y + b.h + 4, ui.h - h - 2);
+                    ui.Frame(b.x, y, b.w, h, 1, Colour::BoxEdge);
+                    ui.Fill(b.x, y, b.w, h, Colour::Box);
+                    for (size_t l = 0; l < lines.size(); l++) ui.TextCentred(b.x + b.w / 2, y + 4 + (int)l * 10, lines[l], 1, Colour::Hint);
+                }
+#endif
             }
+#ifdef GBAW_EMBEDDED
+            else if (touchUi) Touch::Draw(ui, touchLayout, touchHeld, fastToggle, navOpen);
+#else
+            else if (touchUi) Touch::Draw(ui, touchLayout, touchHeld, fastToggle);
+#endif
+            else any = false;
+            if (showFps)
+            {
+                const std::string f = std::to_string(fpsShown) + " FPS";
+                int fpsX = 2, fpsY = 2;
+#ifdef __ANDROID__
+                fpsX = std::max(2, ui.w / 20);
+                fpsY = std::max(2, ui.h / 20);
+#endif
+                ui.Fill(fpsX, fpsY, Canvas::TextWidth(f, 1) + 6, 11, 0xA0000000);
+                ui.Text(fpsX + 3, fpsY + 2, f, 1, Colour::Bright);
+                any = true;
+            }
+            if (toastActive)
+            {
+                const std::vector<std::string> lines = Wrap(toast, std::max(10, (ui.w - 40) / 6));
+                int tw = 0;
+                for (const std::string& l : lines) tw = std::max(tw, Canvas::TextWidth(l, 1));
+                const int th = (int)lines.size() * 10 + 8, ty = ui.h - th - 28;
+                ui.Fill((ui.w - tw) / 2 - 6, ty, tw + 12, th, 0xE0101828);
+                int y = ty + 5;
+                for (const std::string& l : lines)
+                {
+                    ui.TextCentred(ui.w / 2, y, l, 1, Colour::Bright);
+                    y += 10;
+                }
+                any = true;
+            }
+            uiHasContent = any;
+            lastUiKey = key;
+            uiForceRedraw = false;
+            if (uiHasContent)
+            {
+                if (!uiTex || uiTexW != ui.w || uiTexH != ui.h)
+                {
+                    if (uiTex) SDL_DestroyTexture(uiTex);
+                    uiTex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ui.w, ui.h);
+                    uiTexW = ui.w;
+                    uiTexH = ui.h;
+                    if (uiTex)
+                    {
+                        SDL_SetTextureBlendMode(uiTex, SDL_BLENDMODE_BLEND);
+                        SDL_SetTextureScaleMode(uiTex, SDL_ScaleModeNearest);
+                    }
+                }
+                if (uiTex) SDL_UpdateTexture(uiTex, nullptr, ui.px.data(), ui.w * 4);
+            }
+        }
+        if (uiHasContent)
+        {
             if (uiTex)
             {
-                SDL_UpdateTexture(uiTex, nullptr, ui.px.data(), ui.w * 4);
-                const SDL_Rect dst = { (ow - ui.w * k) / 2, (oh - ui.h * k) / 2, ui.w * k, ui.h * k };
+                const SDL_Rect dst = { (ow - uiW * k) / 2, (oh - uiH * k) / 2, uiW * k, uiH * k };
                 SDL_RenderCopy(ren, uiTex, nullptr, &dst);
             }
             for (const ArtSpot& a : artSpots)
@@ -7109,6 +7506,10 @@ struct App
 #endif
             case SDL_QUIT:
                 quit = true;
+                break;
+            case SDL_RENDER_TARGETS_RESET:
+            case SDL_RENDER_DEVICE_RESET:
+                ResetTexCaches();
                 break;
             case SDL_KEYDOWN:
             case SDL_KEYUP:
@@ -7276,13 +7677,13 @@ struct App
                 if (b == SDL_CONTROLLER_BUTTON_RIGHTSTICK && screen == PLAY && !paused && ZoomOn()) ZoomCycle();
 #ifdef GBAW_EMBEDDED
                 // (FULLDEX NAV: a click of the left stick in a game, as in the DS games.)
-                else if (b == SDL_CONTROLLER_BUTTON_LEFTSTICK && screen == PLAY && !paused && core && set.Get("nav_style") != "off") navToggle = true;
+                else if (b == SDL_CONTROLLER_BUTTON_LEFTSTICK && screen == PLAY && !paused && core && !set.hot.navOff) navToggle = true;
 #endif
                 else if (b == SDL_CONTROLLER_BUTTON_GUIDE || b == SDL_CONTROLLER_BUTTON_LEFTSTICK || b == SDL_CONTROLLER_BUTTON_RIGHTSTICK)
                     in.menu = true;
                 if (screen == PLAY)
                 {
-                    const bool startIsGba = set.Get("gba_start") == "start";
+                    const bool startIsGba = set.hot.gbaStartIsStart;
                     const Uint32 now = SDL_GetTicks();
                     if (b == SDL_CONTROLLER_BUTTON_START)
                     {
@@ -7312,7 +7713,7 @@ struct App
                 const Uint32 now = SDL_GetTicks();
                 if (b == SDL_CONTROLLER_BUTTON_START && plusHeld)
                 {
-                    if (screen == PLAY && !plusCombo && set.Get("gba_start") != "start") in.menu = true;
+                    if (screen == PLAY && !plusCombo && !set.hot.gbaStartIsStart) in.menu = true;
                     if (!comboOn && now - plusAt < 150) plusPulse = now + 150;
                     plusHeld = plusCombo = false;
                 }
@@ -7590,7 +7991,11 @@ struct App
             if (l.what == "set" && down)
             {
                 const size_t eq = l.arg.find('=');
-                if (eq != std::string::npos) set.values[l.arg.substr(0, eq)] = l.arg.substr(eq + 1);
+                if (eq != std::string::npos)
+                {
+                    set.values[l.arg.substr(0, eq)] = l.arg.substr(eq + 1);
+                    set.Refresh();
+                }
                 l.done = 2;
             }
             if (l.what == "page" && down && core)
@@ -7665,6 +8070,10 @@ struct App
         unsigned long long playFrames0 = 0, playFrames1 = 0;
         int pictures = 0, gaps = 0, spaced = 0, uneven = 0;
         double longest = 0;
+#if defined(__SWITCH__) && defined(GBAW_EMBEDDED)
+        int clockCheck = 0;
+#endif
+        shortcutWas[0] = shortcutWas[1] = shortcutWas[2] = false;
         while (!quit)
         {
             if (testMode) Script();
@@ -7694,9 +8103,10 @@ struct App
             }
             else if (in.menu) OpenPause();
 
-            if (fastButton.Update(set.Get("fast_button") == "toggle", FastDown(), fastInputFocused && screen == PLAY && !paused, fastToggle))
+            if (fastButton.Update(set.hot.fastToggleBtn, FastDown(), fastInputFocused && screen == PLAY && !paused, fastToggle))
             {
                 set.values["fast_lock"] = fastToggle ? "1" : "0";
+                set.Refresh();
                 set.Save(); set.ToHost("fast_lock");
             }
             const Uint64 now = SDL_GetPerformanceCounter();
@@ -7710,7 +8120,6 @@ struct App
             SwitchPlatform::FastClock(wantBoost);
             if (wantBoost)
             {
-                static int clockCheck = 0;
                 if (++clockCheck >= 600) { clockCheck = 0; SwitchPlatform::FastClockCheck(); }
             }
 #endif
@@ -7760,23 +8169,22 @@ struct App
                 // SAVE STATE, LOAD STATE and RESET GAME as KEYS AND BUTTONS sets them, as in the DS games (a
                 // quick restart without the menu): once as each goes down, not while paused.
                 {
-                    static bool was[3] = {};
                     const int acts[3] = { Controls::SAVE, Controls::LOAD, Controls::RESET };
                     for (int i = 0; i < 3; i++)
                     {
                         const int sc = ctl.Key(acts[i]);
                         const bool down = !paused && ((sc > 0 && sc < SDL_NUM_SCANCODES && key[sc]) || PadAct(acts[i]));
-                        if (down && !was[i])
+                        if (down && !shortcutWas[i])
                         {
                             fprintf(stderr, "[gba] shortcut: %s\n", i == 0 ? "save state" : i == 1 ? "load state" : "reset");
                             if (i == 0) SaveState();
                             else if (i == 1) LoadState();
                             else { ResetGame(); Toast("GAME RESET"); }
                         }
-                        was[i] = down;
+                        shortcutWas[i] = down;
                     }
                 }
-                int speed = FastForward() ? std::max(2, set.Int("ff_speed")) : SceneSpeed();
+                int speed = FastForward() ? std::max(2, set.hot.ffSpeed) : SceneSpeed();
                 {
                     const uint32_t dirMask = (1u << K_UP) | (1u << K_DOWN) | (1u << K_LEFT) | (1u << K_RIGHT);
                     const uint32_t dirs = GameKeys() & dirMask;
@@ -7804,10 +8212,11 @@ struct App
                     while (ffPace.AnotherHidden(hidden, speed, (double)(SDL_GetPerformanceCounter() - now) / freq, refreshSec))
                     {
                         const Uint64 h0 = SDL_GetPerformanceCounter();
-                        RunFrame(true, true, false);
+                        RunFrame(true, true, false, true);
                         ffPace.NoteHidden((double)(SDL_GetPerformanceCounter() - h0) / freq);
                         hidden++;
                     }
+                    if (hidden > 0) ZoomSkipFinalHidden();
                     const Uint64 s0 = SDL_GetPerformanceCounter();
                     RunFrame(true, true, true);
                     SceneFrame(); FogFrame(); DayNightFrame(); FollowerFrame();
@@ -7815,7 +8224,13 @@ struct App
                 }
                 else
                 {
-                    for (int i = 0; i < run * speed; i++) RunFrame(true, speed > 1, i == run * speed - 1);
+                    const int total = run * speed;
+                    for (int i = 0; i < total; i++)
+                    {
+                        const bool isShown = i == total - 1;
+                        const bool skipWide = !isShown && i < total - 2;
+                        RunFrame(true, speed > 1, isShown, skipWide);
+                    }
                     if (run > 0) { SceneFrame(); FogFrame(); DayNightFrame(); FollowerFrame(); }
                 }
             }
@@ -7823,7 +8238,7 @@ struct App
                 due = 0;
 #ifdef GBAW_EMBEDDED
             if (raReady && ra && ra->pump) ra->pump(ra->ud, paused || screen != PLAY);
-            if (autoStateTimer.Due(SDL_GetTicks(), core && screen == PLAY && !autoStateBlocked && set.Get("auto_state") == "1", paused)) SaveAutomatic();
+            if (autoStateTimer.Due(SDL_GetTicks(), core && screen == PLAY && !autoStateBlocked && set.hot.autoState, paused)) SaveAutomatic();
             if (raReady && ra && ra->pop)
             {
                 char msg[128] = {};
@@ -7925,9 +8340,37 @@ struct App
                 const double wait = presentClock.Until((double)at / freq);
                 if (wait > 0)
                 {
+                    const Uint64 until = at + (Uint64)(wait * freq);
+#if defined(__linux__) || defined(__ANDROID__)
+                    if (wait > 0.00035)
+                    {
+                        struct timespec ts{};
+                        clock_gettime(CLOCK_MONOTONIC, &ts);
+                        const long long sleepNs = (long long)((wait - 0.00025) * 1e9);
+                        if (sleepNs > 0)
+                        {
+                            const long long totalNs = (long long)ts.tv_nsec + sleepNs;
+                            ts.tv_sec += (time_t)(totalNs / 1000000000LL);
+                            ts.tv_nsec = (long)(totalNs % 1000000000LL);
+                            while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr) == EINTR) {}
+                        }
+                    }
+#elif defined(__APPLE__)
+                    if (wait > 0.00035)
+                    {
+                        const long long sleepNs = (long long)((wait - 0.00025) * 1e9);
+                        if (sleepNs > 0)
+                        {
+                            struct timespec req{}, rem{};
+                            req.tv_sec = (time_t)(sleepNs / 1000000000LL);
+                            req.tv_nsec = (long)(sleepNs % 1000000000LL);
+                            while (nanosleep(&req, &rem) == -1 && errno == EINTR) req = rem;
+                        }
+                    }
+#else
                     // (Most of it asleep, the last 3 ms watching the clock: a sleep can overshoot.)
                     if (wait > 0.004) SDL_Delay((Uint32)((wait - 0.003) * 1000));
-                    const Uint64 until = at + (Uint64)(wait * freq);
+#endif
                     while (SDL_GetPerformanceCounter() < until) std::this_thread::yield();
                 }
                 else if (spent < 0.002) SDL_Delay(1);
