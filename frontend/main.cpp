@@ -2922,6 +2922,18 @@ int main(int argc, char** argv)
     bool autoStateBlocked = false;
     std::string autoStateNote;
     AutoState::Timer autoStateTimer;
+    // AUTO SAVE STATE's minute-by-minute state, written to the file on a thread of its own: the console's state
+    // is taken at once (in memory, a few milliseconds), the slow part, the file, while the game goes on. On the
+    // Switch's SD card that write stopped the game for about a second each time (Discord: Boundless Black 2's
+    // one-second freezes every few minutes, gone with AUTO SAVE STATE off). Joined before the next one and
+    // before the program ends (the last state, as it closes, is written as before, waited for).
+    struct AutoStateWriter
+    {
+        std::thread t;
+        std::atomic<int> failed { 0 };
+        void Join() { if (t.joinable()) t.join(); }
+        ~AutoStateWriter() { Join(); }
+    } autoStateWriter;
     RewindHistory rewindHistory;
     ScreenEffect screenEffect;
     StatePreview statePreview;
@@ -10780,17 +10792,47 @@ int main(int argc, char** argv)
         say(saved?"STATE SAVED":"SAVE STATE FAILED - PREVIOUS STATE KEPT");
     };
     auto saveQuick = [&]() {saveAt(quickState);};
-    auto saveAutomatic = [&]() {
+    auto saveAutomatic = [&](bool background = false) {
+        autoStateWriter.Join(); // (the last one written first)
+        if (autoStateWriter.failed.exchange(0))
+        {
+            autoStateBlocked = true;
+            say("AUTO STATE FAILED - PREVIOUS STATE KEPT");
+        }
         if (!autoStateAllowed || !cfg.autoState || autoStateBlocked || !frame) return;
-        const bool saved = StateSlots::Save(autoStatePath, [&](const std::string& temporary) {
-            return WriteSnapshot(*nds, temporary, frame);
-        });
+        auto blob = std::make_shared<std::vector<uint8_t>>();
+        {
+            Savestate st;
+            if (nds->DoSavestate(&st) && !st.Error)
+            {
+                st.Finish();
+                blob->resize(4 + (size_t)st.Length());
+                memcpy(blob->data(), &frame, 4);
+                memcpy(blob->data() + 4, st.Buffer(), st.Length());
+            }
+        }
+        std::string mark;
+        if (const u8* cur = nds->GetNDSSave(); cur && nds->GetNDSSaveLength()) mark = saveMark(cur, nds->GetNDSSaveLength());
         autoStateTimer.Saved(SDL_GetTicks());
-        if (saved)
-            if (const u8* cur = nds->GetNDSSave(); cur && nds->GetNDSSaveLength())
-                if (FILE* mf = fopen(autoStateSaveMark.c_str(), "wb")) { fputs((saveMark(cur, nds->GetNDSSaveLength()) + "\n").c_str(), mf); fclose(mf); }
-        fprintf(stderr, "[auto-state] %s frame=%u\n", saved ? "saved" : "failed; prior state kept", frame);
-        if (!saved)
+        const uint32_t at = frame;
+        auto write = [path = autoStatePath, markPath = autoStateSaveMark, blob, mark, at]() {
+            const bool saved = !blob->empty() && StateSlots::Save(path, [&](const std::string& temporary) {
+                FILE* f = fopen(temporary.c_str(), "wb");
+                if (!f) return false;
+                const bool wrote = fwrite(blob->data(), 1, blob->size(), f) == blob->size();
+                return fclose(f) == 0 && wrote;
+            });
+            if (saved && !mark.empty())
+                if (FILE* mf = fopen(markPath.c_str(), "wb")) { fputs((mark + "\n").c_str(), mf); fclose(mf); }
+            fprintf(stderr, "[auto-state] %s frame=%u\n", saved ? "saved" : "failed; prior state kept", at);
+            return saved;
+        };
+        if (background)
+        {
+            autoStateWriter.t = std::thread([write, &autoStateWriter]() { if (!write()) autoStateWriter.failed = 1; });
+            return;
+        }
+        if (!write())
         {
             autoStateBlocked = true;
             say("AUTO STATE FAILED - PREVIOUS STATE KEPT");
@@ -12946,7 +12988,11 @@ int main(int argc, char** argv)
                     {
                         // CONTROLS waiting for a key: ESC leaves it as it was; BACKSPACE or DELETE
                         // clear one of Fulldex's own shortcuts (CLEAR BINDING).
-                        if ((k == SDLK_BACKSPACE || k == SDLK_DELETE) && Controls::Bindings::Clearable(capturing)) captureClear();
+                        // (Not the press that chose the row, coming again as the key repeats, nor anything in the
+                        // first fifth of a second: on Linux the held Enter came straight back as the new key, so
+                        // the row seemed to do nothing (#398), as the GBA games' KEYS AND BUTTONS already guard.)
+                        if (ev.key.repeat || SDL_GetTicks() + 4800 < captureUntil) {}
+                        else if ((k == SDLK_BACKSPACE || k == SDLK_DELETE) && Controls::Bindings::Clearable(capturing)) captureClear();
                         else if (k == SDLK_AC_BACK && !ctlKeyboard)
                         {
                             // (Waiting for a controller button: Android handhelds (Ayn Thor, Retroid Pocket)
@@ -12989,7 +13035,9 @@ int main(int argc, char** argv)
                         else if (k == SDLK_DOWN || act == Controls::DOWN) nav.down = true;
                         else if (k == SDLK_LEFT || act == Controls::LEFT) nav.left = true;
                         else if (k == SDLK_RIGHT || act == Controls::RIGHT) nav.right = true;
-                        else if (k == SDLK_RETURN || act == Controls::A) nav.accept = true;
+                        // (The keypad's Enter too, and RETURN2: on some keyboards (Fedora, #398) the big Enter key
+                        // comes as one of those, and nothing in the pause menu, CONTROLS' rebinding among it, took it.)
+                        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_RETURN2 || act == Controls::A) nav.accept = true;
                         else if (act == Controls::B) nav.back = true;
                     }
                     else if (act == Controls::SWAP) focus.manualFlip = !focus.manualFlip;
@@ -19324,7 +19372,7 @@ int main(int argc, char** argv)
                 fprintf(stderr, "[spoilers] new save: banner shown\n");
             }
         }
-        if (autoStateTimer.Due(SDL_GetTicks(), autoStateAllowed && cfg.autoState && !autoStateBlocked, paused)) saveAutomatic();
+        if (autoStateTimer.Due(SDL_GetTicks(), autoStateAllowed && cfg.autoState && !autoStateBlocked, paused)) saveAutomatic(true);
         if (!opt.noSave && flushNow && !FlushSave(opt.save))
             say("SAVE FAILED - CHECK DISK SPACE AND SAVE FOLDER");
         // (Cloud saves: the save just written goes up a little later; what happened at the start is said.)
