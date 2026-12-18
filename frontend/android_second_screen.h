@@ -145,7 +145,8 @@ class AndroidSecondScreen
     jclass activity = nullptr;
     jintArray frame = nullptr;
     jmethodID stateMethod = nullptr, modeMethod = nullptr, runningMethod = nullptr, frameMethod = nullptr;
-    jmethodID surfaceMethod = nullptr, serialMethod = nullptr, shownMethod = nullptr;
+    jmethodID surfaceMethod = nullptr, serialMethod = nullptr, shownMethod = nullptr, launcherMethod = nullptr;
+    bool launcherOn = false;
     bool running = false;
     int framePixels=256*192;
     SecondScreenPainter painter;
@@ -218,6 +219,9 @@ public:
         if (Failed() || !frame) return;
         env->CallStaticVoidMethod(activity, runningMethod, JNI_TRUE);
         running = !Failed();
+        // (Optional: an older Java side without it keeps the games' mode as the only switch.)
+        launcherMethod = env->GetStaticMethodID(activity, "setLauncherSecondScreen", "(Z)V");
+        if (Failed()) launcherMethod = nullptr;
     }
     ~AndroidSecondScreen()
     {
@@ -225,8 +229,16 @@ public:
         if (env && frame) env->DeleteGlobalRef(frame);
         if (env && activity) env->DeleteGlobalRef(activity);
     }
+    // The launcher's own use of the second screen (its game card, the Hub's inspector), whatever the games' mode.
+    void Launcher(bool on)
+    {
+        if (!running || !launcherMethod || on == launcherOn) return;
+        env->CallStaticVoidMethod(activity, launcherMethod, on ? JNI_TRUE : JNI_FALSE);
+        launcherOn = on && !Failed();
+    }
     void Stop()
     {
+        if (launcherOn) Launcher(false);
         painter.Stop();
         surfaceSerial = reportedSerial = 0;
         if (running) { env->CallStaticVoidMethod(activity, runningMethod, JNI_FALSE); Failed(); }
@@ -272,6 +284,7 @@ public:
     void Stop() {}
     uint64_t State() { return 0; }
     void SetMode(int) {}
+    void Launcher(bool) {}
     void Submit(const uint32_t*,int=256,int=192) {}
 };
 #endif

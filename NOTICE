@@ -30,3 +30,7 @@ See the README, LICENSE and applicable third-party licence notices for additiona
 Copyright in third-party code remains with its respective holders.
 
 This notice does not restrict rights granted by the applicable open-source licences.
+
+The Hub's event flag names (frontend/hub_event_flags.h) and Egg Groups (frontend/hub_egg_groups.h) are made
+from PKHeX's data by tools/hub/mkflags.py and tools/hub/mkeggs.py. PKHeX: kwsch and contributors,
+https://github.com/kwsch/PKHeX, GPL-3.0.

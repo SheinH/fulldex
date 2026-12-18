@@ -2574,15 +2574,13 @@ int main(int argc, char** argv)
         fprintf(stderr, "[romhacks] %s: cartridge %s, base %s; ROM unchanged\n", hack->name, hack->code, hack->base);
     }
 
-    // Clean regional releases must match their validated profile. Recognised ROM hacks
-    // deliberately change its bytes, revision or size; they use normal emulation instead.
+    // Clean regional releases must match their validated profile. A ROM with a regional code whose
+    // bytes, revision or size differ is a hack of it (Origin HeartGold on the Japanese HeartGold), as
+    // the launcher's list already takes it, so started directly it plays the same way: normal emulation.
     if (const char* problem = RegionalProfiles::Check(rom.data(),rom.size()))
     {
-        if (!opt.romHack)
-        {
-            fprintf(stderr,"[regional] %s ROM unchanged; no save was loaded.\n",problem);
-            return 1;
-        }
+        if (!opt.romHack) fprintf(stderr,"[regional] %s Played as a ROM hack of it.\n",problem);
+        opt.romHack = true;
         opt.recomp = false;
         fprintf(stderr,"[regional] ROM hack: %s Continuing with normal emulation.\n",problem);
     }

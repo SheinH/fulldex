@@ -1009,3 +1009,499 @@ The code is copied and Google's page is open: paste the code there, allow Fullde
 Save Folder	存档文件夹
 No Other Game Folders	没有其他游戏文件夹
 Save Folder Changed	已更改存档文件夹
+Bank	银行
+Boxes	盒子
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	银行把你的宝可梦存放在游戏之外的存档文件夹中。宝可梦只能移到同一世代或更新世代的游戏。
+{} moved to {} ({}). The game's save was backed up first.	{}已移到{}({})。已先备份游戏存档。
+{} moved to {} ({}). Both saves were backed up first.	{}已移到{}({})。已先备份两个存档。
+THERE IS NO ROOM IN THE BANK	银行没有空位了
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	宝可梦在游戏中进化，不在银行中
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	银行只保管宝可梦，不进行交换
+Summary	概要
+Close Summary	关闭概要
+Copy As Showdown Text	复制为Showdown文本
+Nature	性格
+Ability	特性
+Item	携带物品
+Met	相遇地点
+Stats	能力值
+Moves	招式
+IV	个体值
+EV	努力值
+Lv	Lv
+Shiny	异色
+Sort By Number	按编号排序
+Sort By Level	按等级排序
+Sort By IVs	按个体值排序
+Sort By Type	按属性排序
+The box is sorted.	盒子已排序。
+The box is sorted. The save was backed up first.	盒子已排序。已先备份存档。
+Could not sort the box. {}	无法排序盒子。{}
+Copied as Showdown text, and saved in the showdown folder.	已复制为Showdown文本，并保存在showdown文件夹中。
+Saved as Showdown text in the showdown folder.	已作为Showdown文本保存在showdown文件夹中。
+Could not save the Showdown text.	无法保存Showdown文本。
+An egg has no Showdown text.	蛋没有Showdown文本。
+CHOOSE A BOX TO SORT	请选择要排序的盒子
+IVs / EVs	个体值 / 努力值
+Sort This Box	排序此盒子
+Select	选择
+Unselect	取消选择
+Clear Selection	清除选择
+Selected	已选择
+Move {} Selected To {}	把选中的{}只移到{}
+{} Pokémon moved to {}. Both saves were backed up first.	已把{}只宝可梦移到{}。已先备份两个存档。
+{} Pokémon moved to {}. The game's save was backed up first.	已把{}只宝可梦移到{}。已先备份游戏存档。
+{} could not move.	{}只无法移动。
+None of them could move there.	都无法移到那里。
+Could not move them. {}	无法移动它们。{}
+Owned	拥有
+Not Owned	未拥有
+Edit	编辑
+Turn On Editing	开启编辑
+Turn Off Editing	关闭编辑
+Max IVs	个体值最大
+Clear EVs	清空努力值
+Level 100	等级100
+Max Friendship	亲密度最大
+Next Nature	下一个性格
+Other Ability	其他特性
+Nothing Looks Wrong	没有发现问题
+Changed.	已更改。
+Changed. The save was backed up first.	已更改。已先备份存档。
+Could not change it. {}	无法更改。{}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	编辑已关闭。在这里更改的宝可梦可能无法用于在线对战或交换。
+Editing is on. The save is backed up before each change.	编辑已开启。每次更改前都会先备份存档。
+Editing is off.	编辑已关闭。
+An IV above 31	个体值超过31
+An EV above 255	努力值超过255
+More than 510 EVs in all	努力值总和超过510
+A level outside 1 to 100	等级不在1到100之间
+A level below the one it was met at	等级低于相遇时的等级
+The same move twice	同一招式两次
+No first move	没有第一个招式
+A Pokémon this game does not have	此游戏中没有的宝可梦
+Mystery Gift	神秘礼物
+Wonder Cards from the mystery-gift folder beside your saves	存档旁mystery-gift文件夹中的神秘卡片
+Open Mystery Gift Folder	打开神秘礼物文件夹
+There is no save for {} yet: play it and save once, then add a gift.	{}还没有存档：先玩一次并存档，然后再添加礼物。
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	存档旁的mystery-gift文件夹中没有此游戏的神秘卡片。请放入神秘卡片文件（钻石、珍珠、白金、心金、魂银用.pcd或.wc4；黑、白、黑2、白2用.pgf），然后再次选择神秘礼物。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档，并上传到云端。
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}正在等你：请找送货员领取。之前的存档在备份中。
+No gift added: {}	未添加礼物：{}
+Rename Box	重命名盒子
+Nickname	昵称
+BOX NAME	盒子名称
+The Box's Name	盒子的名称
+The Pokémon's Nickname	宝可梦的昵称
+The box is renamed.	盒子已重命名。
+Could not rename it. {}	无法重命名。{}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	用下一个盒子和上一个盒子浏览银行的盒子；最后总有一个空盒子。
+Nuzlocke Report	Nuzlocke报告
+Where each Pokémon was met: the first in each place, and the rest	每只宝可梦的相遇地点：每个地点的第一只和其余的
+Saved as {}	已保存为{}
+Could not save the report.	无法保存报告。
+The Hub cannot read this save's Pokémon, or it has none yet.	Hub无法读取此存档的宝可梦，或者还没有宝可梦。
+{} Pokémon met in {} places.	遇到了{}只宝可梦，共{}个地点。
+Trainer Card	训练家卡片
+Name, ID, money, badges and time played; money and items with editing on	名字、ID、金钱、徽章和游戏时间；开启编辑后可改金钱和道具
+ID {}	ID {}
+Money {}	金钱 {}
+Badges {}	徽章 {}
+Played {}	游戏时间 {}
+{} items of {} kinds	{}个道具，共{}种
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	要更改金钱或道具，请开启编辑：移动宝可梦、宝可梦的概要、编辑。
+Max Money	金钱最大
+Refill Items	补满道具
+Money set to the most. Your save before it is in the backups.	金钱已设为最大。之前的存档在备份中。
+{} items refilled to 99. Your save before it is in the backups.	已把{}个道具补到99。之前的存档在备份中。
+Every item is at 99 already.	所有道具已经是99。
+Not changed: {}	未更改：{}
+The Hub cannot read this save's trainer card.	Hub无法读取此存档的训练家卡片。
+Pick Up	拿起
+Put Here	放在这里
+Put Back	放回去
+Holding {}: choose where it goes.	正拿着{}：请选择放到哪里。
+{} moved.	已移动{}。
+{} moved. The saves were backed up first.	已移动{}。已先备份存档。
+Enter: put it here	Enter：放在这里
+Esc: put it back	Esc：放回去
+Enter: pick up	Enter：拿起
+Right: more	右：更多
+Right Box	右边的盒子
+Left Box	左边的盒子
+An Empty Place	空位
+Enter puts {} here.	按Enter把{}放在这里。
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	按Enter拿起宝可梦，再放到这里，这个游戏或另一个都可以。
+THE PARTY IS ARRANGED IN THE GAME	队伍请在游戏中排列
+Looks Right	看起来正常
+Check It	需检查
+Game Tools	游戏工具
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	神秘礼物、训练家卡片、Nuzlocke报告和备份
+{} Games	{}个游戏
+{} Game	{}个游戏
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	每个游戏的工具：用你的神秘卡片文件送出神秘礼物、查看训练家卡片、生成每只宝可梦相遇地点的Nuzlocke报告，以及回到备份。
+Open it to choose a game.	打开以选择游戏。
+No game has a save yet	还没有游戏有存档
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	选择一个游戏来使用其工具：神秘礼物、训练家卡片、Nuzlocke报告，以及备份、导出和导入。
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（移动宝可梦、一只宝可梦、编辑）。写入前会先备份存档。
+A ROM hack's save is only read here: its items and data can be its own.	这里只读取改版ROM的存档：其道具和数据可能是自己的。
+Your Pokémon in every game and the Bank: move, sort, check and edit	每个游戏和银行里的宝可梦：移动、排序、查看和编辑
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	每个游戏和银行里的宝可梦，按盒子显示：拿起一只放到另一个游戏、银行或另一个盒子；查看概要；排序和编辑。
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（银行、一只宝可梦、编辑）。写入前会先备份存档。
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	要更改金钱或道具，请开启编辑：银行、宝可梦、编辑。
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	这里只能查看改版ROM的存档：无法拿起其中的宝可梦。
+The save did not read back as written, so it was put back as it was	存档无法按写入的内容读回，因此已恢复原样
+The save did not read back as written: restore its backup	存档无法按写入的内容读回：请恢复其备份
+Snapshots	快照
+None yet: copies you keep until you delete them	暂无：保留到你删除为止的副本
+1 kept	已保留 1 个
+{} kept	已保留 {} 个
+Take A Snapshot	创建快照
+Go Back To {}	回到 {}
+Go Back To {}?	回到 {}？
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	快照是此存档的副本，会一直保留到你删除为止，而备份会不断更替。在重大选择前创建一个，随时都可以回到它。
+There is no save to take a snapshot of yet.	还没有可以创建快照的存档。
+Could not take a snapshot.	无法创建快照。
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	已创建快照。它会保存在存档旁的 snapshots 文件夹中，直到你删除它。
+That snapshot is not there any more.	该快照已不存在。
+The snapshot cannot be read.	无法读取快照。
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	当前存档会先放入备份，因此可以用“恢复备份”找回。
+Not restored: your save could not be backed up first.	未恢复：无法先备份你的存档。
+Not restored: {}	未恢复：{}
+Back to the snapshot from {}. Your save before it is in the backups.	已回到 {} 的快照。之前的存档在备份中。
+Copy {} Selected To {}	将选中的 {} 只复制到 {}
+{} Pokémon copied to {}.	已将 {} 只宝可梦复制到 {}。
+{} Pokémon copied to {}. The save there was backed up first.	已将 {} 只宝可梦复制到 {}。目标存档已先备份。
+Could not copy them. {}	无法复制。{}
+None of them could be copied there.	没有一只能复制到那里。
+{} could not be copied.	{} 只无法复制。
+Release {} Selected	放生选中的 {} 只
+Yes, Release {}	是，放生 {} 只
+Keep Them	保留它们
+Leaves its {} behind	留下所携带的 {}
+Forgets {}	忘记 {}
+Move it anyway?	仍要移动吗？
+Yes, Move It	是，移动
+Keep It Here	留在这里
+Released Pokémon are gone from the save for good. It is backed up first.	放生的宝可梦会从存档中永久消失。会先进行备份。
+{} Pokémon released.	已放生 {} 只宝可梦。
+{} Pokémon released. The save was backed up first.	已放生 {} 只宝可梦。存档已先备份。
+{} could not be released.	{} 只无法放生。
+Could not release them. {}	无法放生。{}
+None of them could be released. {}	没有一只能放生。{}
+The last Pokémon in the party cannot be released	队伍中的最后一只宝可梦无法放生
+Lock This Box	锁定此盒子
+Unlock This Box	解锁此盒子
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	盒子已锁定。在解锁之前，里面的宝可梦不能移动、放生、编辑或排序，也不能放入新的宝可梦。
+Box unlocked.	盒子已解锁。
+That box is locked	该盒子已锁定
+{} (Locked)	{}（已锁定）
+Next Wallpaper	下一个壁纸
+Previous Wallpaper	上一个壁纸
+Wallpaper {} of {}. The save was backed up first.	壁纸 {}/{}。存档已先备份。
+Could not change the wallpaper. {}	无法更换壁纸。{}
+Choose A Game On The Main Screen	在主屏幕上选择一个游戏
+Ball	球
+Never	从未
+Import Showdown Text	导入Showdown文本
+From The Clipboard	从剪贴板
+{} added to {}. The save was backed up first.	已将{}加入{}。之前已备份存档。
+Could not import it. {}	无法导入。{}
+Could not import it: {} is not known.	无法导入：无法识别{}。
+Could not import it: {} is not in this game.	无法导入：本游戏中没有{}。
+Could not import it: {} is not one of its abilities.	无法导入：{}不是它的特性。
+Choose one of your games to import into	请选择要导入到的游戏
+No Pokémon is named in that text	该文本中没有宝可梦名称
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	未找到Showdown文本。请先复制一个配置，或把.txt文件放入showdown文件夹。
+Change A Move	更换招式
+Held Item	携带物品
+Set Level	设定等级
+No Held Item	不携带物品
+Search Again	重新搜索
+Move {}: {}	招式{}：{}
+Nothing matches {}.	没有与{}匹配的结果。
+Move	招式
+Part Of A Move's Name	招式名称的一部分
+Part Of An Item's Name	物品名称的一部分
+A Level From 1 To 100	1到100之间的等级
+It already knows that move	它已经会这个招式了
+A level is 1 to 100	等级为1到100
+That move is not in this game	本游戏中没有这个招式
+That item is not in this game	本游戏中没有这个物品
+Set IVs	设置个体值
+Set EVs	设置努力值
+IVs	个体值
+EVs	努力值
+Six Numbers In Stat Order, Or One For All	按能力顺序输入六个数字，或输入一个用于全部
+Type one number or six	请输入一个或六个数字
+Each number is 0 to 31	每个数字为0到31
+Each number is at most 255	每个数字最多为255
+Each number is at most 252	每个数字最多为252
+The six add up to at most 510	六个数字之和最多为510
+IVs And EVs	个体值和努力值
+Space	空格
+Shiny, Ball And More	异色、球等
+Make It Shiny	设为异色
+Make It Not Shiny	取消异色
+Next Ball	下一种球
+Give Pokérus	感染宝可病毒
+Remove Pokérus	移除宝可病毒
+Trainer Name	初训家名字
+Met Level	相遇等级
+The Original Trainer's Name	初训家的名字
+The Level It Was Met At, 0 To 100	相遇时的等级，0到100
+A name is 1 to 7 letters	名字为1到7个字
+A name is 1 to 12 letters	名字为1到12个字
+A met level is 0 to 100	相遇等级为0到100
+This game has no balls to choose	本游戏没有可选的球
+Met Place	相遇地点
+Met Date	相遇日期
+Part Of A Place's Name	地点名称的一部分
+Year, Month And Day, Like 2008-03-15	年、月、日，例如2008-03-15
+That place is not in this game	本游戏中没有这个地点
+This game keeps no met date	本游戏不记录相遇日期
+A date is a real day from 2000 to 2099	日期必须是2000年到2099年之间的真实日期
+Check Its Moves	检查招式
+The Bank has no game to check its moves against. Check it in a game's box.	银行没有可用来检查招式的游戏。请在某个游戏的箱子里检查。
+The Bank has no game to check its moves against.	银行没有可用来检查招式的游戏。
+Check it in a game's box.	请在某个游戏的箱子里检查。
+The move check reads a DS game of Gen 4 or 5 for now.	招式检查目前只读取第4或第5世代的DS游戏。
+Could not read the game's data from its ROM.	无法从ROM读取游戏数据。
+Every move it knows can be learned in this game.	它会的招式都能在本游戏中学会。
+No way found to learn {}. An event or a trade may have taught it.	没有找到学会{}的方法。可能来自活动或交换。
+No way found to learn {}.	没有找到学会{}的方法。
+An event or a trade may have taught it.	可能来自活动或交换。
+Held Item: {}	携带物品：{}
+Level: {}	等级：{}
+Ball: {}	球：{}
+Trainer Name: {}	初训家：{}
+Met Place: {}	相遇地点：{}
+Met Date: {}	相遇日期：{}
+Met Level: {}	相遇等级：{}
+IVs: {}	个体值：{}
+EVs: {}	努力值：{}
+No way found to learn {}	没有找到学会{}的方法
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP、攻击、防御、特攻、特防、速度，或一个用于全部
+An ability this Pokémon cannot have	这只宝可梦不能拥有的特性
+A gender this Pokémon cannot have	这只宝可梦不可能有的性别
+A gender its personality value does not give	与性格值不符的性别
+A ball its game does not have	原游戏中没有的球
+A met place its game does not have	原游戏中没有的相遇地点
+Fix It	修正
+Fixed 1 thing.	修正了1处。
+Fixed {} things.	修正了{}处。
+Nothing here can be fixed for you	这里没有可以替你修正的内容
+About It	基本
+Where It Came From	来历
+Friendship	亲密度
+Pokérus	宝可病毒
+Move 1	招式1
+Move 2	招式2
+Move 3	招式3
+Move 4	招式4
+Yes	是
+No	否
+Type a new nickname.	输入新的昵称。
+Type a new value. What it can be is shown beside the box.	输入新的数值。可用的范围显示在输入框旁边。
+Type a new value.	输入新的数值。
+What it can be is shown beside the box.	可用的范围显示在输入框旁边。
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	下一个性格。第3、4世代的性格由性格值决定，因此不会改变。
+Its other ability, from Gen 5 on.	它的另一个特性（第5世代起）。
+Search by part of its name, then choose one of those found.	按名称的一部分搜索，然后从结果中选择。
+Sets friendship to the most, 255.	把亲密度设为最高的255。
+Turns shininess on or off, keeping its nature, gender and ability.	切换异色，保留性格、性别和特性。
+Gives Pokérus or takes it away.	感染或移除宝可病毒。
+The next ball its game has.	它的游戏中的下一种球。
+Every IV to 31.	所有个体值设为31。
+Every EV to 0.	所有努力值设为0。
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	修正特性、性别和球。招式和其他由你决定。
+Stops changes until you turn editing on again.	在再次开启编辑前停止更改。
+Back to the Summary.	返回概要。
+Change Many	批量修改
+Max IVs For Each	全部个体值最大
+Clear EVs For Each	全部努力值清零
+Max Friendship For Each	全部亲密度最大
+Set Level For Each	设置全部等级
+Fix Each One It Can	修正所有能修正的
+Changes go to every Pokémon in this box.	更改将应用到此箱子里的所有宝可梦。
+Changes go to the {} selected.	更改将应用到选中的{}只。
+Changed 1 Pokémon.	已修改1只宝可梦。
+Changed {} Pokémon.	已修改{}只宝可梦。
+Nothing needed changing.	没有需要修改的。
+{} could not change.	{}只无法修改。
+The move check reads a GBA or DS game for now.	招式检查目前只读取GBA或DS游戏。
+Find A Pokémon	查找宝可梦
+Find A Pokemon	查找宝可梦
+A Name, A Move, A Trainer Or Shiny	名字、招式、初训家或异色
+Found it.	找到了。
+shiny	异色
+Open The Bag	打开背包
+Items	道具
+Key Items	重要物品
+TMs And HMs	招式学习器
+Mail	邮件
+Medicine	药品
+Berries	树果
+Poké Balls	精灵球
+Battle Items	战斗道具
+Candies	糖果
+Z-Crystals	Z纯晶
+Treasures	宝物
+PC Items	电脑里的道具
+Other Items	其他道具
+Items Bank	道具银行
+Next Page	下一页
+Previous Page	上一页
+Add An Item	添加道具
+Change The Number	更改数量
+Put In The Items Bank	放入道具银行
+HOW MANY	数量
+How Many	数量
+A Number; 0 Takes It Away	数量（0为移除）
+Added.	已添加。
+Put in the Items Bank.	已放入道具银行。
+Taken into this game.	已放入此游戏。
+Could not write the Items Bank.	无法写入道具银行。
+Turn on editing to change the bag.	开启编辑才能更改背包。
+That is more than the pocket holds	超过了口袋能放的数量
+That pocket is full	那个口袋已满
+There is nothing there	那里什么都没有
+Type a number	请输入数字
+Bag	背包
+Pockets	口袋
+Items kept here can go into any of your games that has them.	这里保存的道具可以放入任何拥有它们的游戏。
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	选择一个口袋，再选择道具来更改数量或放入道具银行。
+Lay Out A Living Dex	排成活体图鉴
+Yes, Lay It Out	是，开始排列
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	这会把整个银行按图鉴顺序排列：每种一只放在各自的位置，其余放在后面。会先备份银行。
+Laid out {} kinds in Pokédex order.	已按图鉴顺序排列{}种。
+Nothing is missing.	没有缺少的。
+Missing {}: {}.	缺少{}种：{}。
+{} more after them.	后面还有{}只。
+Could not lay it out.	无法排列。
+The Bank is empty	银行是空的
+The move check reads a GBA, DS or 3DS game for now.	招式检查目前只读取GBA、DS或3DS游戏。
+Missing {}: {} and more.	缺少{}种：{}等。
+The save was backed up first.	已先备份存档。
+Both saves were backed up first.	已先备份两个存档。
+The saves were backed up first.	已先备份存档。
+The game's save was backed up first.	已先备份游戏存档。
+Placed {} Pokémon in Pokédex order.	已按图鉴顺序放置{}只宝可梦。
+{} did not fit and are still in the Items Bank.	{}个放不下，仍在道具银行中。
+THE POCKET HOLDS NO MORE OF IT	口袋放不下更多了
+Most In A Stack	最多数量
+This pocket is empty.	这个口袋是空的。
+Nothing is in the Items Bank yet.	道具银行里还没有东西。
+Nothing matches.	没有匹配项。
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	更改数量可设定个数（0为取出）。放入道具银行可留给你的其他游戏。
+Items kept here can go into any of your games that has them. A: take it into this game.	这里的道具可以放入任何有该道具的游戏。A：放入此游戏。
+A: add one to its pocket.	A：向其口袋加入一个。
+Choose a pocket, or the Items Bank.	选择一个口袋或道具银行。
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A：更改数量或放入道具银行。B：返回口袋。
+Turn on editing to change the bag. B: back to the pockets.	要更改背包请先开启编辑。B：返回口袋。
+Saves found in other emulators are listed first, the newest at the top.	在其他模拟器中找到的存档排在前面，最新的在最上面。
+A file you choose, the import folder, or another emulator's save	选择的文件、导入文件夹或其他模拟器的存档
+From the import folder, or another emulator's save	来自导入文件夹或其他模拟器的存档
+Import {}?	导入{}？
+It replaces {}'s save.	它会替换{}的存档。
+Yours is backed up first, so Restore A Backup can bring it back.	你的存档会先备份，可用“恢复备份”找回。
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	你的存档会先备份，可用“恢复备份”找回，新存档会上传到云端。
+Imported {}.	已导入{}。
+Not imported: {}.	未导入：{}。
+It cannot be read.	无法读取。
+Not imported: your save could not be backed up first.	未导入：无法先备份你的存档。
+Choose the save to bring in.	选择要导入的存档。
+Your save as it is now is backed up first.	当前存档会先备份。
+Your save as it is now is backed up first, and the new one goes up to the cloud.	当前存档会先备份，新存档会上传到云端。
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	把.sav（或DeSmuME的.dsv）放进存档旁的导入文件夹，然后在这里选择。
+Your save before it is in the backups.	之前的存档在备份中。
+Where To Catch	捕捉地点
+Reading your games...	正在读取你的游戏...
+Not in the wild in your games.	在你的游戏中不会野生出现。
+Grass	草丛
+Dark Grass	深草丛
+Rustling Grass	摇晃的草丛
+Surf	冲浪
+Rippling Water	波动的水面
+Fishing	钓鱼
+Rippling Fishing	在波动的水面钓鱼
+Morning Grass	草丛（早上）
+Day Grass	草丛（白天）
+Night Grass	草丛（夜晚）
+Rock Smash	碎岩
+Old Rod	破旧钓竿
+Good Rod	好钓竿
+Super Rod	厉害钓竿
+Grass / Cave	草丛／洞窟
+Night Fishing Replacement	夜间钓鱼
+Poké Radar	宝可追踪
+With A GBA Game	插入GBA游戏
+Swarm	大量出现
+more place	个地点
+more places	个地点
+Met at {} at Lv {}, where it lives in this game.	设为在{}以{}级遇见（它在此游戏中的栖息地）。
+It is not in the wild in this game, so its met place was left as it was.	它在此游戏中不会野生出现，所以遇见地点保持不变。
+{} added to {}.	已将{}加入{}。
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	性格值和个体值已按野生宝可梦的方式设定(个体值共降低{}点)。
+Its personality was set as a wild one's would be; its IVs stayed the same.	性格值已按野生宝可梦的方式设定;个体值保持不变。
+Hatch Eggs Soon	让蛋快点孵化
+Eggs ready to hatch: {}.	即将孵化的蛋:{}个。
+There are no eggs in your boxes to hatch.	盒子里没有可以孵化的蛋。
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	性格值和个体值已按野生宝可梦的方式设定(个体值降低1点)。
+Horde	群体
+Wild	野生
+SOS Battle	SOS对战
+Hall Of Fame	名人堂
+The teams that became Champion	成为冠军的队伍
+No team has entered the Hall of Fame yet.	还没有队伍进入名人堂。
+Teams in the Hall of Fame: {}.	名人堂中的队伍:{}。
+The latest: {}.	最近:{}。
+The first: {}.	第一支:{}。
+Roaming Pokémon	游走宝可梦
+The legendary Pokémon that roams the region	在地区内游走的传说宝可梦
+No Pokémon roams in this game yet.	这个游戏里还没有游走的宝可梦。
+{} roams the region at Lv {}.	{}正以{}级在地区内游走。
+{} no longer roams: it was caught or defeated.	{}不再游走:已被捕获或打倒。
+Day Care	培育屋
+Who is in the Day Care, and its egg; an egg made ready with editing on	培育屋里的宝可梦和蛋；开启编辑后可以准备好蛋
+Event Flags	事件标志
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	剧情、赠送和传说的宝可梦（PKHeX 的名称）；开启编辑后可以更改
+Nobody is in the Day Care.	培育屋里没有宝可梦。
+{} Lv {}, left at Lv {}	{} LV {}，寄放时 LV {}
+{} Lv {}	{} LV {}
+An egg is waiting at the Day Care.	培育屋里有蛋在等着。
+These two can have an egg.	这两只可以生蛋。
+These two cannot have an egg together.	这两只不能一起生蛋。
+Egg Ready Now	立即准备好蛋
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	要准备好蛋，请开启编辑：银行、宝可梦、编辑。
+An egg is waiting: take it from the Day Care man.	有蛋在等着：去找培育屋的老爷爷领取。
+Legendary Pokémon	传说的宝可梦
+Story	剧情
+Gifts And Trades	赠送和交换
+Events	事件
+Useful	实用
+Named flags: {#}, {#} of them on.	有名称的标志：{} 个，其中 {} 个开启。
+Choose one to turn it on or off.	选择一个即可开启或关闭。
+Changing one can confuse the story: your save is backed up first.	更改可能会打乱剧情：会先备份你的存档。
+To change one, turn on editing: Bank, a Pokémon, Edit.	要更改，请开启编辑：银行、宝可梦、编辑。
+Page {#} of {#}.	第 {} 页，共 {} 页。
+Turned on: {}.	已开启：{}。
+Turned off: {}.	已关闭：{}。
+These two cannot have an egg together	这两只不能一起生蛋
+No such flag in this game	这个游戏没有这个标志
+Teams: {#}, the newest first.	队伍：{} 支，最新的在前。
+Entry {#}	第 {} 次
+Newest	最新
+Roaming	游走中
+Caught Or Defeated	已捕获或已打倒
+Left at Lv {}	寄放时 LV {}
+Male	雄性
+Female	雌性
+Leave a second Pokémon to have an egg.	再寄放一只宝可梦才能生蛋。
+A: turn it on or off.	A：开启或关闭。
+This game has no named flags.	这个游戏没有有名称的标志。
+Find A Flag	查找标志
+Part Of A Flag's Name, Or Nothing For All	标志名称的一部分，留空显示全部
+Route 117	117号道路
+Battle Resort	对战度假区

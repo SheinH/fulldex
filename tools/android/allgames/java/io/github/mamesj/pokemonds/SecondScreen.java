@@ -35,6 +35,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private int[] pixels = new int[256 * 192];
     private volatile int sourceWidth=256,sourceHeight=192;
     private volatile int mode;
+    private volatile boolean launcher; // (the launcher uses the second screen, whatever the games' mode)
     private volatile int touch;
     private volatile boolean ready, haveFrame;
     private volatile ScreenView view;
@@ -78,6 +79,9 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     }
     void running(boolean on) {
         ui.post(() -> { if (!closed) { running = on; touch = 0; sync(); } });
+    }
+    void launcher(boolean on) {
+        ui.post(() -> { if (!closed) { launcher = on; touch = 0; sync(); } });
     }
     void resumed(boolean on) {
         resumed = on;
@@ -130,7 +134,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         }
     }
     private void sync() {
-        Display target = !closed && running && resumed && mode != OFF ? target() : null;
+        Display target = !closed && running && resumed && (mode != OFF || launcher) ? target() : null;
         if (target == null) { dismiss(); return; }
         if (presentation != null && presentation.isShowing()
             && presentation.getDisplay().getDisplayId() == target.getDisplayId()) return;

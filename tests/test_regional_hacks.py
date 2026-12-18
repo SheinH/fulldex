@@ -1,4 +1,5 @@
-"""Compile the real pre-save launch gate against a synthetic regional ROM header."""
+"""Compile the real pre-save launch gate against a synthetic regional ROM header: a changed regional ROM
+plays as a hack of it (normal emulation), whether or not it was started as one."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -34,8 +35,11 @@ int main() {
     std::vector<uint8_t> rom(512);
     std::memcpy(rom.data() + 12, "IPKJ", 4);
     assert(RegionalProfiles::Check(rom.data(), rom.size()) != nullptr);
+    // (Started directly or from the list, a changed regional ROM plays as a hack of it: normal emulation.)
     bool recompiled = true;
-    assert(launchGate(rom, false, recompiled) == 1);
+    assert(launchGate(rom, false, recompiled) == 0);
+    assert(!recompiled);
+    recompiled = true;
     assert(launchGate(rom, true, recompiled) == 0);
     assert(!recompiled);
 }

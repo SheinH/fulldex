@@ -1,5 +1,7 @@
 #include "hack_names.h"
 #include <cassert>
+#include <string>
+#include <vector>
 #include <cstdio>
 int main()
 {
@@ -15,5 +17,17 @@ int main()
     const HackNames::Hack* mono = HackNames::ForPatch("monomyth");
     assert(HackNames::IsThatHack(*mono, "eb660caffbc26e1f09f86714d03af4c3eccd9e4d", "x.gba"));
     assert(HackNames::IsThatHack(*HackNames::ForPatch("inclement"), "0", "Pokemon Inclement Emerald 1.13.gba"));
-    std::puts("GBA hack names: only the hack itself takes its name and picture.");
+// (By contents: a ROM with Radical Red's two marks is Radical Red, whatever its file; one mark is not enough.)
+    {
+        std::vector<uint8_t> rom(4096, 0xFF);
+        const std::vector<uint8_t> a = HackNames::Gen3Bytes("Burning Bul."), b = HackNames::Gen3Bytes("Banned Spell");
+        std::copy(a.begin(), a.end(), rom.begin() + 100);
+        assert(HackNames::ByContents(rom) == nullptr);
+        std::copy(b.begin(), b.end(), rom.begin() + 900);
+        const HackNames::Hack* h = HackNames::ByContents(rom);
+        assert(h && std::string(h->patch) == "radicalred");
+        assert(HackNames::IsThatHack(*h, "0", "game.gba", "Radical Red"));
+        assert(!HackNames::IsThatHack(*h, "0", "game.gba", "GAME"));
+    }
+        std::puts("GBA hack names: only the hack itself takes its name and picture.");
 }

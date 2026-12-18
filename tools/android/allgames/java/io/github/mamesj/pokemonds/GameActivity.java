@@ -464,6 +464,11 @@ public class GameActivity extends SDLActivity {
         GameActivity activity = self;
         if (activity != null && activity.secondScreen != null) activity.secondScreen.setMode(mode);
     }
+    // (The launcher's second screen: on while the launcher shows, whatever the games' second screen mode.)
+    public static void setLauncherSecondScreen(boolean on) {
+        GameActivity activity = self;
+        if (activity != null && activity.secondScreen != null) activity.secondScreen.launcher(on);
+    }
     public static void setDsRunning(boolean running) {
         GameActivity activity = self;
         if (activity != null && activity.secondScreen != null) activity.secondScreen.running(running);

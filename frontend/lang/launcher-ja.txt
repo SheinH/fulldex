@@ -1009,3 +1009,499 @@ The code is copied and Google's page is open: paste the code there, allow Fullde
 Save Folder	セーブフォルダ
 No Other Game Folders	ほかのゲームフォルダがありません
 Save Folder Changed	セーブフォルダを変更しました
+Bank	バンク
+Boxes	ボックス
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	バンクはゲームの外、セーブフォルダにポケモンを預かります。ポケモンは同じ世代か、より新しい世代のゲームにだけ移せます。
+{} moved to {} ({}). The game's save was backed up first.	{}を{}({})に移しました。先にゲームのセーブをバックアップしました。
+{} moved to {} ({}). Both saves were backed up first.	{}を{}({})に移しました。先に両方のセーブをバックアップしました。
+THERE IS NO ROOM IN THE BANK	バンクに空きがありません
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	ポケモンはバンクではなくゲームの中で進化します
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	バンクはポケモンを預かるだけで、交換はしません
+Summary	ようす
+Close Summary	ようすを閉じる
+Copy As Showdown Text	Showdown形式でコピー
+Nature	せいかく
+Ability	とくせい
+Item	もちもの
+Met	であった場所
+Stats	ステータス
+Moves	わざ
+IV	個体値
+EV	努力値
+Lv	Lv
+Shiny	色違い
+Sort By Number	番号順に並べる
+Sort By Level	レベル順に並べる
+Sort By IVs	個体値順に並べる
+Sort By Type	タイプ順に並べる
+The box is sorted.	ボックスを並べ替えました。
+The box is sorted. The save was backed up first.	ボックスを並べ替えました。先にセーブをバックアップしました。
+Could not sort the box. {}	ボックスを並べ替えられませんでした。{}
+Copied as Showdown text, and saved in the showdown folder.	Showdown形式でコピーし、showdownフォルダに保存しました。
+Saved as Showdown text in the showdown folder.	Showdown形式でshowdownフォルダに保存しました。
+Could not save the Showdown text.	Showdown形式で保存できませんでした。
+An egg has no Showdown text.	タマゴはShowdown形式にできません。
+CHOOSE A BOX TO SORT	並べ替えるボックスを選んでください
+IVs / EVs	個体値 / 努力値
+Sort This Box	このボックスを並べ替える
+Select	えらぶ
+Unselect	えらぶのをやめる
+Clear Selection	選択をすべて解除
+Selected	選択中
+Move {} Selected To {}	選んだ{}匹を{}へ移す
+{} Pokémon moved to {}. Both saves were backed up first.	ポケモン{}匹を{}に移しました。先に両方のセーブをバックアップしました。
+{} Pokémon moved to {}. The game's save was backed up first.	ポケモン{}匹を{}に移しました。先にゲームのセーブをバックアップしました。
+{} could not move.	{}匹は移せませんでした。
+None of them could move there.	どれも移せませんでした。
+Could not move them. {}	移せませんでした。{}
+Owned	持っている
+Not Owned	持っていない
+Edit	へんしゅう
+Turn On Editing	へんしゅうをオンにする
+Turn Off Editing	へんしゅうをオフにする
+Max IVs	個体値を最大に
+Clear EVs	努力値をリセット
+Level 100	レベル100
+Max Friendship	なつき度を最大に
+Next Nature	次のせいかく
+Other Ability	ほかのとくせい
+Nothing Looks Wrong	おかしな所はありません
+Changed.	変更しました。
+Changed. The save was backed up first.	変更しました。先にセーブをバックアップしました。
+Could not change it. {}	変更できませんでした。{}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	へんしゅうはオフです。ここで変えたポケモンは、通信対戦や交換で使えないことがあります。
+Editing is on. The save is backed up before each change.	へんしゅうはオンです。変更のたびに先にセーブをバックアップします。
+Editing is off.	へんしゅうはオフです。
+An IV above 31	31を超える個体値
+An EV above 255	255を超える努力値
+More than 510 EVs in all	努力値の合計が510を超えています
+A level outside 1 to 100	1から100の外のレベル
+A level below the one it was met at	出会ったときより低いレベル
+The same move twice	同じわざが2つ
+No first move	1つめのわざがありません
+A Pokémon this game does not have	このゲームにいないポケモン
+Mystery Gift	ふしぎなおくりもの
+Wonder Cards from the mystery-gift folder beside your saves	セーブの横のmystery-giftフォルダのふしぎなカード
+Open Mystery Gift Folder	ふしぎなおくりものフォルダを開く
+There is no save for {} yet: play it and save once, then add a gift.	{}のセーブがまだありません。一度遊んでセーブしてから、おくりものを追加してください。
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	セーブの横のmystery-giftフォルダに、このゲームのふしぎなカードがありません。ふしぎなカードのファイル(ダイヤモンド・パール・プラチナ・ハートゴールド・ソウルシルバーは.pcdか.wc4、ブラック・ホワイト・ブラック2・ホワイト2は.pgf)を入れてから、もう一度ふしぎなおくりものを選んでください。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップします。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップし、クラウドにも送ります。
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}が届いています。はいたついんから受け取ってください。前のセーブはバックアップにあります。
+No gift added: {}	おくりものを追加できませんでした: {}
+Rename Box	ボックスの名前を変える
+Nickname	ニックネーム
+BOX NAME	ボックスの名前
+The Box's Name	ボックスの名前
+The Pokémon's Nickname	ポケモンのニックネーム
+The box is renamed.	ボックスの名前を変えました。
+Could not rename it. {}	名前を変えられませんでした。{}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	次のボックスと前のボックスでバンクのボックスを見られます。最後にはいつも空のボックスがあります。
+Nuzlocke Report	ナズロック記録
+Where each Pokémon was met: the first in each place, and the rest	ポケモンと出会った場所: 場所ごとの最初の1匹と、そのほか
+Saved as {}	{}として保存しました
+Could not save the report.	記録を保存できませんでした。
+The Hub cannot read this save's Pokémon, or it has none yet.	Hubはこのセーブのポケモンを読めないか、まだポケモンがいません。
+{} Pokémon met in {} places.	{}匹のポケモンと{}か所で出会いました。
+Trainer Card	トレーナーカード
+Name, ID, money, badges and time played; money and items with editing on	名前・ID・おこづかい・バッジ・プレイ時間。へんしゅうがオンならおこづかいと道具も
+ID {}	ID {}
+Money {}	おこづかい {}
+Badges {}	バッジ {}
+Played {}	プレイ時間 {}
+{} items of {} kinds	道具{}個（{}種類）
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: ポケモンを移動、ポケモンのようす、へんしゅう。
+Max Money	おこづかいを最大に
+Refill Items	道具を補充
+Money set to the most. Your save before it is in the backups.	おこづかいを最大にしました。前のセーブはバックアップにあります。
+{} items refilled to 99. Your save before it is in the backups.	道具{}個を99にしました。前のセーブはバックアップにあります。
+Every item is at 99 already.	道具はすべて99です。
+Not changed: {}	変更していません: {}
+The Hub cannot read this save's trainer card.	Hubはこのセーブのトレーナーカードを読めません。
+Pick Up	つかむ
+Put Here	ここにおく
+Put Back	もとにもどす
+Holding {}: choose where it goes.	{}をつかんでいます。おく場所を選んでください。
+{} moved.	{}を移しました。
+{} moved. The saves were backed up first.	{}を移しました。先にセーブをバックアップしました。
+Enter: put it here	Enter: ここにおく
+Esc: put it back	Esc: もとにもどす
+Enter: pick up	Enter: つかむ
+Right: more	右: そのほか
+Right Box	右のボックス
+Left Box	左のボックス
+An Empty Place	あいている場所
+Enter puts {} here.	Enterで{}をここにおきます。
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Enterでポケモンをつかみ、ここにおけます。このゲームでも、もう一方でも。
+THE PARTY IS ARRANGED IN THE GAME	てもちは ゲームの中で ならべかえてください
+Looks Right	問題なし
+Check It	要確認
+Game Tools	ゲームのツール
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	ふしぎなおくりもの・トレーナーカード・ナズロック記録・バックアップ
+{} Games	{}本のゲーム
+{} Game	{}本のゲーム
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	ゲームごとのツール: ふしぎなカードのファイルからふしぎなおくりものを届け、トレーナーカードを見て、ポケモンと出会った場所のナズロック記録を作り、バックアップにもどせます。
+Open it to choose a game.	開いてゲームを選んでください。
+No game has a save yet	まだセーブのあるゲームがありません
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	ツールを使うゲームを選んでください: ふしぎなおくりもの、トレーナーカード、ナズロック記録、バックアップ・書き出し・読み込み。
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(ポケモンを移動、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
+A ROM hack's save is only read here: its items and data can be its own.	改造ROMのセーブはここでは読むだけです。道具やデータが独自のことがあります。
+Your Pokémon in every game and the Bank: move, sort, check and edit	すべてのゲームとバンクのポケモン: 移動・並べ替え・確認・へんしゅう
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	すべてのゲームとバンクのポケモンをボックスごとに: つかんで、ほかのゲーム・バンク・ボックスにおけます。ようすを見て、並べ替え、へんしゅうもできます。
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(バンク、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	改造ROMのセーブはここでは見るだけです。ポケモンはつかめません。
+The save did not read back as written, so it was put back as it was	セーブデータが書いたとおりに読み戻せなかったため、元に戻しました
+The save did not read back as written: restore its backup	セーブデータが書いたとおりに読み戻せませんでした。バックアップを復元してください
+Snapshots	スナップショット
+None yet: copies you keep until you delete them	まだありません：削除するまで残るコピー
+1 kept	1 件保存
+{} kept	{} 件保存
+Take A Snapshot	スナップショットを作る
+Go Back To {}	{} に戻る
+Go Back To {}?	{} に戻りますか？
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	スナップショットは、削除するまで残るこのセーブデータのコピーです。バックアップは入れ替わっていきます。大きな選択の前に作っておけば、いつでもそこに戻れます。
+There is no save to take a snapshot of yet.	スナップショットを作るセーブデータがまだありません。
+Could not take a snapshot.	スナップショットを作れませんでした。
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	スナップショットを作りました。削除するまで、セーブフォルダの snapshots に残ります。
+That snapshot is not there any more.	そのスナップショットはもうありません。
+The snapshot cannot be read.	スナップショットを読み込めません。
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	今のセーブデータは先にバックアップに入るので、「バックアップを復元」で戻せます。
+Not restored: your save could not be backed up first.	復元していません：先にセーブデータをバックアップできませんでした。
+Not restored: {}	復元していません：{}
+Back to the snapshot from {}. Your save before it is in the backups.	{} のスナップショットに戻しました。それまでのセーブデータはバックアップにあります。
+Copy {} Selected To {}	選んだ {} 匹を {} にコピー
+{} Pokémon copied to {}.	{} 匹のポケモンを {} にコピーしました。
+{} Pokémon copied to {}. The save there was backed up first.	{} 匹のポケモンを {} にコピーしました。コピー先のセーブデータは先にバックアップしました。
+Could not copy them. {}	コピーできませんでした。{}
+None of them could be copied there.	どれもそこにはコピーできませんでした。
+{} could not be copied.	{} 匹はコピーできませんでした。
+Release {} Selected	選んだ {} 匹を逃がす
+Yes, Release {}	はい、{} 匹を逃がす
+Keep Them	逃がさない
+Leaves its {} behind	{} は置いていきます
+Forgets {}	{} を忘れます
+Move it anyway?	それでも移動しますか？
+Yes, Move It	はい、移動する
+Keep It Here	ここに残す
+Released Pokémon are gone from the save for good. It is backed up first.	逃がしたポケモンはセーブデータから完全にいなくなります。先にバックアップします。
+{} Pokémon released.	{} 匹のポケモンを逃がしました。
+{} Pokémon released. The save was backed up first.	{} 匹のポケモンを逃がしました。セーブデータは先にバックアップしました。
+{} could not be released.	{} 匹は逃がせませんでした。
+Could not release them. {}	逃がせませんでした。{}
+None of them could be released. {}	どれも逃がせませんでした。{}
+The last Pokémon in the party cannot be released	手持ちの最後のポケモンは逃がせません
+Lock This Box	このボックスをロック
+Unlock This Box	このボックスのロックを解除
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	ボックスをロックしました。ロックを解除するまで、中のポケモンは移動・逃がす・編集・並べ替えができず、新しく入れることもできません。
+Box unlocked.	ボックスのロックを解除しました。
+That box is locked	そのボックスはロックされています
+{} (Locked)	{}（ロック中）
+Next Wallpaper	次の壁紙
+Previous Wallpaper	前の壁紙
+Wallpaper {} of {}. The save was backed up first.	壁紙 {}/{}。セーブデータは先にバックアップしました。
+Could not change the wallpaper. {}	壁紙を変えられませんでした。{}
+Choose A Game On The Main Screen	メイン画面でゲームを選んでください
+Ball	ボール
+Never	まだ
+Import Showdown Text	Showdownのテキストを読み込む
+From The Clipboard	クリップボードから
+{} added to {}. The save was backed up first.	{}を{}に追加しました。先にセーブデータをバックアップしました。
+Could not import it. {}	読み込めませんでした。{}
+Could not import it: {} is not known.	読み込めませんでした: {}が分かりません。
+Could not import it: {} is not in this game.	読み込めませんでした: {}はこのゲームにありません。
+Could not import it: {} is not one of its abilities.	読み込めませんでした: {}はこのポケモンの特性ではありません。
+Choose one of your games to import into	読み込み先のゲームを選んでください
+No Pokémon is named in that text	そのテキストにポケモンの名前がありません
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Showdownのテキストが見つかりません。先にセットをコピーするか、showdownフォルダーに.txtファイルを入れてください。
+Change A Move	わざを変える
+Held Item	持たせる道具
+Set Level	レベルを決める
+No Held Item	持たせない
+Search Again	もう一度探す
+Move {}: {}	わざ{}: {}
+Nothing matches {}.	{}に合うものがありません。
+Move	わざ
+Part Of A Move's Name	わざの名前の一部
+Part Of An Item's Name	道具の名前の一部
+A Level From 1 To 100	1から100のレベル
+It already knows that move	そのわざはもう覚えています
+A level is 1 to 100	レベルは1から100です
+That move is not in this game	そのわざはこのゲームにありません
+That item is not in this game	その道具はこのゲームにありません
+Set IVs	個体値を決める
+Set EVs	努力値を決める
+IVs	個体値
+EVs	努力値
+Six Numbers In Stat Order, Or One For All	能力の順に6つの数字、または全部に1つ
+Type one number or six	数字を1つか6つ入力してください
+Each number is 0 to 31	各数字は0から31です
+Each number is at most 255	各数字は最大255です
+Each number is at most 252	各数字は最大252です
+The six add up to at most 510	6つの合計は最大510です
+IVs And EVs	個体値と努力値
+Space	スペース
+Shiny, Ball And More	色違い・ボールなど
+Make It Shiny	色違いにする
+Make It Not Shiny	色違いをやめる
+Next Ball	次のボール
+Give Pokérus	ポケルスにする
+Remove Pokérus	ポケルスを消す
+Trainer Name	おやの名前
+Met Level	出会ったレベル
+The Original Trainer's Name	おやの名前
+The Level It Was Met At, 0 To 100	出会ったときのレベル（0から100）
+A name is 1 to 7 letters	名前は1から7文字です
+A name is 1 to 12 letters	名前は1から12文字です
+A met level is 0 to 100	出会ったレベルは0から100です
+This game has no balls to choose	このゲームには選べるボールがありません
+Met Place	出会った場所
+Met Date	出会った日
+Part Of A Place's Name	場所の名前の一部
+Year, Month And Day, Like 2008-03-15	年・月・日（例: 2008-03-15）
+That place is not in this game	その場所はこのゲームにありません
+This game keeps no met date	このゲームは出会った日を記録しません
+A date is a real day from 2000 to 2099	日付は2000年から2099年の実在する日です
+Check Its Moves	わざをチェック
+The Bank has no game to check its moves against. Check it in a game's box.	バンクにはわざを確かめるゲームがありません。ゲームのボックスで確かめてください。
+The Bank has no game to check its moves against.	バンクにはわざを確かめるゲームがありません。
+Check it in a game's box.	ゲームのボックスで確かめてください。
+The move check reads a DS game of Gen 4 or 5 for now.	わざのチェックは今のところ第4・第5世代のDSのゲームだけです。
+Could not read the game's data from its ROM.	ROMからゲームのデータを読めませんでした。
+Every move it knows can be learned in this game.	覚えているわざはすべてこのゲームで覚えられます。
+No way found to learn {}. An event or a trade may have taught it.	{}を覚える方法が見つかりません。イベントや交換で覚えた可能性があります。
+No way found to learn {}.	{}を覚える方法が見つかりません。
+An event or a trade may have taught it.	イベントや交換で覚えた可能性があります。
+Held Item: {}	持ち物: {}
+Level: {}	レベル: {}
+Ball: {}	ボール: {}
+Trainer Name: {}	おや: {}
+Met Place: {}	出会った場所: {}
+Met Date: {}	出会った日: {}
+Met Level: {}	出会ったレベル: {}
+IVs: {}	個体値: {}
+EVs: {}	努力値: {}
+No way found to learn {}	{}を覚える方法が見つかりません
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP・攻撃・防御・特攻・特防・素早さ、または全部に1つ
+An ability this Pokémon cannot have	このポケモンが持てない特性
+A gender this Pokémon cannot have	このポケモンにありえない性別
+A gender its personality value does not give	性格値と合わない性別
+A ball its game does not have	元のゲームにないボール
+A met place its game does not have	元のゲームにない出会った場所
+Fix It	直す
+Fixed 1 thing.	1つ直しました。
+Fixed {} things.	{}つ直しました。
+Nothing here can be fixed for you	ここには自動で直せるものがありません
+About It	基本
+Where It Came From	出会い
+Friendship	なつき度
+Pokérus	ポケルス
+Move 1	わざ1
+Move 2	わざ2
+Move 3	わざ3
+Move 4	わざ4
+Yes	はい
+No	いいえ
+Type a new nickname.	新しいニックネームを入力します。
+Type a new value. What it can be is shown beside the box.	新しい値を入力します。入力できる値は欄の横に出ます。
+Type a new value.	新しい値を入力します。
+What it can be is shown beside the box.	入力できる値は欄の横に出ます。
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	次のせいかく。第3・第4世代では性格値で決まるため変わりません。
+Its other ability, from Gen 5 on.	もう一つの特性（第5世代から）。
+Search by part of its name, then choose one of those found.	名前の一部で探し、見つかったものから選びます。
+Sets friendship to the most, 255.	なつき度を最大の255にします。
+Turns shininess on or off, keeping its nature, gender and ability.	色違いを切り替えます。せいかく・性別・特性はそのままです。
+Gives Pokérus or takes it away.	ポケルスにする、または消します。
+The next ball its game has.	そのゲームの次のボール。
+Every IV to 31.	個体値をすべて31にします。
+Every EV to 0.	努力値をすべて0にします。
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	特性・性別・ボールを直します。わざなどはあなたが決めます。
+Stops changes until you turn editing on again.	編集をもう一度オンにするまで変更できなくします。
+Back to the Summary.	サマリーに戻ります。
+Change Many	まとめて変更
+Max IVs For Each	全員の個体値を最大に
+Clear EVs For Each	全員の努力値をリセット
+Max Friendship For Each	全員のなつき度を最大に
+Set Level For Each	全員のレベルを決める
+Fix Each One It Can	直せるものをすべて直す
+Changes go to every Pokémon in this box.	このボックスのすべてのポケモンを変更します。
+Changes go to the {} selected.	選んだ{}匹を変更します。
+Changed 1 Pokémon.	1匹を変更しました。
+Changed {} Pokémon.	{}匹を変更しました。
+Nothing needed changing.	変更が必要なものはありませんでした。
+{} could not change.	{}匹は変更できませんでした。
+The move check reads a GBA or DS game for now.	わざのチェックは今のところGBAとDSのゲームだけです。
+Find A Pokémon	ポケモンを探す
+Find A Pokemon	ポケモンを探す
+A Name, A Move, A Trainer Or Shiny	名前・わざ・おや・色違い
+Found it.	見つかりました。
+shiny	色違い
+Open The Bag	バッグを開く
+Items	どうぐ
+Key Items	たいせつなもの
+TMs And HMs	わざマシン
+Mail	メール
+Medicine	くすり
+Berries	きのみ
+Poké Balls	モンスターボール
+Battle Items	せんとうよう
+Candies	アメ
+Z-Crystals	Zクリスタル
+Treasures	おたから
+PC Items	パソコンのどうぐ
+Other Items	そのほか
+Items Bank	どうぐバンク
+Next Page	次のページ
+Previous Page	前のページ
+Add An Item	どうぐを加える
+Change The Number	数を変える
+Put In The Items Bank	どうぐバンクに入れる
+HOW MANY	いくつ
+How Many	いくつ
+A Number; 0 Takes It Away	数（0で取りのぞく）
+Added.	加えました。
+Put in the Items Bank.	どうぐバンクに入れました。
+Taken into this game.	このゲームに入れました。
+Could not write the Items Bank.	どうぐバンクを書き込めませんでした。
+Turn on editing to change the bag.	バッグを変えるには編集をオンにしてください。
+That is more than the pocket holds	ポケットに入る数を超えています
+That pocket is full	そのポケットはいっぱいです
+There is nothing there	そこには何もありません
+Type a number	数字を入力してください
+Bag	バッグ
+Pockets	ポケット
+Items kept here can go into any of your games that has them.	ここのどうぐは、その道具があるどのゲームにも入れられます。
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	ポケットを選び、どうぐを選んで数を変えるか、どうぐバンクに入れます。
+Lay Out A Living Dex	リビング図鑑に並べる
+Yes, Lay It Out	はい、並べる
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	バンク全体を図鑑順に並べます。各種1匹をそれぞれの場所に、ほかはその後ろに。先にバンクをバックアップします。
+Laid out {} kinds in Pokédex order.	{}種を図鑑順に並べました。
+Nothing is missing.	足りないものはありません。
+Missing {}: {}.	足りない{}種：{}。
+{} more after them.	その後ろにほか{}匹。
+Could not lay it out.	並べられませんでした。
+The Bank is empty	バンクは空です
+The move check reads a GBA, DS or 3DS game for now.	わざのチェックは今のところGBA・DS・3DSのゲームだけです。
+Missing {}: {} and more.	足りない{}種：{}など。
+The save was backed up first.	先にセーブをバックアップしました。
+Both saves were backed up first.	先に両方のセーブをバックアップしました。
+The saves were backed up first.	先にセーブをバックアップしました。
+The game's save was backed up first.	先にゲームのセーブをバックアップしました。
+Placed {} Pokémon in Pokédex order.	{}匹を図鑑の順に並べました。
+{} did not fit and are still in the Items Bank.	{}個は入りきらず、道具バンクに残っています。
+THE POCKET HOLDS NO MORE OF IT	ポケットにこれ以上入りません
+Most In A Stack	最大数
+This pocket is empty.	このポケットは空です。
+Nothing is in the Items Bank yet.	道具バンクにはまだ何もありません。
+Nothing matches.	見つかりません。
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	個数を変えるで数を決めます（0で取り出し）。道具バンクに入れるとほかのゲームで使えます。
+Items kept here can go into any of your games that has them. A: take it into this game.	ここの道具は、その道具があるゲームならどれにでも入れられます。A：このゲームに入れる。
+A: add one to its pocket.	A：ポケットに1つ入れる。
+Choose a pocket, or the Items Bank.	ポケットか道具バンクを選んでください。
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A：個数を変えるか道具バンクに入れる。B：ポケットにもどる。
+Turn on editing to change the bag. B: back to the pockets.	バッグを変えるには編集をオンにしてください。B：ポケットにもどる。
+Saves found in other emulators are listed first, the newest at the top.	ほかのエミュレーターで見つかったセーブが先に、新しい順に並びます。
+A file you choose, the import folder, or another emulator's save	選んだファイル、インポートフォルダー、ほかのエミュレーターのセーブ
+From the import folder, or another emulator's save	インポートフォルダー、またはほかのエミュレーターのセーブから
+Import {}?	{}をインポートしますか？
+It replaces {}'s save.	{}のセーブと入れ替わります。
+Yours is backed up first, so Restore A Backup can bring it back.	今のセーブは先にバックアップされ、「バックアップを戻す」で戻せます。
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、「バックアップを戻す」で戻せます。新しいセーブはクラウドに送られます。
+Imported {}.	{}をインポートしました。
+Not imported: {}.	インポートしませんでした：{}。
+It cannot be read.	読み込めません。
+Not imported: your save could not be backed up first.	インポートしませんでした：今のセーブを先にバックアップできませんでした。
+Choose the save to bring in.	取り込むセーブを選んでください。
+Your save as it is now is backed up first.	今のセーブは先にバックアップされます。
+Your save as it is now is backed up first, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、新しいセーブはクラウドに送られます。
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav（またはDeSmuMEの.dsv）をセーブの横のインポートフォルダーに入れて、ここで選んでください。
+Your save before it is in the backups.	前のセーブはバックアップにあります。
+Where To Catch	つかまえられる場所
+Reading your games...	ゲームを読み込み中...
+Not in the wild in your games.	あなたのゲームでは野生で出ません。
+Grass	くさむら
+Dark Grass	こいくさむら
+Rustling Grass	ゆれるくさむら
+Surf	なみのり
+Rippling Water	ゆれるみなも
+Fishing	つり
+Rippling Fishing	ゆれるみなもでつり
+Morning Grass	くさむら（朝）
+Day Grass	くさむら（昼）
+Night Grass	くさむら（夜）
+Rock Smash	いわくだき
+Old Rod	ボロのつりざお
+Good Rod	いいつりざお
+Super Rod	すごいつりざお
+Grass / Cave	くさむら／どうくつ
+Night Fishing Replacement	夜のつり
+Poké Radar	ポケトレ
+With A GBA Game	GBAソフトを差して
+Swarm	大量発生
+more place	か所ほか
+more places	か所ほか
+Met at {} at Lv {}, where it lives in this game.	{}でLv.{}で出会ったことにしました（このゲームですむ場所）。
+It is not in the wild in this game, so its met place was left as it was.	このゲームでは野生で出ないので、出会った場所はそのままです。
+{} added to {}.	{}を{}に入れました。
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	性格値と個体値を野生のポケモンと同じ形にしました(個体値は合計{}下がりました)。
+Its personality was set as a wild one's would be; its IVs stayed the same.	性格値を野生のポケモンと同じ形にしました。個体値はそのままです。
+Hatch Eggs Soon	タマゴをすぐかえす
+Eggs ready to hatch: {}.	もうすぐかえるタマゴ: {}こ。
+There are no eggs in your boxes to hatch.	ボックスにかえせるタマゴがありません。
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	性格値と個体値を野生のポケモンと同じ形にしました(個体値は1下がりました)。
+Horde	群れ
+Wild	野生
+SOS Battle	助けを呼ぶバトル
+Hall Of Fame	殿堂入り
+The teams that became Champion	チャンピオンになったチーム
+No team has entered the Hall of Fame yet.	殿堂入りしたチームはまだありません。
+Teams in the Hall of Fame: {}.	殿堂入りしたチーム: {}。
+The latest: {}.	最新: {}。
+The first: {}.	最初: {}。
+Roaming Pokémon	徘徊ポケモン
+The legendary Pokémon that roams the region	地方を駆け回る伝説のポケモン
+No Pokémon roams in this game yet.	このゲームではまだポケモンが駆け回っていません。
+{} roams the region at Lv {}.	{}がレベル{}で地方を駆け回っています。
+{} no longer roams: it was caught or defeated.	{}はもう駆け回っていません。捕まえたか倒しました。
+Day Care	そだてや
+Who is in the Day Care, and its egg; an egg made ready with editing on	そだてやにいるポケモンとタマゴ。へんしゅうをオンにするとタマゴを用意できます
+Event Flags	イベントフラグ
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	ストーリー、もらいもの、伝説のポケモン（PKHeXの名前）。へんしゅうをオンにすると変更できます
+Nobody is in the Day Care.	そだてやには誰もいません。
+{} Lv {}, left at Lv {}	{} Lv.{}（預けたときLv.{}）
+{} Lv {}	{} Lv.{}
+An egg is waiting at the Day Care.	そだてやでタマゴが待っています。
+These two can have an egg.	この2匹はタマゴをつくれます。
+These two cannot have an egg together.	この2匹はタマゴをつくれません。
+Egg Ready Now	今すぐタマゴを用意
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	タマゴを用意するには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+An egg is waiting: take it from the Day Care man.	タマゴが待っています：そだてやのおじいさんから受け取ってください。
+Legendary Pokémon	伝説のポケモン
+Story	ストーリー
+Gifts And Trades	もらいものと交換
+Events	イベント
+Useful	便利なもの
+Named flags: {#}, {#} of them on.	名前のあるフラグ：{}個、オンは{}個。
+Choose one to turn it on or off.	選ぶとオン・オフが切り替わります。
+Changing one can confuse the story: your save is backed up first.	変更するとストーリーがおかしくなることがあります：先にセーブのバックアップを作ります。
+To change one, turn on editing: Bank, a Pokémon, Edit.	変更するには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+Page {#} of {#}.	{} / {} ページ。
+Turned on: {}.	オンにしました：{}。
+Turned off: {}.	オフにしました：{}。
+These two cannot have an egg together	この2匹はタマゴをつくれません
+No such flag in this game	このゲームにはそのフラグがありません
+Teams: {#}, the newest first.	チーム：{}、新しい順。
+Entry {#}	{}回目
+Newest	最新
+Roaming	うろつき中
+Caught Or Defeated	捕まえたか倒した
+Left at Lv {}	預けたときLv {}
+Male	オス
+Female	メス
+Leave a second Pokémon to have an egg.	タマゴをつくるには2匹目を預けてください。
+A: turn it on or off.	A：オン・オフを切り替え。
+This game has no named flags.	このゲームには名前のあるフラグがありません。
+Find A Flag	フラグを探す
+Part Of A Flag's Name, Or Nothing For All	フラグの名前の一部（空ならすべて）
+Route 117	117ばんどうろ
+Battle Resort	バトルリゾート

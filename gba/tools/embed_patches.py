@@ -17,7 +17,7 @@ GAMES = ['emerald', 'firered', 'firered11', 'leafgreen', 'leafgreen11',
          'fireredfr', 'fireredde', 'fireredes', 'fireredit', 'leafgreenfr', 'leafgreende', 'leafgreenes', 'leafgreenit',
          # (Hacks with a patch of their own: CFRU hacks of FireRed 1.0, and Emerald hacks built from
          # their own source.)
-         'radicalred', 'unbound', 'emeraldlegacy', 'inclement', 'monomyth', 'monomyth10', 'monomyth12', 'gen3evolved', 'imperium',
+         'radicalred', 'unbound', 'emeraldlegacy', 'inclement', 'monomyth', 'monomyth10', 'monomyth12', 'gen3evolved', 'imperium', 'emeraldrogue',
          # (Game Boy: Gold, Silver, Crystal 1.0 and 1.1, their people logic widened for widescreen; no safety list.)
          'gold', 'silver', 'crystal10', 'crystal', 'red', 'blue', 'yellow']
 

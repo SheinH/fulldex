@@ -561,6 +561,7 @@ enum Icon
     I_BACK, I_MONITOR, I_SCREENS, I_GLOBE, I_RATIO, I_LAYOUT, I_EXPAND, I_FULLSCREEN, I_GRID, I_LAYERS,
     I_PAD, I_GAUGE, I_WINDOW, I_PEOPLE, I_SPARKLE, I_INFO, I_CHEVRON_L, I_CHEVRON_R, I_CHEVRON_U, I_CHEVRON_D, I_POKEBALL, I_CHIP, I_SPEAKER, I_REWIND,
     I_PAUSE, I_PREV, I_NEXT, I_NOTE, I_CHAT, I_SEARCH, I_SORT, I_HOME, I_BUG, I_SNOW, I_SNOW_OFF, // (SNOW_TOGGLE)
+    I_BANK, // (the Hub's Bank: a storage box with a Poke Ball on it)
     I_COUNT
 };
 // A rhombus centred on (cx, cy), half width a and half height b (close to a true distance).
@@ -811,6 +812,16 @@ inline void DrawIcon(Canvas& c, int icon, float cx, float cy, float size, uint32
             const float spots = std::min(Circle(u, v, -0.22f, 0.06f, 0.09f),
                                          std::min(Circle(u, v, 0.22f, 0.06f, 0.09f), Circle(u, v, 0, 0.44f, 0.08f)));
             return std::min(std::min(back, split), std::min(std::min(head, feelers), std::min(legs, spots)));
+        }
+        case I_BANK:
+        {
+            // (A box: its lid a band across the top, its body below, a Poke Ball on its front.)
+            const float lid = std::fabs(Box(u, v, 0, -0.56f, 0.86f, 0.16f, 0.06f)) - t / 2;
+            const float body = std::fabs(Box(u, v, 0, 0.2f, 0.74f, 0.56f, 0.08f)) - t / 2;
+            const float ball = std::fabs(Circle(u, v, 0, 0.2f, 0.3f)) - t / 2;
+            const float band = std::max(Segment(u, v, -0.3f, 0.2f, 0.3f, 0.2f, t / 2), -Circle(u, v, 0, 0.2f, 0.11f));
+            const float knob = std::fabs(Circle(u, v, 0, 0.2f, 0.08f)) - t / 2;
+            return std::min(std::min(lid, body), std::min(ball, std::min(band, knob)));
         }
         case I_POKEBALL:
         {

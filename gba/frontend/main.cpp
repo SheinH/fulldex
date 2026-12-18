@@ -5394,7 +5394,7 @@ struct App
     static std::string CableName(const Games::Game& o)
     {
         const HackNames::Hack* hack = HackNames::ForPatch(o.patch);
-        if (hack && HackNames::IsThatHack(*hack, o.sha1, o.fileName)) return hack->name;
+        if (hack && HackNames::IsThatHack(*hack, o.sha1, o.fileName, o.name)) return hack->name;
         static const char* const own[][2] = { { "firered", "FireRed" }, { "leafgreen", "LeafGreen" }, { "emerald", "Emerald" }, { "ruby", "Ruby" }, { "sapphire", "Sapphire" } };
         if (o.known)
             for (const auto& k : own)
@@ -8515,7 +8515,7 @@ std::vector<ListGame> Find(const std::string& roms, const std::string& saves)
         // (art/radicalred.jpg) and name, but only that hack (hack_names.h): another hack on the same
         // engine can fit the same patch, and keeps its own name and widescreen.
         const HackNames::Hack* hack = HackNames::ForPatch(g.patch);
-        const bool thatHack = hack && HackNames::IsThatHack(*hack, g.sha1, g.fileName);
+        const bool thatHack = hack && HackNames::IsThatHack(*hack, g.sha1, g.fileName, g.name);
         const unsigned char* own = nullptr;
         size_t ownSize = 0;
         l.art = g.patch.empty() ? std::string() : (!hack || thatHack) && Art(g.patch, own, ownSize) ? g.patch : Games::ArtCode(g.sha1);

@@ -2882,7 +2882,12 @@ inline void Menu::DrawKeyGrid(Canvas& c, int x0, int w0, int top, int bottom, fl
     while (!shown.empty() && W(shown, tpx, false, false) > room) shown.erase(0, 1);
     const int tx = x0 + K(26), base = fy + fh / 2 + K(9);
     if (shown.empty()) T(c, tx + K(8), base, keyPrompt, K(20), GlassHint);
-    else T(c, tx, base, shown, tpx, GlassText, false, false);
+    else
+    {
+        T(c, tx, base, shown, tpx, GlassText, false, false);
+        const int pw = keyPrompt.empty() ? 0 : W(keyPrompt, K(17));
+        if (pw && W(shown, tpx, false, false) + pw + K(48) < room) T(c, x0 + w0 - K(26) - pw, base, keyPrompt, K(17), GlassHint);
+    }
     const int caretX = shown.empty() ? tx : tx + W(shown, tpx, false, false) + K(3);
     Glass::Round(c, caretX, fy + K(17), std::max(2, K(3)), fh - K(34), 1.0f, 0xE0FFFFFF);
 

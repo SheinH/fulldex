@@ -47,6 +47,7 @@
 #include "thirdparty/stb_image.h"
 #undef STB_IMAGE_IMPLEMENTATION
 #include "launcher.h"
+static Uint32& SecondInputTicks() { static Uint32 t = 0; return t; }
 #include "diagnostics.h" // (REPORT A BUG: the version, the device and the end of game.log)
 #include "crash_note.h" // (crash.txt beside game.log when FullDex stops unexpectedly)
 #include "n3ds.h" // (Omega Ruby and Alpha Sapphire: listed and started)
@@ -1470,6 +1471,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     Launcher::PhoneUi() = true; // (the Switch: the same bigger text and buttons as a phone, so the menus read in handheld)
 #endif
     const char* testShot = getenv("SSR_LIST_SHOT");
+    Launcher::PlatformCopy() = [](const std::string& t) { return SDL_SetClipboardText(t.c_str()) == 0; };
+    Launcher::PlatformPaste() = []() { std::string s; if (char* t = SDL_GetClipboardText()) { s = t; SDL_free(t); } return s; };
     const char* testPick = listsShown == 1 ? getenv("SSR_LIST_PICK") : nullptr;
     if (const char* t = getenv("SSR_LIST_TAB")) tab = std::max(0, std::min(Launcher::TabCount() - 1, atoi(t)));
     // (SSR_LIST_SEARCH=words: the list searched, for the test picture.)
@@ -1525,17 +1528,336 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* sub = strchr(hb + 4, ':')) { Launcher::DexOpen(); Launcher::DexEnter(Launcher::Focus().prow); Launcher::Focus().prow = atoi(sub + 1); }
         }
 #endif
+        // (tools: the Hub's Game Tools page; top:n: its first page on row n.)
+        if (!strcmp(hb, "tools")) { Launcher::HubMode() = 0; Launcher::HubEnter(5); }
+        if (!strncmp(hb, "top:", 4)) { Launcher::HubMode() = 0; Launcher::Focus().prow = atoi(hb + 4); }
         if (!strcmp(hb, "tradehost")) Launcher::TradeDo(2, 0);
         if (!strcmp(hb, "tradejoin")) Launcher::TradeDo(2, 1);
         if (!strcmp(hb, "tradeguide")) Launcher::TradeDo(2, 4);
-        if (!strncmp(hb, "trade", 5) || !strcmp(hb, "top") || !strncmp(hb, "dex", 3)) {}
+        if (!strncmp(hb, "trade", 5) || !strcmp(hb, "top") || !strncmp(hb, "dex", 3) || !strcmp(hb, "tools") || !strncmp(hb, "top:", 4)) {}
         else if (!strncmp(hb, "move", 4))
         {
             // (move:from,to opens Move Pokemon; moved:from,to also moves the box's first Pokemon, for real, in the test folder's save copies.)
             Launcher::MoverShow(true);
+            { const auto gl = Launcher::MoverGames(); for (size_t k = 0; k < gl.size(); k++) fprintf(stderr, "test: game %zu %s%s\n", k, gl[k].name.c_str(), gl[k].hack ? " (read only)" : ""); }
+            // (movescan: every listed save opened as the Hub opens it, and what it reads there.)
+#ifdef SSR_POKEMON_HUB
+            if (!strncmp(hb, "movescan", 8))
+            {
+                const auto gl = Launcher::MoverGames();
+                for (size_t k = 0; k < gl.size(); k++)
+                {
+                    std::string err;
+                    auto sv = PokemonHub::Save::Open(gl[k].path, err, gl[k].hack);
+                    if (!sv) { fprintf(stderr, "test: scan %zu %s: %s\n", k, gl[k].name.c_str(), err.c_str()); continue; }
+                    int count = 0;
+                    std::string first;
+                    for (int b = 0; b < sv->Boxes(); b++)
+                        for (const auto& m : sv->Box(b)) { if (count < 12) first += (first.empty() ? "" : ", ") + m.speciesName + " " + std::to_string(m.level) + " #" + std::to_string(m.species) + "/" + std::to_string(m.form); count++; }
+                    fprintf(stderr, "test: scan %zu %s: gen %d, %s, trainer %s, %d boxes, %d pokemon%s; %s\n", k, gl[k].name.c_str(), sv->Generation(),
+                            sv->GameName().c_str(), sv->Trainer().c_str(), sv->Boxes(), count, sv->ReadOnly() ? ", read only" : "", first.c_str());
+                }
+            }
+#endif
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            if (!strncmp(hb, "movedex", 7))
+            {
+                // (Living Dex Autopilot on the left game, the Bank: SSR_EDIT_DO "ask" stops at the question.)
+                Launcher::MoverOpenSaves();
+                Launcher::HubEditingSet(true);
+                Launcher::Focus().prow = 1;
+                auto act = [&](const std::string& want) {
+                    const auto acts = Launcher::MoverActions(1);
+                    for (size_t k = 0; k < acts.size(); k++) if (acts[k] == want) { Launcher::MoverDo(1, (int)k); return true; }
+                    fprintf(stderr, "[hub] test: no action %s\n", want.c_str()); return false; };
+                const char* dd = getenv("SSR_EDIT_DO");
+                if (act("Lay Out A Living Dex") && !(dd && !strcmp(dd, "ask"))) act("Yes, Lay It Out");
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                if (Launcher::Mover().a)
+                    for (int b = 0; b < Launcher::Mover().a->Boxes(); b++)
+                        for (const PokemonHub::Mon& mo : Launcher::Mover().a->Box(b))
+                            fprintf(stderr, "[hub] test: box %d (%s) slot %d: #%d\n", b + 1, Launcher::Mover().a->BoxName(b).c_str(), mo.slot + 1, mo.species);
+            }
+            if (!strncmp(hb, "movebag", 7))
+            {
+                // (The Bag: SSR_EDIT_DO a path of choices by number, "1,3" (a pocket, an item...), or by name; then
+                // SSR_EDIT_QUERY typed if a keyboard opened. Prints the pockets after.)
+                Launcher::MoverOpenSaves();
+                Launcher::HubEditingSet(true);
+                Launcher::Focus().prow = 1;
+                auto acts = Launcher::MoverActions(1);
+                for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Open The Bag") { Launcher::MoverDo(1, (int)k); break; }
+                std::string path = getenv("SSR_EDIT_DO") ? getenv("SSR_EDIT_DO") : "";
+                for (size_t at = 0; at < path.size();)
+                {
+                    size_t end = path.find(',', at); if (end == std::string::npos) end = path.size();
+                    const std::string step = path.substr(at, end - at); at = end + 1;
+                    acts = Launcher::MoverActions(1);
+                    int k = -1;
+                    if (!step.empty() && isdigit((unsigned char)step[0])) k = atoi(step.c_str());
+                    else for (size_t j = 0; j < acts.size(); j++) if (acts[j] == step) k = (int)j;
+                    fprintf(stderr, "[hub] test: bag step %s -> %s\n", step.c_str(), k >= 0 && k < (int)acts.size() ? acts[k].c_str() : "-");
+                    if (k >= 0) Launcher::MoverDo(1, k);
+                    const int kb = Launcher::Focus().kbFor;
+                    if ((kb == 22 || kb == 23) && getenv("SSR_EDIT_QUERY")) { Launcher::MoverBagTyped(getenv("SSR_EDIT_QUERY"), kb); Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0; }
+                }
+                if (getenv("SSR_BAG_PACT")) Launcher::Focus().pact = atoi(getenv("SSR_BAG_PACT"));
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                for (const auto& a : Launcher::MoverActions(1)) fprintf(stderr, "[hub] test: row %s\n", a.c_str());
+            }
+            if (!strncmp(hb, "movefind", 8))
+            {
+                // (Find A Pokemon: SSR_EDIT_QUERY the words; SSR_EDIT_NOPICK keeps the list, else the first is chosen.)
+                Launcher::MoverOpenSaves();
+                Launcher::Focus().prow = 1;
+                const char* q = getenv("SSR_EDIT_QUERY");
+                Launcher::MoverFind(q ? q : "");
+                for (const auto& f : Launcher::Mover().found) fprintf(stderr, "[hub] test: found %s\n", f.label.c_str());
+                if (!getenv("SSR_EDIT_NOPICK") && !Launcher::Mover().found.empty())
+                {
+                    Launcher::MoverDo(1, 0);
+                    fprintf(stderr, "[hub] test: now game %d box %d row %d: %s\n", Launcher::Mover().from, Launcher::Mover().box, Launcher::Focus().prow, Launcher::Mover().msg.c_str());
+                }
+            }
+            if (!strncmp(hb, "movectr", 7))
+            {
+                // (SSR_GEN3_TEST="rom|national|level|m1,m2,m3,m4;...": the 3DS move check on the ROM alone, no save.)
+                std::string all = getenv("SSR_GEN3_TEST") ? getenv("SSR_GEN3_TEST") : "";
+                Launcher::CtrMoves t;
+                std::string loaded;
+                for (size_t at = 0; at < all.size();)
+                {
+                    size_t end = all.find(';', at); if (end == std::string::npos) end = all.size();
+                    const std::string one = all.substr(at, end - at); at = end + 1;
+                    std::vector<std::string> f; size_t q0 = 0;
+                    for (size_t q = 0; q <= one.size(); q++) if (q == one.size() || one[q] == '|') { f.push_back(one.substr(q0, q - q0)); q0 = q + 1; }
+                    if (f.size() < 4) continue;
+                    if (f[0] != loaded) { t.Load(f[0]); loaded = f[0]; }
+                    int mv[4] = {}; int k = 0;
+                    for (size_t q = 0, p0 = 0; q <= f[3].size() && k < 4; q++) if (q == f[3].size() || f[3][q] == ',') { mv[k++] = atoi(f[3].substr(p0, q - p0).c_str()); p0 = q + 1; }
+                    std::string bad;
+                    if (t.ok) for (int b : Launcher::CtrUnexplained(t, atoi(f[1].c_str()), atoi(f[2].c_str()), mv)) bad += std::to_string(mv[b]) + " ";
+                    fprintf(stderr, "[hub] 3ds test: #%s Lv %s [%s]: %s\n", f[1].c_str(), f[2].c_str(), f[3].c_str(), !t.ok ? "NO TABLES" : bad.empty() ? "all found" : ("not found " + bad).c_str());
+                }
+            }
+            if (!strncmp(hb, "movegen3", 8))
+            {
+                // (SSR_GEN3_TEST="rom|national|level|m1,m2,m3,m4;...": the GBA move check on the ROM alone, no save.)
+                std::string all = getenv("SSR_GEN3_TEST") ? getenv("SSR_GEN3_TEST") : "";
+                Launcher::Gen3Moves t;
+                std::string loaded;
+                for (size_t at = 0; at < all.size();)
+                {
+                    size_t end = all.find(';', at); if (end == std::string::npos) end = all.size();
+                    const std::string one = all.substr(at, end - at); at = end + 1;
+                    std::vector<std::string> f; size_t q0 = 0;
+                    for (size_t q = 0; q <= one.size(); q++) if (q == one.size() || one[q] == '|') { f.push_back(one.substr(q0, q - q0)); q0 = q + 1; }
+                    if (f.size() < 4) continue;
+                    if (f[0] != loaded) { t.Load(f[0]); loaded = f[0]; }
+                    int mv[4] = {}; int k = 0;
+                    for (size_t q = 0, p0 = 0; q <= f[3].size() && k < 4; q++) if (q == f[3].size() || f[3][q] == ',') { mv[k++] = atoi(f[3].substr(p0, q - p0).c_str()); p0 = q + 1; }
+                    std::string bad;
+                    if (t.ok) for (int b : Launcher::Gen3Unexplained(t, atoi(f[1].c_str()), atoi(f[2].c_str()), mv)) bad += std::to_string(mv[b]) + " ";
+                    fprintf(stderr, "[hub] gen3 test: #%s Lv %s [%s]: %s\n", f[1].c_str(), f[2].c_str(), f[3].c_str(), !t.ok ? "NO TABLES" : bad.empty() ? "all found" : ("not found " + bad).c_str());
+                }
+            }
+            if (!strncmp(hb, "movebatch", 9))
+            {
+                // (Change Many on the game's first box: SSR_EDIT_DO the change, SSR_EDIT_QUERY a level.)
+                Launcher::MoverOpenSaves();
+                Launcher::HubEditingSet(true);
+                Launcher::Mover().box = 0;
+                Launcher::Focus().prow = 1; // (the box's row, for the picture)
+                auto act = [&](const std::string& want) {
+                    const auto acts = Launcher::MoverActions(1);
+                    for (size_t k = 0; k < acts.size(); k++) if (acts[k] == want) { Launcher::MoverDo(1, (int)k); return true; }
+                    fprintf(stderr, "[hub] test: no action %s\n", want.c_str()); return false; };
+                const char* dd = getenv("SSR_EDIT_DO");
+                const char* q = getenv("SSR_EDIT_QUERY");
+                if (act("Change Many") && dd && act(dd) && Launcher::Focus().kbFor == 20) Launcher::MoverBatch(dd, q ? q : "");
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0;
+                if (Launcher::Mover().a)
+                    for (const PokemonHub::Mon& mo : Launcher::Mover().a->Box(0))
+                    {
+                        const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                        fprintf(stderr, "[hub] test: %s Lv %d IVs %d %d %d EVs %d friend %d, %zu problems\n", d.species.c_str(), d.level, d.ivs[0], d.ivs[1], d.ivs[5], d.evs[0], d.friendship, d.problems.size());
+                    }
+            }
+            if (!strncmp(hb, "movelegal", 9))
+            {
+                // (Every Pokemon of one game: how many the table check flags, by problem, for false alarms.)
+                Launcher::MoverOpenSaves();
+                std::map<std::string, int> count;
+                std::map<std::string, std::string> example;
+                int all = 0;
+                if (Launcher::Mover().a)
+                    for (int b = 0; b < Launcher::Mover().a->Boxes(); b++)
+                        for (const PokemonHub::Mon& mo : Launcher::Mover().a->Box(b))
+                        {
+                            all++;
+                            const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                            if (getenv("SSR_LEGAL_FIX") && !d.problems.empty())
+                            {
+                                // (Fix It on the copy in memory only: nothing is written to the save.)
+                                int fixed = 0; std::string err;
+                                const bool ok = PokemonHub::FixLegal(*Launcher::Mover().a, mo.box, mo.slot, fixed, err);
+                                const PokemonHub::MonDetails after = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                                fprintf(stderr, "[hub] legal fix: %s: %zu problems, fix %d (%d) %s, after %zu: %s, %s, %s\n", d.species.c_str(), d.problems.size(), (int)ok, fixed, err.c_str(),
+                                        after.problems.size(), after.problems.empty() ? "-" : after.problems[0].c_str(), after.ability.c_str(), after.nature.c_str());
+                            }
+                            for (const std::string& p : d.problems) { count[p]++; if (!example.count(p)) example[p] = d.species + " (box " + std::to_string(b + 1) + ", " + d.ball + ", " + d.met + ", " + d.ability + ", OT " + d.trainer + ")"; }
+                        }
+                fprintf(stderr, "[hub] legal sweep: %d Pokemon\n", all);
+                for (const auto& c : count) fprintf(stderr, "[hub] legal sweep: %d x %s, e.g. %s\n", c.second, c.first.c_str(), example[c.first].c_str());
+            }
+            // (movesum: the first Pokemon's SUMMARY; movesort: the box sorted by level; moveshowdown: its Showdown text.)
+            if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
+            // (movepk*:from,to (move, item, level): editing on, the first Pokemon's editor; then a move (SSR_EDIT_QUERY, the first found, into
+            // move 2), the held item (the same) or the level (SSR_EDIT_QUERY as the level).)
+            if (!strncmp(hb, "movepkmove", 10) || !strncmp(hb, "movepkitem", 10) || !strncmp(hb, "movepklevel", 11) || !strncmp(hb, "movepkivs", 9) || !strncmp(hb, "movepkevs", 9) || !strncmp(hb, "movepkmore", 10) || !strncmp(hb, "movepkcheck", 11) || !strncmp(hb, "movepksheet", 11))
+            {
+                Launcher::HubEditingSet(true);
+                Launcher::MoverOpenSaves();
+                Launcher::Mover().summary = true;
+                int row = Launcher::MOVER_FIRST;
+                { const auto ms = Launcher::MoverList(); for (size_t k = 0; k < ms.size(); k++) if (ms[k].species) { row = Launcher::MOVER_FIRST + (int)k; break; } }
+                if (const char* er = getenv("SSR_EDIT_ROW")) row = Launcher::MOVER_FIRST + atoi(er); // (a chosen place in the box)
+                Launcher::Focus().prow = row;
+                auto doAct = [&](const std::string& want) {
+                    const auto acts = Launcher::MoverActions(row);
+                    for (size_t k = 0; k < acts.size(); k++) if (Launcher::EditKey(acts[k]) == want) { Launcher::MoverDo(row, (int)k); return true; }
+                    fprintf(stderr, "[hub] test: no action %s\n", want.c_str());
+                    return false;
+                };
+                const char* q = getenv("SSR_EDIT_QUERY");
+                bool keepKb = false;
+                if (!strncmp(hb, "movepkcheck", 11)) doAct("Check Its Moves");
+                else if (!strncmp(hb, "movepksheet", 11)) { doAct("Check Its Moves"); doAct("Edit"); if (const char* pa = getenv("SSR_EDIT_QUERY")) Launcher::Focus().pact = atoi(pa); }
+                else doAct("Edit");
+                if (!strncmp(hb, "movepkmove", 10))
+                {
+                    // (The sheet's Move 2 field: its search, then the first found.)
+                    const auto all = Launcher::MoverActions(row);
+                    for (size_t k = 0; k < all.size(); k++) if (all[k].rfind("Move 2: ", 0) == 0) { Launcher::MoverDo(row, (int)k); break; }
+                    Launcher::MoverPickSearch(q ? q : "");
+                    const auto acts = Launcher::MoverActions(row);
+                    fprintf(stderr, "[hub] test: %zu found, first %s\n", Launcher::Mover().pickList.size(), acts.empty() ? "-" : acts[0].c_str());
+                    if (!Launcher::Mover().pickList.empty() && !getenv("SSR_EDIT_NOPICK")) Launcher::MoverDo(row, 0);
+                }
+                if (!strncmp(hb, "movepkitem", 10) && doAct("Held Item"))
+                {
+                    Launcher::MoverPickSearch(q ? q : "");
+                    fprintf(stderr, "[hub] test: %zu found\n", Launcher::Mover().pickList.size());
+                    if (!Launcher::Mover().pickList.empty()) Launcher::MoverDo(row, 1);
+                }
+                if (!strncmp(hb, "movepklevel", 11) && doAct("Set Level")) Launcher::MoverLevelTyped(q ? q : "");
+                if (!strncmp(hb, "movepkmore", 10))
+                {
+                    const char* dd = getenv("SSR_EDIT_DO");
+                    if (dd && doAct(dd))
+                    {
+                        const int kb = Launcher::Focus().kbFor;
+                        if (kb == 18)
+                        {
+                            Launcher::MoverPickSearch(q ? q : "");
+                            const auto acts = Launcher::MoverActions(row);
+                            fprintf(stderr, "[hub] test: %zu places, first %s\n", Launcher::Mover().pickList.size(), acts.empty() ? "-" : acts[0].c_str());
+                            if (!Launcher::Mover().pickList.empty() && !getenv("SSR_EDIT_NOPICK")) Launcher::MoverDo(row, 0);
+                        }
+                        if (kb == 16 || kb == 17 || kb == 19) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverDetailTyped(q ? q : "", kb); }
+                    }
+                }
+                if (!strncmp(hb, "movepkivs", 9) && doAct("Set IVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", false); }
+                if (!strncmp(hb, "movepkevs", 9) && doAct("Set EVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", true); }
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                if (!keepKb) { Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0; }
+                if (Launcher::Mover().a)
+                {
+                    const auto mons = Launcher::MoverList();
+                    if (row - Launcher::MOVER_FIRST < (int)mons.size())
+                    {
+                        const PokemonHub::Mon& mo = mons[row - Launcher::MOVER_FIRST];
+                        const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                        fprintf(stderr, "[hub] test: now %s Lv %d @ %s: %s / %s / %s / %s\n", d.species.c_str(), d.level, d.item.c_str(), d.moves[0].c_str(), d.moves[1].c_str(), d.moves[2].c_str(), d.moves[3].c_str());
+                        fprintf(stderr, "[hub] test: shiny %d, ball %s, pokerus %d, OT %s, met %s on %s Lv %d, %s, %s\n", (int)d.shiny, d.ball.c_str(), (int)d.pokerus, d.trainer.c_str(), d.met.c_str(), PokemonHub::MetDateText(*Launcher::Mover().a, mo.box, mo.slot).c_str(), d.metLevel, d.nature.c_str(), d.ability.c_str());
+                        fprintf(stderr, "[hub] test: IVs %d %d %d %d %d %d, EVs %d %d %d %d %d %d\n", d.ivs[0], d.ivs[1], d.ivs[2], d.ivs[3], d.ivs[4], d.ivs[5], d.evs[0], d.evs[1], d.evs[2], d.evs[3], d.evs[4], d.evs[5]);
+                    }
+                }
+            }
+            if (!strncmp(hb, "moveimport", 10))
+            {
+                Launcher::HubEditingSet(true);
+                Launcher::MoverOpenSaves();
+                Launcher::Mover().importMenu = true;
+                const auto acts = Launcher::MoverActions(1);
+                const char* want = getenv("SSR_IMPORT_PICK");
+                int pick = -1;
+                for (size_t k = 0; k < acts.size(); k++) if (want && acts[k].find(want) != std::string::npos) pick = (int)k;
+                fprintf(stderr, "[hub] test: import list %zu, pick %d\n", acts.size(), pick);
+                if (pick >= 0) Launcher::MoverDo(1, pick);
+                fprintf(stderr, "[hub] test: import: %s\n", Launcher::Mover().msg.c_str());
+            }
+            if (!strncmp(hb, "moveshowdown", 12)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
+            // (moveedit: the summary's EDIT open; moveeditivs: editing on and Max IVs done, in the test folder's copies.)
+            if (!strncmp(hb, "moveedit", 8)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::MoverDo(Launcher::MOVER_FIRST, 1); }
+            if (!strncmp(hb, "moveeditivs", 11)) { if (!Launcher::HubEditing()) Launcher::MoverDo(Launcher::MOVER_FIRST, 0); Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
+            // (movebankname: the Bank's first box named "Favourites", as the keyboard does.)
+#ifdef SSR_POKEMON_HUB
+            // (movenick: the first Pokemon named "Sparky", editing on, as the keyboard does.)
+            if (!strncmp(hb, "movenick", 8)) { Launcher::MoverOpenSaves(); Launcher::HubEditingSet(true); const auto mons = Launcher::MoverList(); if (!mons.empty()) { Launcher::Mover().nickBox = mons[0].box; Launcher::Mover().nickSlot = mons[0].slot; Launcher::MoverNicknamed("Sparky"); } Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Mover().summary = true; }
+            if (!strncmp(hb, "movebankname", 12)) { Launcher::MoverOpenSaves(); Launcher::MoverBoxNamed("Favourites"); Launcher::Focus().prow = 1; }
+#endif
+#ifdef SSR_POKEMON_HUB
+            // (movegrab: the left box's first Pokemon picked up, the right box's first place chosen; movegrabput: and put there.)
+            if (!strncmp(hb, "movegrab", 8))
+            {
+                const auto mons = Launcher::MoverList();
+                const int ln = Launcher::MoverLeftN();
+                for (int k = 0; k < ln; k++) if (mons[k].species) { Launcher::MoverGridEnter(Launcher::MOVER_FIRST + k); break; }
+                int to = Launcher::MOVER_FIRST + ln;
+                for (int k = ln; k < (int)mons.size(); k++) if (!mons[k].species) { to = Launcher::MOVER_FIRST + k; break; }
+                Launcher::Focus().prow = to;
+                if (!strncmp(hb, "movegrabput", 11)) Launcher::MoverGridEnter(to);
+                // (movegrabhere: put down in the left box's first free place instead, within one game.)
+                if (!strncmp(hb, "movegrabhere", 12)) { int k2 = Launcher::MOVER_FIRST; for (int k = 0; k < ln; k++) if (!mons[k].species) { k2 = Launcher::MOVER_FIRST + k; break; } Launcher::Focus().prow = k2; Launcher::MoverGridEnter(k2); }
+                fprintf(stderr, "test: boxes: %s\n", Launcher::Mover().msg.c_str());
+            }
+            // (movecell:n: the place n chosen.)
+            if (!strncmp(hb, "movecell", 8)) { const char* q = strchr(hb + 8, '='); if (q) Launcher::Focus().prow = Launcher::MOVER_FIRST + atoi(q + 1); }
+#endif
+            // (movepick: the box's first three chosen; movepickdo: and moved together.)
+            if (!strncmp(hb, "movepick", 8))
+            {
+                for (int r = 0; r < 3; r++) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST + r); for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Select") { Launcher::MoverDo(Launcher::MOVER_FIRST + r, (int)k); break; } }
+                Launcher::Focus().prow = Launcher::MOVER_FIRST + 1;
+                if (!strncmp(hb, "movepickrelease", 15))
+                {
+                    for (int step = 0; step < (strncmp(hb, "movepickreleaseask", 18) ? 2 : 1); step++)
+                    {
+                        const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST);
+                        for (size_t k = 0; k < acts.size(); k++)
+                            if ((step == 0 && acts[k].rfind("Release ", 0) == 0) || (step == 1 && acts[k].rfind("Yes, Release ", 0) == 0)) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; }
+                    }
+                    Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Focus().pact = 0;
+                }
+                if (!strncmp(hb, "movepickmenu", 12)) { Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Focus().pact = 0; } // (the first's actions shown)
+                if (!strncmp(hb, "movepickcopy", 12)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].rfind("Copy ", 0) == 0) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
+                if (!strncmp(hb, "movepickdo", 10)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].find(" Selected To ") != std::string::npos) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
+            }
+            if (!strncmp(hb, "movewall", 8))
+            {
+                const auto acts = Launcher::MoverActions(1);
+                for (size_t k = 0; k < acts.size(); k++) if (acts[k] == (!strncmp(hb, "movewallprev", 12) ? "Previous Wallpaper" : "Next Wallpaper")) { Launcher::MoverDo(1, (int)k); break; }
+            }
+            if (!strncmp(hb, "movelock", 8) || !strncmp(hb, "moveunlock", 10))
+            {
+                const auto acts = Launcher::MoverActions(1);
+                for (size_t k = 0; k < acts.size(); k++) if (acts[k] == (hb[4] == 'l' ? "Lock This Box" : "Unlock This Box")) { Launcher::MoverDo(1, (int)k); break; }
+            }
+            if (!strncmp(hb, "movesort", 8)) { Launcher::Mover().sortMenu = true; const auto acts = Launcher::MoverActions(1); for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Sort By Level") Launcher::MoverDo(1, (int)k); Launcher::Focus().prow = 1; if (!strncmp(hb, "movesortmenu", 12)) Launcher::Mover().sortMenu = true; }
             if (!strncmp(hb, "movepartymoved", 14)) { Launcher::Mover().box = -1; Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
             if (!strncmp(hb, "moveswapdo", 10)) Launcher::Mover().box = 0;
             if (!strncmp(hb, "moveswap", 8)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].rfind("Swap With", 0) == 0) Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); if (!strncmp(hb, "moveswapdo", 10)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
@@ -1572,6 +1894,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             Launcher::ConfirmHack(games, (size_t)gi, fo.settings,
                                   [&fo](const Launcher::Game&, const std::string& name) { return fo.saves + "/" + name; });
             Launcher::OpenSaves(games[gi], fo.saves + "/" + games[gi].saveName);
+            fprintf(stderr, "test: saves page for %s\n", Launcher::Saves().name.c_str());
             if (const char* k = strchr(sv, ',')) Launcher::Focus().pact = atoi(k + 1);
             if (const char* all = getenv("SSR_LIST_SAVESDO"))
             {
@@ -3872,7 +4195,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         Launcher::GlassFocus& RF = Launcher::Focus();
                         const int a = Launcher::RomActionAt(mx, my), r = Launcher::RomRowAt(mx, my);
                         if (a >= 0) { RF.side = -1; RF.pact = a; choose(); }
-                        else if (r >= 0) { const bool again = RF.page == Launcher::SIDE_HUB && (Launcher::HubTop() || Launcher::HubMode() == 3) && RF.prow == r && RF.side < 0; RF.side = -1; RF.pact = -1; RF.prow = r; if (again) choose(); }
+                        else if (r >= 0) { const bool again = RF.page == Launcher::SIDE_HUB && (Launcher::HubTop() || Launcher::HubMode() == 3 || Launcher::HubMode() == 6 || Launcher::MoverGridRow(r)) && RF.prow == r && RF.side < 0; RF.side = -1; RF.pact = -1; RF.prow = r; if (again) choose(); }
                         break;
                     }
                     if (Launcher::Focus().page == Launcher::SIDE_LAUNCHER)
@@ -5007,30 +5330,38 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         {
             libraryDisplayCheck = SDL_GetTicks();
             displayCfgDirty = false;
-            const bool enabled = Launcher::ConfigValue(fo.cfg, "extra_second_artwork") == "1";
-            if (enabled && !libraryDisplay) libraryDisplay = std::make_unique<AndroidSecondScreen>(true);
+            // (Second screen: whenever the device has one, unless SECOND SCREEN is turned off in Settings.)
+            const bool enabled = Launcher::ConfigValue(fo.cfg, "launcher_second") != "0";
+            if (enabled && !libraryDisplay)
+            {
+                libraryDisplay = std::make_unique<AndroidSecondScreen>(true);
+                libraryDisplay->Launcher(true);
+                SecondInputTicks() = SDL_GetTicks();
+                // (Any press or touch: the second screen wakes; five minutes without one: dark.)
+                static bool watching = false;
+                if (!watching)
+                {
+                    watching = true;
+                    SDL_AddEventWatch([](void*, SDL_Event* ev) -> int {
+                        if (ev->type == SDL_KEYDOWN || ev->type == SDL_CONTROLLERBUTTONDOWN || ev->type == SDL_MOUSEBUTTONDOWN ||
+                            ev->type == SDL_FINGERDOWN || ev->type == SDL_JOYBUTTONDOWN)
+                            SecondInputTicks() = SDL_GetTicks();
+                        return 0; }, nullptr);
+                }
+            }
             else if (!enabled && libraryDisplay) { libraryDisplay.reset(); libraryCardKey.clear(); }
         }
         const uint64_t libraryState = libraryDisplay ? libraryDisplay->State() : 0;
         if (libraryState & DsDisplayState::AcceptingFrames)
         {
             const Launcher::Game* g = selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr;
-            const std::string key = g ? g->rom + std::to_string(g->favourite) + std::to_string(g->lastPlayed) : "empty";
+            const bool idle = SDL_GetTicks() - SecondInputTicks() > 5u * 60u * 1000u;
+            const std::string key = Launcher::SecondScreenKey(g, idle, SDL_GetTicks());
+            // (Drawn and sent only when its picture changes.)
             if (key != libraryCardKey)
             {
-                libraryCardKey = key; libraryCard.Clear(); libraryCard.Fill(0, 0, 640, 480, 0xFF101722);
-                libraryCard.Text(18, 16, "POKEMON FULLDEX", 3, 0xFFFFD75E);
-                if (g)
-                {
-                    auto picture = Launcher::GamePicture(*g, 320);
-                    if (picture.size() == 320 * 320) for (int y = 0; y < 320; y++) for (int x = 0; x < 320; x++)
-                        libraryCard.px[(size_t)(y + 66) * 640 + x + 160] = picture[(size_t)y * 320 + x] | 0xFF000000;
-                    std::string title = g->name; if (title.size() > 48) title = title.substr(0, 47) + ".";
-                    libraryCard.Text(18, 400, title, 2, 0xFFFFFFFF);
-                    libraryCard.Text(18, 432, g->comingSoon ? (g->addRom ? "ADD ROM" : "COMING SOON") : g->hasSave ? "SAVE FOUND" : "READY TO PLAY", 2, 0xFFB9C9DD);
-                    if (g->favourite) libraryCard.Text(500, 432, "FAVOURITE", 1, 0xFFFFD75E);
-                }
-                else libraryCard.Text(18, 100, "CHOOSE A GAME ON THE MAIN SCREEN", 2, 0xFFFFFFFF);
+                libraryCardKey = key;
+                Launcher::DrawSecondScreen(libraryCard, g, &canvas, idle);
                 libraryDisplay->Submit(libraryCard.px.data(), 640, 480);
             }
         }
@@ -5170,6 +5501,22 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #endif
         if (testShot && *testShot && !preparing && (keysAge < 0 || keysAge >= 4) && (!shotWait || std::chrono::steady_clock::now() - shotStart >= std::chrono::seconds(atoi(shotWait))))
         {
+#ifdef SSR_POKEMON_HUB
+            // (SSR_INSPECT_SHOT=file.bmp: the second screen's Pokemon inspector as it would be sent, for the tests.)
+            if (const char* is = getenv("SSR_INSPECT_SHOT"))
+            {
+                // (SSR_SECOND_GAME=code: that game's card; SSR_SECOND_INSPECT=1: the inspector even with the Summary open.)
+                Canvas card; card.Resize(640, 480);
+                const Launcher::Game* sg = selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr;
+                if (const char* gc = getenv("SSR_SECOND_GAME")) for (const Launcher::Game& x : games) if (x.code == gc || x.rom.find(gc) != std::string::npos) { sg = &x; break; }
+                const bool keepSum = Launcher::Mover().summary;
+                if (getenv("SSR_SECOND_INSPECT")) Launcher::Mover().summary = false;
+                fprintf(stderr, "[launcher] test: second screen %s\n", Launcher::SecondScreenKey(sg, false, SDL_GetTicks()).c_str());
+                Launcher::DrawSecondScreen(card, sg, &canvas, false);
+                Launcher::Mover().summary = keepSum;
+                if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(card.px.data(), card.w, card.h, 32, card.w * 4, SDL_PIXELFORMAT_ARGB8888)) { SDL_SaveBMP(sf, is); SDL_FreeSurface(sf); }
+            }
+#endif
             if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(canvas.px.data(), canvas.w, canvas.h, 32, canvas.w * 4, SDL_PIXELFORMAT_ARGB8888))
             {
                 SDL_SaveBMP(sf, testShot);

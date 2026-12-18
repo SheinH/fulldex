@@ -17,6 +17,7 @@
 
 #include <SDL.h>
 #include <mgba-util/crc32.h>
+#include "hack_names.h"
 #include <mgba-util/sha1.h>
 
 #include "patches.h" // made at build time (tools/embed_patches.py): kWidePatches
@@ -598,13 +599,15 @@ inline void Identify(Game& g, const std::vector<uint8_t>& rom)
         if (g.key == k.key) g.key = "hack-" + g.key;
     g.name = g.fileName.substr(0, g.fileName.rfind('.'));
     for (char& c : g.name) c = (char)toupper((unsigned char)c);
+    // (A hack told by its contents: a newer version, or a file named anything, has the hack's own name.)
+    if (const HackNames::Hack* h = HackNames::ByContents(rom)) g.name = h->name;
     // A hack gets widescreen if it left alone everything a patch needs (whatever its code).
     std::string why;
     for (const WidePatch& p : kWidePatches)
         if (PatchCanFit(p) && PatchFits(rom, p, why))
         {
             g.patch = p.name;
-            g.colour = !strcmp(p.name, "emerald") || !strcmp(p.name, "emeraldlegacy") || !strcmp(p.name, "inclement") || !strcmp(p.name, "imperium") || !strncmp(p.name, "monomyth", 8) ? 0xFF2A6E50 : !strncmp(p.name, "leafgreen", 9) ? 0xFF3E7A34
+            g.colour = !strcmp(p.name, "emerald") || !strcmp(p.name, "emeraldlegacy") || !strcmp(p.name, "inclement") || !strcmp(p.name, "imperium") || !strcmp(p.name, "emeraldrogue") || !strncmp(p.name, "monomyth", 8) ? 0xFF2A6E50 : !strncmp(p.name, "leafgreen", 9) ? 0xFF3E7A34
                      : !strncmp(p.name, "sapphire", 8) ? 0xFF2A4A8A : 0xFF8A3A30;
             return;
         }
@@ -672,8 +675,9 @@ inline const std::string& ScanCacheVersion()
         }
         char b[24];
         // (6: Gold, Silver and Crystal known by their headers; a list made before took them as hacks.
-        // 7: a GBA hack no longer takes a Game Boy patch; lists from 1.9.2 and 1.9.3 gave some "gold".)
-        snprintf(b, sizeof b, "7-%08lx", h & 0xFFFFFFFFul);
+        // 7: a GBA hack no longer takes a Game Boy patch; lists from 1.9.2 and 1.9.3 gave some "gold".
+        // 8: hacks told by their contents.)
+        snprintf(b, sizeof b, "8-%08lx", h & 0xFFFFFFFFul);
         return std::string(b);
     }();
     return v;

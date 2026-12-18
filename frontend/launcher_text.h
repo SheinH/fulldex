@@ -76,6 +76,24 @@ inline Table& For(int lang)
     }
     return t;
 }
+// (A dot after a short word, "Mr. Mime", "Lv. 5", "No. 25", does not end a sentence.)
+inline bool ShortWordBefore(const std::string& s, size_t dot)
+{
+    size_t b = dot;
+    while (b > 0 && isalnum((unsigned char)s[b - 1])) b--;
+    return dot - b <= 3 && dot > b && isupper((unsigned char)s[b]);
+}
+// (A pattern's {} that took in a whole sentence and the start of the next, "Imported {}." over "Imported x.sav. Your
+// save...": not that pattern; the sentences are looked up one by one instead.)
+inline bool SentenceInside(const std::vector<std::string>& caps)
+{
+    for (const std::string& c : caps)
+        if (c.find("\xC2\xB7") != std::string::npos) return true; // (and words joined with a dot: "Lv 5   ·   Ditto Lv 3")
+    for (const std::string& c : caps)
+        for (size_t i = 0; i + 2 < c.size(); i++)
+            if ((c[i] == '.' || c[i] == '!' || c[i] == '?') && c[i + 1] == ' ' && isupper((unsigned char)c[i + 2]) && !(c[i] == '.' && ShortWordBefore(c, i))) return true;
+    return false;
+}
 inline std::string Look(Table& t, const std::string& s, int depth);
 inline bool Match(const Pattern& p, const std::string& low, const std::string& s, std::vector<std::string>& caps)
 {
@@ -114,7 +132,7 @@ inline std::string Look(Table& t, const std::string& s, int depth)
     if (depth > 2) return s;
     std::vector<std::string> caps;
     for (const Pattern& p : t.patterns)
-        if (Match(p, low, s, caps))
+        if (Match(p, low, s, caps) && !(depth == 0 && SentenceInside(caps)))
         {
             std::string out;
             size_t k = 0, c = 0;
@@ -125,32 +143,43 @@ inline std::string Look(Table& t, const std::string& s, int depth)
             }
             return out + p.out.substr(k);
         }
-    // (Words joined with gaps or dots, "Continue Playing   ·   GBA", "Custom  40%": each looked up on its own.)
+    // (Sentences one after another, "Changed 28 Pokemon. The save was backed up first.", and words joined with gaps or
+    // dots, "Continue Playing   ·   GBA", "Custom  40%": each looked up on its own, the gaps kept as they are.)
     if (depth == 0)
     {
-        std::string out, piece;
-        bool changed = false, split = false;
-        auto flush = [&]() { if (piece.empty()) return; const std::string tr = Look(t, piece, 1); changed |= tr != piece; out += tr; piece.clear(); };
-        for (size_t i = 0; i < s.size();)
+        std::vector<std::string> parts, gaps; // (gaps[k]: what comes after parts[k])
+        std::string lead;
+        size_t st = 0, i = 0;
+        while (i < s.size())
         {
-            const bool dot = s.compare(i, 2, "\xC2\xB7") == 0;
-            if ((s[i] == ' ' && i + 1 < s.size() && s[i + 1] == ' ') || dot)
-            {
-                // (the gap, as it is: spaces and a middle dot)
-                while (!piece.empty() && piece.back() == ' ') { piece.pop_back(); }
-                flush();
-                size_t j = i;
-                while (j < s.size() && (s[j] == ' ' || s.compare(j, 2, "\xC2\xB7") == 0)) j += s[j] == ' ' ? 1 : 2;
-                if (!out.empty() && out.back() != ' ' && s[i] == ' ' && i > 0 && s[i - 1] != ' ') {}
-                out += s.substr(i, j - i);
-                i = j;
-                split = true;
-                continue;
-            }
-            piece += s[i++];
+            const bool stop = (s[i] == '.' || s[i] == '!' || s[i] == '?') && i + 1 < s.size() && s[i + 1] == ' ' && i > st && !(s[i] == '.' && ShortWordBefore(s, i));
+            const bool gap = (s[i] == ' ' && i + 1 < s.size() && s[i + 1] == ' ') || s.compare(i, 2, "\xC2\xB7") == 0;
+            if (!stop && !gap) { i++; continue; }
+            size_t end = stop ? i + 1 : i;
+            while (end > st && s[end - 1] == ' ') end--;
+            size_t j = stop ? i + 1 : i;
+            while (j < s.size() && (s[j] == ' ' || s.compare(j, 2, "\xC2\xB7") == 0)) j += s[j] == ' ' ? 1 : 2;
+            if (end > st) { parts.push_back(s.substr(st, end - st)); gaps.push_back(s.substr(end, j - end)); }
+            else if (!gaps.empty()) gaps.back() += s.substr(end, j - end);
+            else lead += s.substr(end, j - end);
+            st = i = j;
         }
-        flush();
-        if (split && changed) return out;
+        if (st < s.size()) { parts.push_back(s.substr(st)); gaps.push_back(std::string()); }
+        if (parts.size() > 1 || !lead.empty())
+        {
+            std::string out = lead;
+            bool changed = false;
+            for (size_t k = 0; k < parts.size(); k++)
+            {
+                const std::string tr = Look(t, parts[k], 1);
+                changed |= tr != parts[k];
+                out += tr;
+                // (no gap after a full-width stop: Japanese and Chinese put none)
+                const bool wide = out.size() >= 3 && (out.compare(out.size() - 3, 3, "\xE3\x80\x82") == 0 || out.compare(out.size() - 3, 3, "\xEF\xBC\x81") == 0 || out.compare(out.size() - 3, 3, "\xEF\xBC\x9F") == 0);
+                if (!(wide && gaps[k].find_first_not_of(' ') == std::string::npos)) out += gaps[k];
+            }
+            if (changed) return out;
+        }
     }
     return s;
 }
