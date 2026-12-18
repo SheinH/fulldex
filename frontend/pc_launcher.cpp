@@ -5791,6 +5791,17 @@ bool Start(int& argc, char**& argv)
         }
 #endif
     }
+#ifdef __ANDROID__
+    // (A home screen shortcut to a 3DS game: the phone plays those from the list, by the 3DS kit's own activity.
+    // Taken as a DS game, the shortcut crashed as it opened (Discord: Neko, Omega Ruby and Y). The list opens on
+    // it and starts it, as after adding a dump.)
+    if (directGame >= 0 && games[directGame].platform == Launcher::N3DS)
+    {
+        chosen = directGame;
+        if (N3ds::Added(games[directGame])) N3dsAutoPlay() = games[directGame].folder;
+        directGame = -1;
+    }
+#endif
 #ifdef SSR_UPDATER
     // (At launch, as the list opens: a popup if a new version is out, never installed unasked.)
     Updater::Init(ProgramDir(), fo.dir);
