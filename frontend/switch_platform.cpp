@@ -1863,7 +1863,8 @@ bool Start(int& argc, char**& argv)
         fprintf(stderr, "[switch] --game %s: %s\n", direct.c_str(), games[chosen].rom.c_str());
         g_canChange = true;
     }
-    else if (games.size() > 1)
+    else // (One game too: with a single ROM the list was skipped and that game started at once, and QUIT GAME
+         // left FullDex, as the one-game programs do (Discord: KitoJin, Obby, zigenstern).)
     {
         // The list starts on the game played last.
         const std::string lastPath = dir + "/last-game.txt";
