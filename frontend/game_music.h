@@ -313,6 +313,40 @@ struct GameMusic
         return nullptr;
     }
 
+    // A song already playing that no command was seen start: after a state is loaded (or the
+    // game resumed from one), the sound processor's players are playing a song the commands above
+    // never announced, and what they did announce may be from before the load. Read from the
+    // players themselves: active (byte 0, bit 0) with 4 or more tracks (bytes 8 to 23, 0xFF
+    // unused) is music, as Commands counts it. Taken only when none of the players known to have
+    // music has it now (a song just asked for is not active for a few frames: left alone). The
+    // search for the players at most every 2 seconds.
+    unsigned seedWait = 0;
+    void Seed()
+    {
+        if (!Nds) return;
+        if (players && !PlayersAt(players)) players = nullptr;
+        if (!players)
+        {
+            if (seedWait) { seedWait--; return; }
+            players = FindPlayers();
+            if (!players) { seedWait = 120; return; }
+        }
+        uint32_t found = 0;
+        for (int p = 0; p < 16; p++)
+        {
+            const uint8_t* m = players + p * 0x24;
+            if (!(m[0] & 1)) continue;
+            int tracks = 0;
+            for (int t = 0; t < 16; t++) tracks += m[8 + t] != 0xFF;
+            if (tracks >= 4) found |= 1u << p;
+        }
+        if (!found || (found & musicOn)) return;
+        for (int p = 0; p < 16; p++) if (found >> p & 1) isMusic[p] = true;
+        musicOn = found;
+        musicEvent++;
+        if (Log) fprintf(stderr, "[sound] a song already playing found on players %x\n", found);
+    }
+
     // Every frame: the players' volume as ours (a change of setting heard at once).
     void Apply()
     {
