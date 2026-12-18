@@ -31,6 +31,7 @@
 
 #include "launcher.h"
 #include "native_firmware.h"
+#include "native_library.h"
 
 extern "C" int eidos_fulldex_start(void* window, const char* game_lib, const char* dir, const char* rom, const char* save,
                                    const char* lang, const char* log);
@@ -57,13 +58,8 @@ inline std::string Folder(const std::string& code)
 inline std::string LoadPath(const std::string& lib)
 {
 #ifdef SSR_ANDROID_NATIVE_DS
-    std::error_code ec;
     if (const char* in = SDL_AndroidGetInternalStoragePath())
-    {
-        const std::filesystem::path to = std::filesystem::path(in) / "native" / std::filesystem::path(lib).filename();
-        std::filesystem::create_directories(to.parent_path(), ec);
-        if (std::filesystem::copy_file(lib, to, std::filesystem::copy_options::overwrite_existing, ec)) return to.string();
-    }
+        return NativeLibrary::AndroidStageLibrary(std::filesystem::u8path(in), std::filesystem::u8path(lib));
 #endif
     return lib;
 }
@@ -75,43 +71,11 @@ inline bool Ntr(const std::string& code)
     return c == "CPU" || c == "IPK" || c == "IPG";
 }
 
-// The ROM's code, as the PC's NativePcFingerprint and the Switch's NativeDsFingerprint: FNV-1a over ARM9, ARM7,
+// The ROM's code, shared via NativeLibrary::Fingerprint: FNV-1a over ARM9, ARM7,
 // the overlay tables and every overlay. 0 when it can't be read.
 inline uint64_t Fingerprint(const std::string& rom)
 {
-    FILE* f = fopen(rom.c_str(), "rb");
-    if (!f) return 0;
-    uint64_t h = 0xcbf29ce484222325ull;
-    std::vector<uint8_t> buf;
-    auto part = [&](uint32_t off, uint32_t size) {
-        if (size > 64u * 1024 * 1024) return false;
-        buf.resize(size);
-        if (fseeko(f, (off_t)off, SEEK_SET) != 0 || fread(buf.data(), 1, size, f) != size) return false;
-        for (uint8_t b : buf) { h ^= b; h *= 0x100000001b3ull; }
-        return true;
-    };
-    uint8_t hd[0x60];
-    bool ok = fread(hd, 1, sizeof hd, f) == sizeof hd;
-    auto u32 = [&](int o) { return (uint32_t)hd[o] | (uint32_t)hd[o + 1] << 8 | (uint32_t)hd[o + 2] << 16 | (uint32_t)hd[o + 3] << 24; };
-    ok = ok && part(u32(0x20), u32(0x2C)) && part(u32(0x30), u32(0x3C));
-    const uint32_t fat = ok ? u32(0x48) : 0;
-    for (int tab = 0x50; ok && tab <= 0x58; tab += 8)
-    {
-        const uint32_t o = u32(tab), sz = u32(tab + 4);
-        if (!part(o, sz)) { ok = false; break; }
-        std::vector<uint8_t> table(buf);
-        for (uint32_t i = 0; ok && i + 32 <= sz; i += 32)
-        {
-            const uint32_t id = table[i + 0x18] | table[i + 0x19] << 8 | table[i + 0x1A] << 16 | (uint32_t)table[i + 0x1B] << 24;
-            uint8_t e[8];
-            ok = fseeko(f, (off_t)fat + (off_t)id * 8, SEEK_SET) == 0 && fread(e, 1, 8, f) == 8;
-            if (!ok) break;
-            const uint32_t fs = e[0] | e[1] << 8 | e[2] << 16 | (uint32_t)e[3] << 24, fe = e[4] | e[5] << 8 | e[6] << 16 | (uint32_t)e[7] << 24;
-            ok = fe >= fs && part(fs, fe - fs);
-        }
-    }
-    fclose(f);
-    return ok ? h : 0;
+    return NativeLibrary::Fingerprint(rom);
 }
 
 // The game's framework in this app, when it was made from this ROM's code (roms.txt in it, as the PC's
@@ -131,17 +95,13 @@ inline std::string Lib(const std::string& appDir, const Launcher::Game& g)
     if (g.code.compare(0, 3, "IRB") && g.code.compare(0, 3, "IRA")) return "";
 #endif
 #if defined(SSR_ANDROID_NATIVE_DS)
-    // (Put On My Phone's folder, fulldex-native-<game>, beside the ROM or a folder up, else in FullDex's ds/native)
-    const std::string name = Folder(g.code);
-    std::string dir = appDir + "/ds/native/" + name;
-    const std::filesystem::path rd = std::filesystem::path(g.rom).parent_path();
-    for (const std::filesystem::path& d : { rd / name, rd.parent_path() / name })
-    {
-        std::error_code e2;
-        if (std::filesystem::is_regular_file(d / (name + ".so"), e2)) { dir = d.string(); break; }
-    }
-    const std::string lib = dir + "/" + name + ".so", roms = dir + "/roms.txt";
-#elif defined(SSR_MAC_NATIVE_DS)
+    return NativeLibrary::Android(g.rom, appDir, Folder(g.code), [&] {
+        const uint64_t fp = Fingerprint(g.rom);
+        fprintf(stderr, "[native] %s: code fingerprint %016llx\n", g.rom.c_str(), (unsigned long long)fp);
+        return fp;
+    });
+#else
+#if defined(SSR_MAC_NATIVE_DS)
     const std::string name = Folder(g.code), dir = appDir + "/ds/native/" + name;
     const std::string lib = dir + "/" + name + ".bundle", roms = dir + "/" + name + ".roms.txt";
 #else
@@ -156,16 +116,10 @@ inline std::string Lib(const std::string& appDir, const Launcher::Game& g)
     const uint64_t fp = Fingerprint(g.rom);
     fprintf(stderr, "[native] %s: code fingerprint %016llx\n", g.rom.c_str(), (unsigned long long)fp);
     if (!fp) return "";
-    if (FILE* rf = fopen(roms.c_str(), "r"))
-    {
-        char line[128], cc[16];
-        unsigned long long v = 0;
-        while (fgets(line, sizeof line, rf))
-            if (sscanf(line, "%15s %llx", cc, &v) == 2 && v == fp) { fclose(rf); return lib; }
-        fclose(rf);
-    }
+    if (NativeLibrary::Matches(roms, fp)) return lib;
     fprintf(stderr, "[native] %s: %s was made from another ROM: the emulator plays it\n", g.name.c_str(), name.c_str());
     return "";
+#endif
 }
 
 #if defined(SSR_IOS_NATIVE_DS)
@@ -212,16 +166,7 @@ inline bool PlayNtr(const std::string& dir, const std::string& lib, const Launch
     if (!std::filesystem::exists(std::filesystem::path(dir) / "firmware.bin", ec) && std::filesystem::exists(fw / "firmware.bin", ec))
         std::filesystem::copy_file(fw / "firmware.bin", std::filesystem::path(dir) / "firmware.bin", ec);   // (then the game's, kept)
     NativeFirmware::Ensure(dir); // (none beside the framework either: the default, native_firmware.h)
-    std::string load = lib;
-#ifdef SSR_ANDROID_NATIVE_DS
-    // (Android loads code only from the app's own internal storage: the library copied there first)
-    if (const char* in = SDL_AndroidGetInternalStoragePath())
-    {
-        const std::filesystem::path to = std::filesystem::path(in) / "native" / std::filesystem::path(lib).filename();
-        std::filesystem::create_directories(to.parent_path(), ec);
-        if (std::filesystem::copy_file(lib, to, std::filesystem::copy_options::overwrite_existing, ec)) load = to.string();
-    }
-#endif
+    const std::string load = LoadPath(lib);
     void* h = dlopen(load.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!h) { fprintf(stderr, "[native] %s: could not load %s: %s\n", g.name.c_str(), load.c_str(), dlerror()); return false; }
     auto ntrMain = (int (*)(int, char**))dlsym(h, "ntr_main");
@@ -242,7 +187,7 @@ inline bool PlayNtr(const std::string& dir, const std::string& lib, const Launch
         setenv("FULLDEX_NTR_PAUSE", fns, 1);
     }
 #endif
-    if (chdir(dir.c_str()) != 0) { fprintf(stderr, "[native] %s: no folder %s\n", g.name.c_str(), dir.c_str()); return false; }
+    if (chdir(dir.c_str()) != 0) { fprintf(stderr, "[native] %s: no folder %s\n", g.name.c_str(), dir.c_str()); dlclose(h); return false; }
     fprintf(stderr, "[native] %s: playing with %s\n", g.name.c_str(), lib.c_str());
     fflush(stderr);
     freopen((dir + "/native.log").c_str(), "w", stderr);
@@ -291,6 +236,9 @@ inline bool Play(const std::string& appDir, const std::string& lib, const Launch
 #endif
     if (!w) { fprintf(stderr, "[native] no window for %s: %s\n", g.name.c_str(), SDL_GetError()); return false; }
     fprintf(stderr, "[native] %s: playing with %s\n", g.name.c_str(), lib.c_str());
+#ifdef SSR_ANDROID_NATIVE_DS
+    setenv("FDX_CONFIG", (appDir + "/settings.cfg").c_str(), 1);
+#endif
     const int code = eidos_fulldex_start(w, LoadPath(lib).c_str(), dir.c_str(), g.rom.c_str(), save.c_str(), lang, (dir + "/native.log").c_str());
     SDL_DestroyWindow(w);
     fprintf(stderr, "[native] %s ended (%d)%s\n", g.name.c_str(), code, code ? ": see ds/native/.../native.log" : "");

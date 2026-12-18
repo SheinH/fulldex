@@ -78,6 +78,7 @@ struct NtrView
     uint8_t topDrop = 0; // the layers left out of the top screen (main.cpp's rc_hide_layers: the X menu's strip)
     std::vector<int> saveWrite;
     std::vector<std::string> appSections;
+    std::vector<int> sectionWatchIds;
     bool HgssInit(const char* code)
     {
         hgss = true;
@@ -86,7 +87,8 @@ struct NtrView
             "TouchSaveApp_HandleSaveConfirmation", "ov27_0225C434", "ov31_0225D7A0", "TouchscreenHitbox_FindRectAtTouchHeld",
             "TouchscreenHitbox_FindRectAtTouchNew", "TouchscreenHitbox_FindHitboxAtTouchNew", "TouchscreenHitbox_FindHitboxAtTouchHeld",
             "TouchscreenHitbox_TouchHeldIsIn", "TouchscreenHitbox_TouchNewIsIn", "FieldMap_Main", "EvolutionScene_Task",
-            "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect" };
+            "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect",
+            "FieldInput_Update", "Battle_BattleMain", "RunTextPrinter" };
         static const char* const sections[] = { "OVY_12", "OVY_108", "OVY_120", "OVY_29", "OVY_68", "OVY_40", "OVY_8",
             "OVY_6", "OVY_7", "field", "touch_save_app" };
         std::vector<std::string> names(std::begin(focus), std::end(focus));
@@ -117,7 +119,12 @@ struct NtrView
         NtrWatch::Names() = names;
         NtrWatch::Ready() = true;
         funcWatch.LoadNames(names);
-        for (const std::string& sec : appSections) g4.sectionStreak.push_back({ sec, 0u });
+        sectionWatchIds.clear();
+        for (const std::string& sec : appSections)
+        {
+            g4.sectionStreak.push_back({ sec, 0u });
+            sectionWatchIds.push_back(funcWatch.Find("sec:" + sec));
+        }
         g4.watch = &funcWatch;
         g4.FindProbes();
         for (const char* n : { "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes" }) saveWrite.push_back(funcWatch.Find(n));
@@ -143,6 +150,8 @@ struct NtrView
     static constexpr int SHOES_X = 182, SHOES_Y = 89, SHOES_W = 74, SHOES_H = 42;
     std::vector<uint32_t> shoesPix = std::vector<uint32_t>(SHOES_W * SHOES_H, 0);
     std::vector<uint32_t> shoesPic = std::vector<uint32_t>(256 * 192, 0); /* the bar (rows 0-37) and its label (rows 40-50) */
+    std::vector<uint32_t> shoesRaw, shoesSrc;
+    std::vector<int> shoesOpen, shoesCleared;
     bool shoesOn = false, shoesPixNew = false;
     int shoesAdded = 0; /* pieces ShoesLayout added to the scene (taken off again before the next frame's) */
     unsigned shoesPicSerial = 0; /* bumped when shoesPic changes */
@@ -166,14 +175,38 @@ struct NtrView
         if (!g4.fieldActive() || g4.probeActive(g4.probeStartMenu) || !nearC(186, 100, 0xBA6910) || !nearC(186, 120, 0xBA6910) ||
             !nearC(230, 93, 0xEBAA59))
             return;
+        if (g4.shoesSeen && shoesRaw.size() == SHOES_W * SHOES_H)
+        {
+            bool same = true;
+            for (int y = 0; y < SHOES_H && same; y++)
+            {
+                const uint32_t* row = tb + (SHOES_Y + y) * 256 + SHOES_X;
+                const uint32_t* prev = shoesRaw.data() + y * SHOES_W;
+                for (int x = 0; x < SHOES_W; x++)
+                    if ((row[x] & 0xFFFFFFu) != prev[x]) { same = false; break; }
+            }
+            if (same) return;
+        }
+        shoesRaw.resize(SHOES_W * SHOES_H);
         std::vector<uint32_t>& sp = shoesPix;
         for (int y = 0; y < SHOES_H; y++)
-            for (int x = 0; x < SHOES_W; x++) sp[y * SHOES_W + x] = (tb[(SHOES_Y + y) * 256 + SHOES_X + x] & 0xFFFFFF) | 0xFF000000u;
+        {
+            const uint32_t* row = tb + (SHOES_Y + y) * 256 + SHOES_X;
+            uint32_t* rawRow = shoesRaw.data() + y * SHOES_W;
+            uint32_t* spRow = sp.data() + y * SHOES_W;
+            for (int x = 0; x < SHOES_W; x++)
+            {
+                const uint32_t rgb = row[x] & 0xFFFFFFu;
+                rawRow[x] = rgb;
+                spRow[x] = rgb | 0xFF000000u;
+            }
+        }
         // (the right side, cut flat at the screen's edge: the left side's outline, rim and corners mirrored over it)
         for (int y = 0; y < SHOES_H; y++)
             for (int k = 0; k < 3; k++) sp[y * SHOES_W + SHOES_W - 1 - k] = sp[y * SHOES_W + 2 + k];
         { // (the shoes moved to the middle of the part shown: the face's colour over where they were, drawn again moved over)
-            const std::vector<uint32_t> src = sp;
+            shoesSrc.assign(sp.begin(), sp.end());
+            const std::vector<uint32_t>& src = shoesSrc;
             int x0 = SHOES_W, x1 = -1;
             for (int y = 2; y < SHOES_H - 2; y++)
                 for (int x = 8; x < SHOES_W - 5; x++)
@@ -190,25 +223,26 @@ struct NtrView
         }
         { // (the touch screen's grey outside the button's dark outline left out)
             const uint32_t outline = sp[(SHOES_H / 2) * SHOES_W + 2];
-            std::vector<int> open, cleared;
+            shoesOpen.clear();
+            shoesCleared.clear();
             auto reach = [&](int x, int y) {
                 uint32_t& p = sp[y * SHOES_W + x];
-                if (p != outline && (p >> 24)) { p &= 0x00FFFFFFu; open.push_back(y * SHOES_W + x); cleared.push_back(y * SHOES_W + x); }
+                if (p != outline && (p >> 24)) { p &= 0x00FFFFFFu; shoesOpen.push_back(y * SHOES_W + x); shoesCleared.push_back(y * SHOES_W + x); }
             };
             for (int x = 0; x < SHOES_W; x++) { reach(x, 0); reach(x, SHOES_H - 1); }
             for (int y = 0; y < SHOES_H; y++) { reach(0, y); reach(SHOES_W - 1, y); }
-            while (!open.empty() && cleared.size() <= 300)
+            while (!shoesOpen.empty() && shoesCleared.size() <= 300)
             {
-                const int i = open.back();
-                open.pop_back();
+                const int i = shoesOpen.back();
+                shoesOpen.pop_back();
                 const int x = i % SHOES_W, y = i / SHOES_W;
                 if (x > 0) reach(x - 1, y);
                 if (x + 1 < SHOES_W) reach(x + 1, y);
                 if (y > 0) reach(x, y - 1);
                 if (y + 1 < SHOES_H) reach(x, y + 1);
             }
-            if (cleared.size() > 300)
-                for (int i : cleared) sp[i] |= 0xFF000000u;
+            if (shoesCleared.size() > 300)
+                for (int i : shoesCleared) sp[i] |= 0xFF000000u;
         }
         if (!g4.shoesSeen) fprintf(stderr, "[fdx-scenes] frame %u: the Running Shoes button seen\n", g4.frame);
         g4.shoesSeen = true;
@@ -398,12 +432,12 @@ struct NtrView
             e.fieldHeldByFade = last && last + 90 >= now && ScreenBlank(top) && !appBottom;
         }
         const bool fieldNow = (e.ProbeLast(e.probeFieldMap) + 1 >= now && e.ProbeLast(e.probeFieldMap)) || e.fieldHeldByFade;
-        for (auto& st : e.sectionStreak)
+        for (size_t i = 0; i < g4.sectionStreak.size(); i++)
         {
-            const int f = funcWatch.Find("sec:" + st.first);
+            const int f = i < sectionWatchIds.size() ? sectionWatchIds[i] : funcWatch.Find("sec:" + g4.sectionStreak[i].first);
             const unsigned last = funcWatch.LastFrame(f);
-            if (!last || last + 3 < now) st.second = 0;
-            else if (last == now) st.second++;
+            if (!last || last + 3 < now) g4.sectionStreak[i].second = 0;
+            else if (last == now) g4.sectionStreak[i].second++;
         }
         if (e.sectionWithin("OVY_8", 0) && !e.sectionWithin("OVY_6", 0) && !e.sectionWithin("OVY_7", 0)) e.battleSubmenuLast = now;
         { // (main.cpp's AutoFocus::Update)
@@ -501,7 +535,8 @@ struct NtrView
         }
         // (main.cpp's g_touchOnlyFuncs and g_touchLargeFuncs: screens played only on the touch screen)
         for (const char* n : { "VisualCompetition_Main", "MUSICAL_DRESSUP_SYS_Main", "PoffinBerrySelection_RunPoffinCookingApp",
-                 "Mining_GameTask", "CapsuleMenu_Main", "SignatureApp_Main", "TRCARD_SYS_StateWaitEditProc", "TrainerCard_Main" })
+                 "Mining_GameTask", "CapsuleMenu_Main", "SignatureApp_Main", "TRCARD_SYS_StateWaitEditProc", "TrainerCard_Main",
+                 "FieldInput_Update", "SysTask_RunTextPrinter" })
             if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
         if ((int)names.size() > NtrWatch::kMax) names.resize(NtrWatch::kMax);
         NtrWatch::Names() = names;

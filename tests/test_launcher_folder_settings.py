@@ -25,6 +25,7 @@ class LauncherFolderSettingsTests(unittest.TestCase):
 #include "controls.h"
 #include "achievements.h"
 #include "optional_features.h"
+#include "ds_playback.h"
 ''' + source[start:end] + '''
 int main() {
     Settings settings;

@@ -82,8 +82,9 @@ static std::vector<uint8_t> s_fl[2];
 static bool s_havePx = false;
 static std::vector<uint32_t> s_smPx(256 * 192, 0); /* SUN AND MOON's words, 0xRRGGBB (for the reference pictures) */
 static GLuint s_prog = 0, s_vao = 0, s_vbo = 0;
-static GLint u_mode, u_tex, u_col, u_alpha, u_keys, u_keyN, u_keyTol, u_keyGrey, u_keyRing, u_src, u_size, u_radius, u_flip, u_cut, u_holes, u_holeN;
+static GLint u_mode, u_tex, u_col, u_alpha, u_keys, u_keyN, u_keyTol, u_keyGrey, u_keyRing, u_src, u_size, u_radius, u_cut, u_holes, u_holeN;
 static GLuint s_fill = 0; /* 1x1 white */
+static const char *EnvLang() { static const char *v = getenv("FULLDEX_LANG"); return v; }
 
 static void Make(Target &t, int w, int h, bool linear) {
   if (t.fbo && t.w == w && t.h == h) return;
@@ -146,7 +147,6 @@ uniform float keyRing;
 uniform vec4 src;     // the piece's source rectangle (x, y, w, h: texture pixels)
 uniform vec4 size;    // mode 1, 2: the rectangle (x, y, w, h: window pixels, y up)
 uniform float radius; // window pixels
-uniform vec2 flip;
 uniform vec2 cut;     // mode 0: texture pixels right of x and below y (y up) are left out; mode 2: the outline's width
 uniform vec4 holes[2]; // mode 0: texture pixel rectangles left out (x0, y0, x1, y1; y up)
 uniform int holeN;
@@ -186,45 +186,58 @@ void main() {
   GLuint v = Shader(GL_VERTEX_SHADER, vs), f = Shader(GL_FRAGMENT_SHADER, fs);
   glAttachShader(s_prog, v); glAttachShader(s_prog, f);
   glLinkProgram(s_prog);
+  glDeleteShader(v); glDeleteShader(f);
   GLint ok = 0; glGetProgramiv(s_prog, GL_LINK_STATUS, &ok);
-  if (!ok) { fprintf(stderr, "[fdx-scenes] the compositor's shader did not link: layouts off\n"); return false; }
+  if (!ok) { glDeleteProgram(s_prog); s_prog = 0; fprintf(stderr, "[fdx-scenes] the compositor's shader did not link: layouts off\n"); return false; }
   u_mode = glGetUniformLocation(s_prog, "mode"); u_tex = glGetUniformLocation(s_prog, "tex");
   u_col = glGetUniformLocation(s_prog, "col"); u_alpha = glGetUniformLocation(s_prog, "alpha");
   u_keys = glGetUniformLocation(s_prog, "keys"); u_keyN = glGetUniformLocation(s_prog, "keyN");
   u_keyTol = glGetUniformLocation(s_prog, "keyTol"); u_keyGrey = glGetUniformLocation(s_prog, "keyGrey");
   u_keyRing = glGetUniformLocation(s_prog, "keyRing"); u_src = glGetUniformLocation(s_prog, "src");
   u_size = glGetUniformLocation(s_prog, "size"); u_radius = glGetUniformLocation(s_prog, "radius");
-  u_flip = glGetUniformLocation(s_prog, "flip"); u_cut = glGetUniformLocation(s_prog, "cut");
+  u_cut = glGetUniformLocation(s_prog, "cut");
   u_holes = glGetUniformLocation(s_prog, "holes"); u_holeN = glGetUniformLocation(s_prog, "holeN");
   glGenVertexArrays(1, &s_vao); glGenBuffers(1, &s_vbo);
-  glGenBuffers(3, s_pbo3d);
-  for (int i = 0; i < 3; i++) { glBindBuffer(GL_PIXEL_PACK_BUFFER, s_pbo3d[i]); glBufferData(GL_PIXEL_PACK_BUFFER, 256 * 192 * 4, NULL, GL_STREAM_READ); }
+  glBindVertexArray(s_vao);
+  glBindBuffer(GL_ARRAY_BUFFER, s_vbo);
+  glBufferData(GL_ARRAY_BUFFER, 24 * sizeof(float), NULL, GL_STREAM_DRAW);
+  glEnableVertexAttribArray(0); glEnableVertexAttribArray(1);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, (void *)0);
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, (void *)8);
+  glBindVertexArray(0);
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
   s_px3d.assign(256 * 192, 0);
-  glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
   for (int s = 0; s < 2; s++) { s_px[s].assign(256 * 192, 0); s_fl[s].assign(256 * 192, 0x01); }
   return true;
 }
 
+static void EnsurePbo3d() {
+  if (s_pbo3d[0]) return;
+  glGenBuffers(3, s_pbo3d);
+  for (int i = 0; i < 3; i++) {
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, s_pbo3d[i]);
+    glBufferData(GL_PIXEL_PACK_BUFFER, 256 * 192 * 4, NULL, GL_STREAM_READ);
+  }
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+}
+
 // a quad at window rectangle (x, y, w, h; y down) with texture coordinates (s0, t0) top left to (s1, t1)
-static void Quad(float x, float y, float w, float h, float s0, float t0, float s1, float t1) {
-  GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp);
-  const float vpTop = (float)(s_fdWinH - vp[1] - vp[3]); /* (the viewport's top, y down) */
-  const float x0 = (x - vp[0]) / vp[2] * 2 - 1, x1 = (x + w - vp[0]) / vp[2] * 2 - 1;
-  const float y0 = 1 - (y - vpTop) / vp[3] * 2, y1 = 1 - (y + h - vpTop) / vp[3] * 2;
+static void Quad(float x, float y, float w, float h, float s0, float t0, float s1, float t1,
+                 float vpX, float vpY, float vpW, float vpH) {
+  const float vpTop = (float)s_fdWinH - vpY - vpH; /* (the viewport's top, y down) */
+  const float x0 = (x - vpX) / vpW * 2 - 1, x1 = (x + w - vpX) / vpW * 2 - 1;
+  const float y0 = 1 - (y - vpTop) / vpH * 2, y1 = 1 - (y + h - vpTop) / vpH * 2;
   const float d[24] = { x0, y0, s0, t0, x1, y0, s1, t0, x0, y1, s0, t1, x1, y0, s1, t0, x1, y1, s1, t1, x0, y1, s0, t1 };
   glBindVertexArray(s_vao);
   glBindBuffer(GL_ARRAY_BUFFER, s_vbo);
-  glBufferData(GL_ARRAY_BUFFER, sizeof d, d, GL_STREAM_DRAW);
-  glEnableVertexAttribArray(0); glEnableVertexAttribArray(1);
-  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, (void *)0);
-  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, (void *)8);
+  glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof d, d);
   glDrawArrays(GL_TRIANGLES, 0, 6);
 }
 
 // SUN AND MOON's words (sm_words.h, made from sm_buttons_art.h): the picture the buttons' words are cut from
 // (SmButtons::kScreen), in the game's language, and their labels.
 static void SmWordsMake() {
-  const char *lang = getenv("FULLDEX_LANG");
+  const char *lang = EnvLang();
   const SmWords *w = &kSmWords[0];
   for (const SmWords &k : kSmWords) if (lang && !strncmp(lang, k.lang, 2)) w = &k;
   std::vector<uint8_t> cov(256 * 192, 0);
@@ -280,7 +293,7 @@ static void FD_TouchHintDraw() {
   if (vh <= 0) return;
   const float k = std::max(0.5f, vh / 720.0f); /* (the card's sizes are at 720p, as main.cpp's: max(0.5, outH / 720)) */
   const float want = k < 1.25f ? 1.0f : 1.5f;
-  const char *lang = getenv("FULLDEX_LANG");
+  const char *lang = EnvLang();
   const TouchHint *h = nullptr;
   for (const TouchHint &c : kTouchHints) if (c.scale == want && (!h || (lang && !strncmp(lang, c.lang, 2)))) h = &c;
   if (!h) return;
@@ -323,11 +336,11 @@ static void FD_TouchHintDraw() {
   auto round = [&](float x, float y, float w, float hh, float r, uint32_t fill, float fa, float oa) {
     glUniform1i(u_mode, 1); glUniform3f(u_col, ((fill >> 16) & 0xFF) / 255.0f, ((fill >> 8) & 0xFF) / 255.0f, (fill & 0xFF) / 255.0f);
     glUniform1f(u_alpha, fa * fade); glUniform4f(u_size, x, s_fdWinH - y - hh, w, hh); glUniform1f(u_radius, r);
-    Quad(x - 2, y - 2, w + 4, hh + 4, 0, 0, 1, 1);
+    Quad(x - 2, y - 2, w + 4, hh + 4, 0, 0, 1, 1, s_fdViewRect[0], s_fdViewRect[1], s_fdViewRect[2], s_fdViewRect[3]);
     glUniform1i(u_mode, 2); glUniform3f(u_col, 1, 1, 1); glUniform1f(u_alpha, oa * fade);
     glUniform4f(u_size, x + line, s_fdWinH - y - hh + line, w - 2 * line, hh - 2 * line); glUniform1f(u_radius, std::max(0.0f, r - line));
     glUniform2f(u_cut, line, 0);
-    Quad(x - 2, y - 2, w + 4, hh + 4, 0, 0, 1, 1);
+    Quad(x - 2, y - 2, w + 4, hh + 4, 0, 0, 1, 1, s_fdViewRect[0], s_fdViewRect[1], s_fdViewRect[2], s_fdViewRect[3]);
   };
   round(cx, cy, cw, ch, 20 * k, 0x1E222B, 0xEB / 255.0f, 0x3D / 255.0f);
   for (const int *r : h->chip) {
@@ -337,28 +350,34 @@ static void FD_TouchHintDraw() {
   glUniform1i(u_mode, 3); glUniform1f(u_alpha, fade); glUniform1i(u_keyN, 0); glUniform1f(u_keyTol, 0); glUniform1f(u_keyGrey, 0);
   glUniform1f(u_keyRing, 0); glUniform1i(u_holeN, 0); glUniform2f(u_cut, 1e9f, -1e9f); glUniform1i(u_tex, 0);
   glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, s_hintPic.tex);
-  Quad(cx, cy, cw, ch, 0, 1, 1, 0);
+  Quad(cx, cy, cw, ch, 0, 1, 1, 0, s_fdViewRect[0], s_fdViewRect[1], s_fdViewRect[2], s_fdViewRect[3]);
   glUseProgram(g2shaderProgramID);
   glBindVertexArray(g2vertexArray);
 }
+
+static const bool s_fdSceneTimes = getenv("FULLDEX_SCENE_TIMES") != nullptr;
+static const bool s_fdTimes = s_fdSceneTimes && strcmp(getenv("FULLDEX_SCENE_TIMES"), "2") != 0; /* (2: the processor time alone, no glFinish) */ /* (FULLDEX_SCENE_TIMES=1: the cost of each part) */
 
 // DrawEngine for one screen (0 top, 1 touch) into target t, drawn with quad mode `mode`, without the layers `drop`.
 static void FD_DrawScreenTo(FdR::Target &t, int screen, int mode, uint8_t drop) {
   const int mainTop = (int)(s_reg_GX_POWCNT >> 15) ? 1 : 0;
   const BOOL sub = (screen == 0) ? (mainTop ? FALSE : TRUE) : (mainTop ? TRUE : FALSE);
-  const auto t0 = std::chrono::steady_clock::now();
+  std::chrono::steady_clock::time_point t0, t1;
+  if (s_fdSceneTimes) t0 = std::chrono::steady_clock::now();
   glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
   glViewport(0, 0, t.w, t.h);
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT);
   glUseProgram(g2shaderProgramID);
-  const auto t1 = std::chrono::steady_clock::now();
+  if (s_fdSceneTimes) t1 = std::chrono::steady_clock::now();
   s_fdQuadMode = mode; s_fdDrop = drop;
   DrawEngine(sub);
   s_fdQuadMode = 0; s_fdDrop = 0;
-  const auto t2 = std::chrono::steady_clock::now();
-  FdR::s_tDraw[0] += std::chrono::duration<double, std::milli>(t1 - t0).count(); /* (FULLDEX_SCENE_TIMES: the target made ready, the engine drawn) */
-  FdR::s_tDraw[1] += std::chrono::duration<double, std::milli>(t2 - t1).count();
+  if (s_fdSceneTimes) {
+    const auto t2 = std::chrono::steady_clock::now();
+    FdR::s_tDraw[0] += std::chrono::duration<double, std::milli>(t1 - t0).count(); /* (FULLDEX_SCENE_TIMES: the target made ready, the engine drawn) */
+    FdR::s_tDraw[1] += std::chrono::duration<double, std::milli>(t2 - t1).count();
+  }
 }
 
 // The weather beside the top screen (Scene::weatherObj, weatherBg): its sprites, and the dust of a sandstorm's
@@ -378,12 +397,10 @@ static void FD_ViewWeather(const Scene &sc, WX wx, WY wy, float unit) {
     glUniform1i(u_mode, 0); glUniform1f(u_alpha, k ? 0.75f : 1.0f); glUniform1i(u_keyN, 0); glUniform1f(u_keyTol, 0);
     glUniform1f(u_keyGrey, 0); glUniform1f(u_keyRing, 0); glUniform1i(u_holeN, 0); glUniform2f(u_cut, 1e9f, -1e9f);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, s_weather[k].tex);
-    Quad(wx(-256), wy(0), 256 * unit, 192 * unit, 0, 1, 1, 0);
-    Quad(wx(256), wy(0), 256 * unit, 192 * unit, 0, 1, 1, 0);
+    Quad(wx(-256), wy(0), 256 * unit, 192 * unit, 0, 1, 1, 0, s_fdViewRect[0], s_fdViewRect[1], s_fdViewRect[2], s_fdViewRect[3]);
+    Quad(wx(256), wy(0), 256 * unit, 192 * unit, 0, 1, 1, 0, s_fdViewRect[0], s_fdViewRect[1], s_fdViewRect[2], s_fdViewRect[3]);
   }
 }
-
-static const bool s_fdTimes = getenv("FULLDEX_SCENE_TIMES") != nullptr && strcmp(getenv("FULLDEX_SCENE_TIMES"), "2") != 0; /* (2: the processor time alone, no glFinish) */ /* (FULLDEX_SCENE_TIMES=1: the cost of each part) */
 static double s_tAll = 0, s_tPart[5];
 static std::chrono::steady_clock::time_point s_tMark;
 static void tMark(int k) { const auto n = std::chrono::steady_clock::now(); if (k >= 0) s_tPart[k] += std::chrono::duration<double, std::milli>(n - s_tMark).count(); s_tMark = n; }
@@ -647,13 +664,14 @@ void main() {
   const std::string fs = Version() + "out vec4 fdTfOut;\nvoid main() { fdTfOut = vec4(0.0); }\n";
   const GLuint v = Shader(GL_VERTEX_SHADER, vs), f = Shader(GL_FRAGMENT_SHADER, fs);
   GLint okv = 0, okf = 0; glGetShaderiv(v, GL_COMPILE_STATUS, &okv); glGetShaderiv(f, GL_COMPILE_STATUS, &okf);
-  if (!okv || !okf) { fprintf(stderr, "[fdx-scenes] 3D copy shader did not build: the 3D read as before\n"); return false; }
+  if (!okv || !okf) { glDeleteShader(v); glDeleteShader(f); fprintf(stderr, "[fdx-scenes] 3D copy shader did not build: the 3D read as before\n"); return false; }
   s_tfProg = glCreateProgram(); glAttachShader(s_tfProg, v); glAttachShader(s_tfProg, f);
   const char *names[1] = { "v_col" };
   glTransformFeedbackVaryings(s_tfProg, 1, names, GL_INTERLEAVED_ATTRIBS);
   glLinkProgram(s_tfProg);
+  glDeleteShader(v); glDeleteShader(f);
   GLint ok = 0; glGetProgramiv(s_tfProg, GL_LINK_STATUS, &ok);
-  if (!ok) { char log[512]; glGetProgramInfoLog(s_tfProg, sizeof log, NULL, log); fprintf(stderr, "[fdx-scenes] 3D copy did not link (%s): the 3D read as before\n", log); return false; }
+  if (!ok) { char log[512]; glGetProgramInfoLog(s_tfProg, sizeof log, NULL, log); glDeleteProgram(s_tfProg); s_tfProg = 0; fprintf(stderr, "[fdx-scenes] 3D copy did not link (%s): the 3D read as before\n", log); return false; }
   s_tfSrc = glGetUniformLocation(s_tfProg, "u_src");
   glGenVertexArrays(1, &s_tfVao);
   GLint wasBuf = 0; glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &wasBuf);
@@ -1093,7 +1111,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
   if (readMode != 0) s_pbo3dN = 0;
   if (readMode == 3) s_px3dFresh = false;
   if (!bNo3d && top3d && readMode == 0) {
-    { const auto r0 = std::chrono::steady_clock::now(); (void)r0; }
+    EnsurePbo3d();
     Make(s_small3d, 256, 192, false);
     FD_DrawScreenTo(s_small3d, screen3d, screen3d ? 3 : 2, 0x80 | LAYER_BG1 | LAYER_BG2 | LAYER_BG3 | LAYER_OBJ | LAYER_BACKDROP);
     glBindFramebuffer(GL_FRAMEBUFFER, s_small3d.fbo);
@@ -1114,7 +1132,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
       glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     }
   }
-  glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+  if (readMode == 0) glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   tMark(3);
   const bool have3d = readMode == 0 ? s_pbo3dN == 3 : (readMode != 3 && s_px3dFresh);
@@ -1200,14 +1218,14 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
     }
   }
   tMark(4);
-  if (getenv("FULLDEX_SCENE_TIMES")) tAllAdd(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tStart).count());
+  if (s_fdSceneTimes) tAllAdd(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tStart).count());
   ScreenImage screens[2] = {};
   for (int s = 0; s < 2; s++) { screens[s].pixels = s_px[s].data(); screens[s].flags = s_fl[s].data(); }
   {
     const u32 mb = s_reg_GX_POWCNT >> 15 ? s_reg_GX_MASTER_BRIGHT : s_reg_GXS_DB_MASTER_BRIGHT;
     V.topFaded = ((mb >> 14) & 3) && (mb & 0x1F) >= 16;
   }
-  static const bool times = getenv("FULLDEX_SCENE_TIMES") != nullptr; /* (the layouts' cost, every 120 frames) */
+  const bool times = s_fdSceneTimes; /* (the layouts' cost, every 120 frames) */
   static double tPick = 0, tAll = 0; static int tN = 0;
   const auto t0 = std::chrono::steady_clock::now();
   s_tvB = std::chrono::steady_clock::now();
@@ -1349,10 +1367,17 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
     if (el.screen == SmButtons::kScreen) { src[i] = s_sm.tex ? &s_sm : nullptr; continue; }
     if (el.screen >= 2 && el.screen <= 5) {
       const int k = el.screen - 2;
-      static unsigned made[4];
-      if (made[k] != s_fdFrameNo) { /* (once a frame: the picture as main.cpp keeps it) */
-        made[k] = s_fdFrameNo;
-        const uint32_t *p = k < 2 ? g_dexCover[k] : g_dexPages[k - 2];
+      static uint64_t hashMade[4] = {};
+      static bool hashValid[4] = {};
+      const uint32_t *p = k < 2 ? g_dexCover[k] : g_dexPages[k - 2];
+      uint64_t h = 0x9E3779B97F4A7C15ull;
+      for (int idx = 0; idx < 256 * 192; idx += 2) {
+        const uint64_t w64 = (uint64_t)p[idx] | ((uint64_t)p[idx + 1] << 32);
+        h ^= w64 + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2);
+      }
+      if (!s_extra[k].tex || !hashValid[k] || hashMade[k] != h) {
+        hashMade[k] = h;
+        hashValid[k] = true;
         static std::vector<uint32_t> up(256 * 192);
         for (int y = 0; y < 192; y++)
           for (int x = 0; x < 256; x++) {
@@ -1419,7 +1444,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, s_wide3d.tex);
     /* (only the holes' box of it shows: the first piece covers the rest) */
     if (worldBox[2] > 0) { glEnable(GL_SCISSOR_TEST); glScissor(viewX + worldBox[0], viewY + worldBox[1], worldBox[2], worldBox[3]); }
-    Quad(wx(left), wy(0), W * unit, 192 * unit, 0, 1, 1, 0);
+    Quad(wx(left), wy(0), W * unit, 192 * unit, 0, 1, 1, 0, (float)viewX, (float)viewY, (float)viewWidth, (float)viewHeight);
     if (worldBox[2] > 0) glDisable(GL_SCISSOR_TEST);
   }
   // (A screen alone at full height: the bars beside it in colours from its edges, MergedNarrowBars.)
@@ -1436,8 +1461,8 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, s_bars.tex);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 192, GL_RGBA, GL_UNSIGNED_BYTE, bars);
     glUniform1i(u_mode, 0); glUniform1f(u_alpha, 1); glUniform1i(u_keyN, 0); glUniform1f(u_keyTol, 0); glUniform1f(u_keyGrey, 0); glUniform1f(u_keyRing, 0);
-    Quad(wx(left), wy(0), (0 - left) * unit, 192 * unit, 0.25f, 1, 0.25f, 0);
-    Quad(wx(256), wy(0), (left + W - 256) * unit, 192 * unit, 0.75f, 1, 0.75f, 0);
+    Quad(wx(left), wy(0), (0 - left) * unit, 192 * unit, 0.25f, 1, 0.25f, 0, (float)viewX, (float)viewY, (float)viewWidth, (float)viewHeight);
+    Quad(wx(256), wy(0), (left + W - 256) * unit, 192 * unit, 0.75f, 1, 0.75f, 0, (float)viewX, (float)viewY, (float)viewWidth, (float)viewHeight);
   }
   for (size_t i = 0; i < sc.items.size(); i++) {
     const Element &el = sc.items[i];
@@ -1455,7 +1480,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
       glUniform4f(u_size, x, gy, pw, ph);
       glUniform1f(u_radius, r);
       glUniform2f(u_cut, bw, 0);
-      Quad(x - bw - 1, y - bw - 1, pw + 2 * bw + 2, ph + 2 * bw + 2, 0, 0, 0, 0);
+      Quad(x - bw - 1, y - bw - 1, pw + 2 * bw + 2, ph + 2 * bw + 2, 0, 0, 0, 0, (float)viewX, (float)viewY, (float)viewWidth, (float)viewHeight);
     }
     if (el.screen < 0) {
       if (el.alpha == 0) continue;
@@ -1465,7 +1490,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
       glUniform1f(u_alpha, a);
       glUniform4f(u_size, x, gy, pw, ph);
       glUniform1f(u_radius, el.borderRadius * unit);
-      Quad(x, y, pw, ph, 0, 0, 0, 0);
+      Quad(x, y, pw, ph, 0, 0, 0, 0, (float)viewX, (float)viewY, (float)viewWidth, (float)viewHeight);
       continue;
     }
     if (el.alpha == 0 || !src[i]) continue; /* (a touch area laid over a button, not drawn) */
@@ -1490,7 +1515,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
     glUniform1i(u_mode, 0);
     glUniform1f(u_alpha, a);
     int n = 0;
-    float keys[12];
+    float keys[12] = {};
     for (int k = 0; k < 4; k++) if (el.keys[k] != 0xFFFFFFFFu) {
       keys[n * 3] = (float)((el.keys[k] >> 16) & 0xFF); keys[n * 3 + 1] = (float)((el.keys[k] >> 8) & 0xFF); keys[n * 3 + 2] = (float)(el.keys[k] & 0xFF); n++;
     }
@@ -1516,7 +1541,7 @@ static bool FD_ViewFrameInner(int viewX, int viewY, int viewWidth, int viewHeigh
     }
     glUniform4fv(u_holes, 2, hv);
     glUniform1i(u_holeN, hn);
-    Quad(qx, y, qw, ph, s0, t0, s1, t1);
+    Quad(qx, y, qw, ph, s0, t0, s1, t1, (float)viewX, (float)viewY, (float)viewWidth, (float)viewHeight);
   }
   if (sc.items.size() == 1 && whole0 && (sc.weatherObj || sc.weatherBg)) FD_ViewWeather(sc, wx, wy, unit);
   glUseProgram(g2shaderProgramID);

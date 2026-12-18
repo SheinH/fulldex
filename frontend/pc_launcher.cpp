@@ -1277,17 +1277,17 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     };
 #elif defined(FULLDEX_NATIVE_PC_MAC) || defined(SSR_MAC_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS) || defined(SSR_IOS_NATIVE_DS)
     // (Game Options: Play (Native), Play (Emulator), and Delete Native Build where writable, for native DS builds)
-    Launcher::NativeBuiltHere() = [dir = fo.dir](const Launcher::Game& g) {
+    auto nativeSeen = std::make_shared<std::map<std::string, std::pair<uint64_t, bool>>>();
+    Launcher::NativeBuiltHere() = [dir = fo.dir, nativeSeen](const Launcher::Game& g) {
         if (g.platform != Launcher::DS) return false;
-        static std::map<std::string, std::pair<long long, bool>> seen;
         std::error_code ec;
-        long long stamp = 0;
+        uint64_t stamp = 0;
         bool exists = false;
 #if defined(SSR_N3DS_PC) && defined(FULLDEX_NATIVE_PC_MAC)
         {
             const std::string exe = N3ds::NativePcDir(dir, g.code) + "/" + N3ds::NativeFolder(g.code);
             const auto t = std::filesystem::last_write_time(std::filesystem::u8path(exe), ec);
-            if (!ec) { exists = true; stamp ^= (long long)t.time_since_epoch().count(); }
+            if (!ec) { exists = true; stamp ^= (uint64_t)t.time_since_epoch().count(); }
             ec.clear();
         }
 #endif
@@ -1296,27 +1296,21 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             const std::string name = NativeIos::Folder(g.code);
             const std::string bundle = dir + "/ds/native/" + name + "/" + name + ".bundle";
             const auto t = std::filesystem::last_write_time(std::filesystem::u8path(bundle), ec);
-            if (!ec) { exists = true; stamp ^= (long long)t.time_since_epoch().count() * 3 + 1; }
+            if (!ec) { exists = true; stamp ^= (uint64_t)t.time_since_epoch().count() * 3 + 1; }
             ec.clear();
         }
 #elif defined(SSR_ANDROID_NATIVE_DS)
         {
             const std::string name = NativeIos::Folder(g.code);
-            const std::filesystem::path rd = std::filesystem::u8path(g.rom).parent_path();
-            for (const std::filesystem::path& p : { rd / name / (name + ".so"), rd.parent_path() / name / (name + ".so"), std::filesystem::u8path(dir) / "ds/native" / name / (name + ".so") })
-            {
-                const auto t = std::filesystem::last_write_time(p, ec);
-                if (!ec) { exists = true; stamp = (long long)t.time_since_epoch().count(); break; }
-                ec.clear();
-            }
+            exists = NativeLibrary::AndroidCandidateStamp(std::filesystem::u8path(g.rom), std::filesystem::u8path(dir), name, stamp);
         }
 #elif defined(SSR_IOS_NATIVE_DS)
         exists = true;
         stamp = 1;
 #endif
-        if (!exists) { seen.erase(g.rom); return false; }
-        auto& e = seen[g.rom];
-        if (e.first != stamp)
+        if (!exists) { nativeSeen->erase(g.rom); return false; }
+        auto it = nativeSeen->find(g.rom);
+        if (it == nativeSeen->end() || it->second.first != stamp)
         {
             bool ok = false;
 #if defined(SSR_N3DS_PC) && defined(FULLDEX_NATIVE_PC_MAC)
@@ -1325,9 +1319,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #if defined(SSR_MAC_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS) || defined(SSR_IOS_NATIVE_DS)
             if (!ok) ok = !NativeIos::Lib(dir, g).empty();
 #endif
-            e = { stamp, ok };
+            (*nativeSeen)[g.rom] = { stamp, ok };
+            return ok;
         }
-        return e.second;
+        return it->second.second;
     };
 #endif
     Launcher::BuildRomList(games, fo.settings); // (the ROMs page: before those taken off the list are left out)
@@ -2914,14 +2909,12 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 if (!lib.empty())
                 {
                     const std::filesystem::path p = std::filesystem::u8path(lib);
-                    std::filesystem::remove_all(p.parent_path(), ec);
-                    if (const char* in = SDL_AndroidGetInternalStoragePath())
-                    {
-                        std::error_code ec2;
-                        std::filesystem::remove(std::filesystem::path(in) / "native" / p.filename(), ec2);
-                    }
-                    fprintf(stderr, "[native] delete %s: %s\n", p.parent_path().u8string().c_str(), ec ? ec.message().c_str() : "deleted");
-                    note = ec ? "COULD NOT DELETE NATIVE BUILD" : "NATIVE BUILD DELETED";
+                    const char* in = SDL_AndroidGetInternalStoragePath();
+                    const std::filesystem::path internalDir = in ? std::filesystem::u8path(in) : std::filesystem::path();
+                    const bool ok = NativeLibrary::DeleteAndroidBuild(p, internalDir, &ec);
+                    nativeSeen->erase(games[selected].rom);
+                    fprintf(stderr, "[native] delete %s: %s\n", p.u8string().c_str(), ok ? "deleted" : ec.message().c_str());
+                    note = ok ? "NATIVE BUILD DELETED" : "COULD NOT DELETE NATIVE BUILD";
                 }
             }
 #else

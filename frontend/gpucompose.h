@@ -55,10 +55,57 @@ public:
         }
         drop(WeatherTex);
         drop(BoxTex);
+        drop(Frame);
         WideFillX0 = WideFillX1 = 0;
     }
 
-    void Draw(const Scene& scene, const ScreenImage screens[2], int outW, int outH, bool smooth, const WideImage* wide)
+    // Kept: the picture is composed into a texture of the window's size, so that a vblank which shows the last
+    // picture again (FD_ViewRepeat) copies it in one draw instead of composing the scene a second time. The
+    // picture is the same: the same scene drawn the same way into a texture, then copied one pixel to one pixel.
+    // (Off: composed straight to the window, as before; the view sets it where it repeats pictures.)
+    bool KeepFrame = false;
+    void Draw(const Scene& scene, const ScreenImage screens[2], int outW, int outH, bool smooth, const WideImage* wide,
+        bool reuse = false)
+    {
+        if (!KeepFrame)
+        {
+            Compose(scene, screens, outW, outH, smooth, wide);
+            return;
+        }
+        if (reuse && Frame.t && Frame.w == outW && Frame.h == outH)
+        {
+            PresentFrame();
+            ReusedFrames++;
+            return;
+        }
+        SDL_Texture* const previous = SDL_GetRenderTarget(R);
+        if (SDL_RenderTargetSupported(R) && MakeTarget(Frame, outW, outH) && Frame.t &&
+            SDL_SetRenderTarget(R, Frame.t) == 0)
+        {
+            Compose(scene, screens, outW, outH, smooth, wide);
+            SDL_SetRenderTarget(R, previous);
+            PresentFrame();
+            return;
+        }
+        // (No render targets: drawn straight to the window, as before, and nothing kept to repeat.)
+        if (Frame.t) { SDL_DestroyTexture(Frame.t); Frame.t = nullptr; Frame.w = Frame.h = 0; }
+        Compose(scene, screens, outW, outH, smooth, wide);
+    }
+
+    // Frames drawn from the kept picture (FD_ViewRepeat's vblanks), for the frontend's timing line.
+    unsigned ReusedFrames = 0;
+    // The kept picture, copied to the window.
+    void PresentFrame()
+    {
+        if (!Frame.t) return;
+        SDL_SetRenderTarget(R, nullptr);
+        SDL_SetTextureBlendMode(Frame.t, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(Frame.t, SDL_ScaleModeNearest);
+        SDL_RenderCopy(R, Frame.t, nullptr, nullptr);
+    }
+
+private:
+    void Compose(const Scene& scene, const ScreenImage screens[2], int outW, int outH, bool smooth, const WideImage* wide)
     {
         uint32_t bg = 0;
         if (scene.bgScreen >= 0) bg = screens[scene.bgScreen].pixels[scene.bgY * 256 + scene.bgX] & 0xFFFFFF;
@@ -298,6 +345,18 @@ private:
         x.t = SDL_CreateTexture(R, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
         x.hasSig = false;
         x.hasPieceSig = false;
+        x.w = w;
+        x.h = h;
+        return x.t;
+    }
+
+    // A texture to compose a whole picture into (SDL's render targets), kept at the window's size.
+    SDL_Texture* MakeTarget(Tex& x, int w, int h)
+    {
+        if (x.t && x.w == w && x.h == h) return x.t;
+        if (x.t) SDL_DestroyTexture(x.t);
+        x.t = SDL_CreateTexture(R, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+        x.hasSig = false;
         x.w = w;
         x.h = h;
         return x.t;
@@ -933,6 +992,7 @@ private:
     std::vector<uint8_t> CrispAny;
     std::vector<uint32_t> CrispBuf;
     std::vector<bool> CachedPremul; // (each slot's last blend mode, for a texture not uploaded again)
+    Tex Frame; // (the composed picture kept for a repeated vblank)
     Tex WideTex, LiveTex, EdgeTex[2], EdgeInTex[2], FillTex[2], CoverTex[2], NarrowTex[2], WeatherTex;
     Tex BackdropWingTex[2];
     std::vector<uint32_t> BackdropWing;

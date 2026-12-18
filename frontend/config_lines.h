@@ -2,11 +2,28 @@
 // Read complete text settings before a helper rewrites any part of the file.
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace ConfigLines
 {
+// Per-game settings inherit matching lines. The achievements account always
+// belongs to the global settings file.
+inline void WriteOverrides(std::ostream& out, const std::string& game, const std::string& global)
+{
+    std::istringstream defaults(global), values(game);
+    std::unordered_set<std::string> inherited;
+    std::string line;
+    while (std::getline(defaults, line)) inherited.insert(line);
+    while (std::getline(values, line))
+    {
+        if (!line.compare(0, 3, "ra=") || !line.compare(0, 8, "ra_user=") || !line.compare(0, 9, "ra_token=")) continue;
+        if (!inherited.count(line)) out << line << '\n';
+    }
+}
+
 template <class Visit>
 inline bool ForEach(const std::string& path, Visit visit)
 {

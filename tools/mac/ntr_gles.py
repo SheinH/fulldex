@@ -27,9 +27,19 @@ GLES_H = r'''// simulator/sim_gles.h -- libntr on OpenGL ES 3.0 (SIM_GLES: FullD
 #define SIM_GLES_H
 #if defined(SIM_GLES)
 
-// (OpenGL ES 3.0 has no glProgramUniform*: the program made current for the call, then the one before again)
-#define SIM_GLES_ON(_p) GLint _c = 0; glGetIntegerv(GL_CURRENT_PROGRAM, &_c); if ((GLuint)_c != (_p)) glUseProgram(_p)
-#define SIM_GLES_OFF(_p) if ((GLuint)_c != (_p)) glUseProgram((GLuint)_c)
+// (OpenGL ES 3.0 has no glProgramUniform*: track the current program through glUseProgram to avoid per-uniform glGetIntegerv)
+#ifdef __cplusplus
+extern "C" {
+#endif
+__attribute__((weak)) GLuint g_sim_gles_prog = 0;
+#ifdef __cplusplus
+}
+#endif
+static inline void sim_gles_use_program(GLuint p) { g_sim_gles_prog = p; glad_glUseProgram(p); }
+#undef glUseProgram
+#define glUseProgram sim_gles_use_program
+#define SIM_GLES_ON(_p) GLuint _c = g_sim_gles_prog; if (_c != (_p)) glad_glUseProgram(_p)
+#define SIM_GLES_OFF(_p) if (_c != (_p)) glad_glUseProgram(_c)
 static inline void sim_gles_pu1i(GLuint p, GLint l, GLint v) { SIM_GLES_ON(p); glUniform1i(l, v); SIM_GLES_OFF(p); }
 static inline void sim_gles_pu1f(GLuint p, GLint l, GLfloat v) { SIM_GLES_ON(p); glUniform1f(l, v); SIM_GLES_OFF(p); }
 static inline void sim_gles_pu4f(GLuint p, GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { SIM_GLES_ON(p); glUniform4f(l, a, b, c, d); SIM_GLES_OFF(p); }
@@ -53,6 +63,8 @@ static inline void sim_gles_pu4fv(GLuint p, GLint l, GLsizei n, const GLfloat *v
 #define glProgramUniform4fv sim_gles_pu4fv
 #undef GL_CLAMP_TO_BORDER
 #define GL_CLAMP_TO_BORDER GL_CLAMP_TO_EDGE
+#undef glDebugMessageInsert
+#define glDebugMessageInsert(...) ((void)0)
 
 // (desktop glad counts these as OpenGL 3.1 to 3.3, which an OpenGL ES 3.0 context's version string does not reach;
 // OpenGL ES 3.0 has them: loaded after gladLoadGLLoader)
@@ -135,20 +147,37 @@ if not os.path.exists(p) or rd(p) != GLES_H:
 
 patch("include/simulator/sim_opengl.h", "#include <simulator/glad/glad.h>\n#endif\n",
       "#include <simulator/glad/glad.h>\n#endif\n#include <simulator/sim_gles.h> /* SIM_GLES: OpenGL ES 3.0 */\n", "sim_gles.h")
-patch("libraries/sim/include/sim_internal.hpp",
-      "#define CompileShaderCommon(_id, _source)                                      \\\nglShaderSource(_id, 1, &_source, NULL);",
-      "#if defined(SIM_GLES)\n#define CompileShaderCommon(_id, _source)                                      \\\n"
-      "{ const char *_es = SIM_GlesShader(_source); glShaderSource(_id, 1, &_es, NULL); } \\\nglCompileShader(_id); SIM_GlesCheck(_id);\n#else\n"
-      "#define CompileShaderCommon(_id, _source)                                      \\\nglShaderSource(_id, 1, &_source, NULL);",
-      "SIM_GlesShader")
-# (the #else above needs its #endif after the original macro's last line)
-p = os.path.join(L, "libraries/sim/include/sim_internal.hpp")
-s = rd(p)
-if "SIM_GlesShader" in s and "#endif /* SIM_GLES */" not in s:
-    i = s.index("#else\n#define CompileShaderCommon")
-    j = s.index("glCompileShader(_id);", i) + len("glCompileShader(_id);")
-    s = s[:j] + "\n#endif /* SIM_GLES */" + s[j:]
-    wr(p, s)
+if os.path.exists(os.path.join(L, "libraries/sim/include/sim_ShaderCompiler.hpp")):
+    patch("libraries/sim/include/sim_ShaderCompiler.hpp",
+          "static inline void CompileShaderCommon(int id, const char * source) {\n"
+          "    glShaderSource(id, 1, &source, NULL);                                      \\\n"
+          "    glCompileShader(id);\n}",
+          "static inline void CompileShaderCommon(int id, const char * source) {\n"
+          "#if defined(SIM_GLES)\n"
+          "    const char *_es = SIM_GlesShader(source);\n"
+          "    glShaderSource(id, 1, &_es, NULL);\n"
+          "    glCompileShader(id);\n"
+          "    SIM_GlesCheck(id);\n"
+          "#else\n"
+          "    glShaderSource(id, 1, &source, NULL);\n"
+          "    glCompileShader(id);\n"
+          "#endif\n}",
+          "SIM_GlesShader")
+else:
+    patch("libraries/sim/include/sim_internal.hpp",
+          "#define CompileShaderCommon(_id, _source)                                      \\\nglShaderSource(_id, 1, &_source, NULL);",
+          "#if defined(SIM_GLES)\n#define CompileShaderCommon(_id, _source)                                      \\\n"
+          "{ const char *_es = SIM_GlesShader(_source); glShaderSource(_id, 1, &_es, NULL); } \\\nglCompileShader(_id); SIM_GlesCheck(_id);\n#else\n"
+          "#define CompileShaderCommon(_id, _source)                                      \\\nglShaderSource(_id, 1, &_source, NULL);",
+          "SIM_GlesShader")
+    # (the #else above needs its #endif after the original macro's last line)
+    p = os.path.join(L, "libraries/sim/include/sim_internal.hpp")
+    s = rd(p)
+    if "SIM_GlesShader" in s and "#endif /* SIM_GLES */" not in s:
+        i = s.index("#else\n#define CompileShaderCommon")
+        j = s.index("glCompileShader(_id);", i) + len("glCompileShader(_id);")
+        s = s[:j] + "\n#endif /* SIM_GLES */" + s[j:]
+        wr(p, s)
 patch("libraries/sim/src/sim_main.cpp",
       "  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);\n",
       "#if defined(SIM_GLES)\n  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);\n"

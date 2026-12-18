@@ -18,6 +18,8 @@ These fixes apply to both clean HeartGold / SoulSilver builds and ROM hacks:
     "appmain:<Name>") and of every function of the overlays the layouts look at ("sec:<Name>"), FD_GameCode and
     FD_AppSections (a weak FD_Watch: a kit's simulator from before the layouts has none, and the game still plays).
 """
+import ast
+import operator
 import os
 import re
 import sys
@@ -123,6 +125,40 @@ def patch_fly_sprite(tree, fail=None):
     print("field_move_cut_in.c: delete Fly monSprite before freeing resources", flush=True)
 
 
+_INT_UNOPS = {ast.UAdd: operator.pos, ast.USub: operator.neg, ast.Invert: operator.invert}
+_INT_BINOPS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.FloorDiv: operator.floordiv, ast.Div: operator.floordiv, ast.Mod: operator.mod,
+    ast.LShift: operator.lshift, ast.RShift: operator.rshift,
+    ast.BitOr: operator.or_, ast.BitAnd: operator.and_, ast.BitXor: operator.xor,
+}
+_C_INT_SUFFIX = re.compile(r"\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+)[uUlL]+\b")
+
+
+def _parse_c_int_expr(expr, env=None):
+    """Safely evaluate a C integer constant expression without eval()."""
+    s = re.sub(r"/\*.*?\*/", "", expr, flags=re.S)
+    s = re.sub(r"//.*", "", s).strip()
+    s = _C_INT_SUFFIX.sub(r"\1", s)
+    if not s:
+        raise ValueError("empty integer expression")
+    tree = ast.parse(s, mode="eval")
+    env = env or {}
+
+    def walk(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in env:
+            return env[node.id]
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _INT_UNOPS:
+            return _INT_UNOPS[type(node.op)](walk(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in _INT_BINOPS:
+            return _INT_BINOPS[type(node.op)](walk(node.left), walk(node.right))
+        raise ValueError("unsupported C integer expression: %r" % expr)
+
+    return walk(tree.body)
+
+
 def _kit_wm_buf_size(kit_dir):
     wm_h = os.path.join(kit_dir, "inc", "subprojects", "libntr", "include", "nitro", "wm", "common", "wm.h")
     if not os.path.exists(wm_h):
@@ -137,7 +173,10 @@ def _kit_wm_buf_size(kit_dir):
     for line in native.splitlines():
         f = line.split(None, 2)
         if len(f) == 3 and f[0] == "#define":
-            vals[f[1]] = eval(f[2], {})
+            try:
+                vals[f[1]] = _parse_c_int_expr(f[2], vals)
+            except (SyntaxError, ValueError):
+                pass
     size = (
         vals.get("WM_ARM9WM_BUF_SIZE", 0)
         + vals.get("WM_ARM7WM_BUF_SIZE", 0)
@@ -204,7 +243,8 @@ FOCUS = ("Task_StartMenu", "Task_StartMenu_WaitApp", "BattleInput_CheckTouch", "
          "TouchscreenHitbox_FindRectAtTouchHeld", "TouchscreenHitbox_FindRectAtTouchNew",
          "TouchscreenHitbox_FindHitboxAtTouchNew", "TouchscreenHitbox_FindHitboxAtTouchHeld",
          "TouchscreenHitbox_TouchHeldIsIn", "TouchscreenHitbox_TouchNewIsIn", "FieldMap_Main", "EvolutionScene_Task",
-         "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect")
+         "HandleWriteSaveAsync_NormalData", "HandleWriteSaveAsync_PCBoxes", "Task_LeavesEffect",
+         "FieldInput_Update", "Battle_BattleMain", "RunTextPrinter")
 # The overlays the layouts ask about (scene_gen4.h's sectionActive and main.cpp's work between frames).
 SECTIONS = ("OVY_12", "OVY_108", "OVY_120", "OVY_29", "OVY_68", "OVY_40", "OVY_8", "OVY_6", "OVY_7", "field",
             "touch_save_app")
@@ -300,21 +340,21 @@ def patch_watch(tree, fail=None):
     for p in _c_files(tree):
         with open(p, encoding="utf-8", errors="replace") as f:
             text = f.read()
-        if WATCH_MARK in text:
-            continue
         lines = text.split("\n")
         hooks = []
         for name, at in _definitions(lines):
-            names = list(want.get(name, [])) + sec_of_file.get(p, [])
+            names = [n for n in (list(want.get(name, [])) + sec_of_file.get(p, []))
+                     if not any(WATCH_MARK in l and ('"%s"' % n) in l for l in lines[at + 1:at + 12])]
             if names:
                 hooks.append((at, name, names))
-                seen.add(name)
+            seen.add(name)
         if not hooks:
             continue
         for at, name, names in sorted(hooks, reverse=True):
             for n in reversed(names):
                 lines.insert(at + 1, '    { static int fdw = -1; if (FD_Watch) FD_Watch("%s", &fdw); } /* %s */' % (n, WATCH_MARK))
-        lines.insert(0, "extern void FD_Watch(const char *name, int *slot) __attribute__((weak)); /* %s */" % WATCH_MARK)
+        if not any(WATCH_MARK in l and "extern" in l for l in lines[:3]):
+            lines.insert(0, "extern void FD_Watch(const char *name, int *slot) __attribute__((weak)); /* %s */" % WATCH_MARK)
         with open(p, "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
         changed = True
@@ -338,6 +378,33 @@ def patch_watch(tree, fail=None):
     return changed
 
 
+def patch_wipe_scanlines(tree, fail=None):
+    """Publish the same latched rows the DS HBlank callback would read."""
+    path = os.path.join(tree, "src", "screen_fade_effects.c")
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        source = f.read()
+    if "FD_WipeRows" in source:
+        return
+    commit = "        memcpy(buffer->left, buffer->nextLeft, sizeof(buffer->left) + sizeof(buffer->right));"
+    release = "    ScreenWipeScanlines_FreeBuffer(scanlines);"
+    if source.count(commit) != 1 or source.count(release) != 1:
+        (fail or _fail)("screen_fade_effects.c: expected one wipe commit and release")
+        return
+    source = source.replace(commit, commit + """
+        if (FD_WipeRows)
+            FD_WipeRows(scanlines->screen, buffer->window, buffer->left, buffer->right);""")
+    source = source.replace(release, """    if (FD_WipeRows) {
+        for (int i = 0; i < scanlines->count; i++)
+            FD_WipeRows(scanlines->screen, scanlines->buffer[i].window, NULL, NULL);
+    }
+""" + release)
+    with open(path, "w") as f:
+        f.write("extern void FD_WipeRows(int, int, const short *, const short *) __attribute__((weak));\n")
+        f.write(source)
+
+
 def apply_all(tree, kit_dir=None, fail=None):
     """Apply every shared 64-bit native HGSS fix to an unpacked pokeheartgold-pc tree."""
     patch_sound_heap(tree, fail=fail)
@@ -347,6 +414,7 @@ def apply_all(tree, kit_dir=None, fail=None):
         patch_wm_buffers(tree, kit_dir, fail=fail)
     patch_bg_scr_guard(tree, fail=fail)
     patch_bg_char_guard(tree, fail=fail)
+    patch_wipe_scanlines(tree, fail=fail)
     if patch_watch(tree, fail=fail):
         print("hgss fixes: the functions FullDex's single-screen layouts watch", flush=True)
 

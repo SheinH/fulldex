@@ -143,7 +143,7 @@ if [ ! -f "$DEPS/$SDL_NAME/CMakeLists.txt" ]; then
     mkdir -p "$DEPS"
     curl -fsSL -o "$DEPS/$SDL_NAME.tar.gz" "$SDL_URL"
     if command -v sha256sum >/dev/null 2>&1; then
-        echo "$SDL_SHA256  $DEPS/$SDL_NAME.tar.gz" | sha256sum -c --quiet
+        [ "$(sha256sum "$DEPS/$SDL_NAME.tar.gz" | cut -d' ' -f1)" = "$SDL_SHA256" ]
     else
         [ "$(shasum -a 256 "$DEPS/$SDL_NAME.tar.gz" | cut -d' ' -f1)" = "$SDL_SHA256" ]
     fi ||
@@ -179,7 +179,7 @@ for abi in $ABIS; do
     # draws the world with the processor as before), and on x86_64 SSE rather than the
     # building machine's AVX2.
     # (Black and White played natively: the native DS kit, KITDS above)
-    DSKIT=(); [ -n "$KITDS" ] && DSKIT=(-DSSR_ANDROID_DS_KIT="$KITDS")
+    DSKIT=(-DSSR_ANDROID_DS_KIT="$KITDS")
     cmake -S . -B "build-android-all-$abi" "${ARGS[@]}" ${DSKIT[@]+"${DSKIT[@]}"} -DSDL2_DIR="$SDL_PREFIX/lib/cmake/SDL2" \
         -DSSR_JIT=ON -DSSR_PC_ALL_GAMES=ON -DSSR_PNG=OFF -DSSR_GPU3D=ON -DSSR_PORTABLE_X86=ON \
         -DSSR_GENERATED_DIR="$HERE/build-gen-tables" -DSSR_PC_ART="$ART" -DSSR_GBA_DIR="${SSR_GBA_DIR:-}" ${ONLINE[@]+"${ONLINE[@]}"} >/dev/null
@@ -187,6 +187,11 @@ for abi in $ABIS; do
     mkdir -p "build-android-dist/lib/$abi"
     "$STRIP" -o "build-android-dist/lib/$abi/libmain.so" "build-android-all-$abi/libmain.so"
     "$STRIP" -o "build-android-dist/lib/$abi/libSDL2.so" "$SDL_PREFIX/lib/libSDL2.so"
+    # The source-built host isolates the native menu's shims in its own library.
+    if [ -n "$KITDS" ] && [ -f "$KITDS/host.cmake" ]; then
+        "$STRIP" -o "build-android-dist/lib/$abi/libfulldex_eidos.so" "build-android-all-$abi/android-native-ds/libfulldex_eidos.so"
+        FILES+=("lib/$abi/libfulldex_eidos.so=build-android-dist/lib/$abi/libfulldex_eidos.so")
+    fi
     FILES+=("lib/$abi/libSDL2.so=build-android-dist/lib/$abi/libSDL2.so" "lib/$abi/libmain.so=build-android-dist/lib/$abi/libmain.so")
 done
 for f in "$FUNCS"/*.txt; do FILES+=("assets/funcs/$(basename "$f")=$f"); done
@@ -340,7 +345,7 @@ PY
 SSR_SRC="$HERE" SSR_KIT="$KIT" python3 - "$APK" <<'PY'
 import re, sys, zipfile
 regional_codes = '|'.join(p['code'] for p in __import__('json').loads(__import__('pathlib').Path(__import__('os').environ['SSR_SRC'], 'tools/regions/profiles.json').read_text())['profiles'] if p['kind']=='functions')
-ok = re.compile(r'^(AndroidManifest\.xml|resources\.arsc|classes\.dex|res/.*\.png|res/mipmap-anydpi-v26/ic_launcher\.xml|lib/(arm64-v8a|x86_64)/lib(main|SDL2)\.so|assets/funcs/(?:IREO|IRDO|IRBO|IRAO|CPUE|ADAE|APAE|ADAS|APAF|APAS|APAD|ADAD|ADAI|IRAS|CPUS|IREF|IRDF|CPUF|IRBF|IRAF|IRBS|IRES|IRDS|' + regional_codes + r')\.txt|assets/FONT-LICENSES\.txt|assets/LICENSE(-mGBA|-Noto)?\.txt)$')
+ok = re.compile(r'^(AndroidManifest\.xml|resources\.arsc|classes\.dex|res/.*\.png|res/mipmap-anydpi-v26/ic_launcher\.xml|lib/(arm64-v8a|x86_64)/lib(main|SDL2|fulldex_eidos)\.so|assets/funcs/(?:IREO|IRDO|IRBO|IRAO|CPUE|ADAE|APAE|ADAS|APAF|APAS|APAD|ADAD|ADAI|IRAS|CPUS|IREF|IRDF|CPUF|IRBF|IRAF|IRBS|IRES|IRDS|' + regional_codes + r')\.txt|assets/FONT-LICENSES\.txt|assets/LICENSE(-mGBA|-Noto)?\.txt)$')
 # The 3DS kit: its game, the compiler, the compiler's headers and each game's settings (text).
 kit = re.compile(r'^(lib/arm64-v8a/lib(pocketnative|pocketnative_vk|cc_[a-z0-9]+)\.so|assets/cc/[A-Za-z0-9_./-]+\.h|assets/titles/[0-9A-F]{16}/[A-Za-z0-9_./-]+\.(toml|txt|reach|readers|files|c))$')
 names = zipfile.ZipFile(sys.argv[1]).namelist()
