@@ -7396,7 +7396,7 @@ struct App
             {
                 const std::string f = std::to_string(fpsShown) + " FPS";
                 int fpsX = 2, fpsY = 2;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(SSR_IOS)
                 fpsX = std::max(2, ui.w / 20);
                 fpsY = std::max(2, ui.h / 20);
 #endif
