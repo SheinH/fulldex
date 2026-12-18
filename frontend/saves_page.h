@@ -441,6 +441,29 @@ inline bool SavesEnter(int row)
     else if (id == SV_EXPORT)
     {
         if (!has) { SavesSay("There is no save to export yet."); return true; }
+        // (A save the game has never written to is all 0xFF (or zeros) from the start: exported, it was a
+        // file of nothing, with no word why (Discord: money_man, playing on save states and Resume).)
+        {
+            bool blank = true;
+            if (FILE* bf = fopen(s.save.c_str(), "rb"))
+            {
+                unsigned char buf[4096];
+                size_t n;
+                int first = -1;
+                while (blank && (n = fread(buf, 1, sizeof buf, bf)) > 0)
+                    for (size_t k = 0; k < n && blank; k++)
+                    {
+                        if (first < 0) first = buf[k];
+                        blank = buf[k] == first && (first == 0xFF || first == 0x00);
+                    }
+                fclose(bf);
+            }
+            if (blank)
+            {
+                SavesSay("The save is still empty: the game has not saved to it yet. Save in the game (its own SAVE), then export. Save states and Resume are kept apart from it.");
+                return true;
+            }
+        }
         namespace fs = std::filesystem;
         const std::string dir = SvDir(s.save) + "/exports";
         std::error_code ec;
