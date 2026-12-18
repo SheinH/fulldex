@@ -66,6 +66,7 @@
 #include "ssr_os.h"
 #ifdef SSR_IOS
 #include "ios_orient.h"
+#include "ios_import.h"
 #endif
 #include "mobile_orientation.h"
 #ifdef SSR_IOS
@@ -121,6 +122,7 @@ std::vector<std::string> g_args;
 std::vector<char*> g_argv;
 bool g_canChange = false, g_change = false, g_direct = false; // (g_direct: started for one game, #196)
 std::string g_name;
+bool g_back = false; // (iOS: QUIT GAME, the list again: BackToList)
 
 bool Exists(const std::string& path)
 {
@@ -478,7 +480,13 @@ bool ImportFile(const Folders& fo, const std::string& path)
     const std::string base = from.substr(from.find_last_of("/\\") + 1);
     if (base.empty() || base[0] == '.') return false;
     std::string destDir;
-    if (Launcher::EndsWithNds(base) || IsGbaRomName(base)) destDir = fo.roms;
+    if (EndsWithCi(base, ".zip"))
+    {
+        // (A FullDex theme, opened with FullDex or chosen in Add ROMs: to the themes, not the ROMs.)
+        std::map<std::string, std::vector<unsigned char>> files;
+        if (ThemePack::ZipRead(from, files, 48u << 20, "theme.txt") && files.count("theme.txt")) return Launcher::ThemeImport(from);
+    }
+    if (Launcher::EndsWithNds(base) || IsGbaRomName(base) || EndsWithCi(base, ".zip")) destDir = fo.roms; // (a zip: the list unpacks its ROMs)
     else if (EndsWithCi(base, ".sav")) destDir = fo.saves;
     else return false;
     MakeDir(destDir);
@@ -1049,6 +1057,9 @@ struct LauncherPressFilterScope
     }
     ~LauncherPressFilterScope() { SDL_SetEventFilter(was, wasData); }
 };
+#endif
+#ifdef SSR_IOS
+static std::string iosArtRom; // (the game a picture from Photos is for: IOS_PICK_GAME_ART)
 #endif
 int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool& fullscreen, int winW, int winH)
 {
@@ -1928,7 +1939,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         // FOLDERS of the player's own: SAVE STATES, CHEATS, SETTINGS (and SAVES on a phone): chosen, or
         // chosen again to go back to FullDex's own.
         if (key && (!strcmp(key, "!states_folder") || !strcmp(key, "!cheats_folder") || !strcmp(key, "!settings_folder")
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(SSR_IOS)
                     || !strcmp(key, "!saves_folder")
 #endif
                    ))
@@ -1938,6 +1949,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (kind == "saves" ? OwnSavesFolder(fo) : !Launcher::ConfigValue(fo.cfg, cfgKey.c_str()).empty())
             {
                 SetConfigValues(fo.cfg, { { cfgKey, "" } });
+#ifdef SSR_IOS
+                IosForgetFolder(kind.c_str());
+#endif
                 ResolveFolders(fo, false);
                 Launcher::LoadTabs(fo.settings);
                 Launcher::BuildRomList(games, fo.settings);
@@ -1949,7 +1963,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             JavaVoidStringArg("chooseFolderFor", kind);
             shown = "CHOOSE THE FOLDER...";
 #elif defined(SSR_IOS)
-            shown = "SET " + cfgKey + "= IN SETTINGS.CFG";
+            // (iOS's Files picker answers later: IosPickEvent)
+            IosPick(kind == "states" ? IOS_PICK_STATES_FOLDER : kind == "cheats" ? IOS_PICK_CHEATS_FOLDER : kind == "saves" ? IOS_PICK_SAVES_FOLDER : IOS_PICK_SETTINGS_FOLDER);
 #else
             const std::string dir = PickAnyFolder(window, kind);
             shown = dir.empty() ? "NO FOLDER CHOSEN (NO PICKER? SET " + cfgKey + "= IN SETTINGS.CFG)" : UseOwnFolder(fo, kind, dir, games);
@@ -2110,7 +2125,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 F.dialog = 3; F.drow = 0; StartListKeyboard();
                 return;
             }
+#ifdef SSR_IOS
+            if (onTabs && !F.onSort && Launcher::AddRomsShown() && std::none_of(games.begin(), games.end(), [](const Launcher::Game& g) { return !g.comingSoon; })) { if (!IosPickRoms()) Launcher::OpenSetup(5); return; }
+#else
             if (onTabs && !F.onSort && Launcher::AddRomsShown() && std::none_of(games.begin(), games.end(), [](const Launcher::Game& g) { return !g.comingSoon; })) { Launcher::OpenSetup(5); return; }
+#endif
             if (onTabs && !F.onSort) { Launcher::OpenTabMenu(tab); return; } // (a tab: move, hide; one of your own also rename, delete)
             if (onTabs && F.onSort)
             {
@@ -2158,11 +2177,17 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef _WIN32
                     if (ld == 4) { const std::string zip = PickZipFile(window); if (!zip.empty()) Launcher::ThemeImport(zip); }
 #endif
+#ifdef SSR_IOS
+                    if (ld == 4) IosPick(IOS_PICK_THEME); // (iOS's Files picker: ios_import.mm)
+#endif
                     if (ld == 3)
                     {
 #ifdef _WIN32
                         const std::string path = PickPictureFile(window);
                         if (!path.empty() && !Launcher::LookAddPicture(path)) note = "COULD NOT USE THAT PICTURE";
+#endif
+#ifdef SSR_IOS
+                        IosPick(IOS_PICK_LOOK); // (Photos: ios_import.mm)
 #endif
                     }
                     return;
@@ -2402,6 +2427,16 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     if (item == 3) JavaStringArg("threeDsImport", N3ds::IdOf(g));
                     else if (g.built || JavaBoolStringArg("threeDsBuilt", N3ds::IdOf(g))) {} // (Game Code Built: nothing to do)
                     else JavaStringArg("threeDsBuild", N3ds::IdOf(g));
+                    return;
+                }
+#endif
+#ifdef SSR_IOS
+                // ADD TO PHONE HOME SCREEN on an iPhone: the game's link copied, the Shortcuts app makes the icon.
+                if (item == 7 && valid)
+                {
+                    const std::string link = "fulldex://game/" + games[selected].code;
+                    SDL_SetClipboardText(link.c_str());
+                    Launcher::OpenHomeScreenHelp();
                     return;
                 }
 #endif
@@ -2859,6 +2894,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 const std::string path = PickSaveFile(window);
                 if (!path.empty()) Launcher::SavesPick("#import:" + path);
 #endif
+#ifdef SSR_IOS
+                IosPick(IOS_PICK_SAVE_FILE); // (the save comes back as an IosPickEvent)
+#endif
             }
             else Launcher::SavesPick(pick);
             savesRequest();
@@ -2897,6 +2935,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             const std::string pick = F.drow >= 0 && F.drow < (int)F.dPaths.size() ? F.dPaths[F.drow] : std::string("#done");
             const int r = Launcher::SetupPick(pick);
             if (r == 2 && Launcher::CanChooseRomFolder()) pickRomFolder();
+#ifdef SSR_IOS
+            if (r == 2) IosPickRoms(); // (Choose ROMs: iOS's file picker)
+#endif
 #ifdef __ANDROID__
             if (r == 3) JavaVoidStringArg("setSecondScreenModeText", "2");
 #endif
@@ -2954,6 +2995,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 const std::string path = PickPictureFile(window);
                 if (path.empty()) return;
                 importPicture(rom, path);
+#elif defined(SSR_IOS)
+                iosArtRom = rom; // (Photos: the picture comes back as an IosPickEvent)
+                if (!IosPick(IOS_PICK_GAME_ART)) { pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms; pictureRom = rom; pictureFirst = 0; showPictureFolder(); }
 #else
                 pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms;
                 pictureRom = rom; pictureFirst = 0; showPictureFolder();
@@ -3072,6 +3116,47 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         bool any = SDL_WaitEventTimeout(&e, inputWait);
         while (any)
         {
+#ifdef SSR_IOS
+            // (Back from iOS's pickers: a theme, Your Picture, a game's picture, a save, a folder. ROMs come as dropped files.
+            // First, before a menu or the settings page can pass the event by.)
+            if (e.type == IosPickEvent() && e.user.data1)
+            {
+                const std::string picked = (const char*)e.user.data1;
+                SDL_free(e.user.data1);
+                if (e.user.code >= IOS_PICK_STATES_FOLDER && e.user.code <= IOS_PICK_SAVES_FOLDER)
+                {
+                    // (a folder of the player's own: used at once, as Android's; saves from the next start)
+                    const std::string kindName = e.user.code == IOS_PICK_STATES_FOLDER ? "states" : e.user.code == IOS_PICK_CHEATS_FOLDER ? "cheats"
+                                               : e.user.code == IOS_PICK_SAVES_FOLDER ? "saves" : "settings";
+                    note = UseOwnFolder(fo, kindName, picked, games);
+                    // (not taken: its bookmark goes too, or the next start would use it)
+                    if (Launcher::ConfigValue(fo.cfg, (kindName + "_folder").c_str()) != picked) IosForgetFolder(kindName.c_str());
+                    fprintf(stderr, "[folders] %s folder chosen in Files (%s): %s\n", kindName.c_str(), picked.c_str(), note.c_str());
+                    // (what came of it, as the row's value: as the PC's picker shows it)
+                    if (page.selected >= 0 && page.selected < (int)page.items.size() && !page.items[page.selected].values.empty())
+                        page.items[page.selected].values[0].second = note;
+                    any = SDL_PollEvent(&e);
+                    continue;
+                }
+                if (e.user.code == IOS_PICK_SAVE_FILE)
+                {
+                    // (Manage Saves > Import Save: the chosen file brought in for the game on that page; backed up first)
+                    Launcher::SavesPick("#import:" + picked);
+                    savesRequest();
+                    std::error_code rmSaveEc;
+                    std::filesystem::remove(std::filesystem::u8path(picked), rmSaveEc);
+                    any = SDL_PollEvent(&e);
+                    continue;
+                }
+                if (e.user.code == IOS_PICK_THEME) Launcher::ThemeImport(picked);
+                else if (e.user.code == IOS_PICK_LOOK) { if (!Launcher::LookAddPicture(picked)) note = "COULD NOT USE THAT PICTURE"; }
+                else if (e.user.code == IOS_PICK_GAME_ART && !iosArtRom.empty()) importPicture(iosArtRom, picked);
+                std::error_code rmEc;
+                if (e.user.code != IOS_PICK_THEME) std::filesystem::remove(std::filesystem::u8path(picked), rmEc); // (copied in by then)
+                any = SDL_PollEvent(&e); // (this loop's own next event, as the others here)
+                continue;
+            }
+#endif
             const bool rawMenu = modalMenuOpen();
             hadModalMenu |= rawMenu;
             int menuAction = -1;
@@ -3447,6 +3532,17 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     // phone: Put On My Switch's dialog takes it, n3ds_texpacks.h)
                     if (Launcher::Focus().dialog == 21 && N3ds::SetupDrop(e.drop.file)) { SDL_free(e.drop.file); break; }
 #endif
+#ifdef SSR_IOS
+                    // (fulldex://game/<code>: a Home Screen shortcut made with Add To Phone Home Screen: that game starts)
+                    if (!strncmp(e.drop.file, "fulldex://game/", 15))
+                    {
+                        const std::string want = e.drop.file + 15;
+                        SDL_free(e.drop.file);
+                        for (size_t gi = 0; gi < games.size(); gi++)
+                            if (games[gi].code == want && !games[gi].comingSoon) { selected = (int)gi; onSettings = onTabs = false; Launcher::Focus() = Launcher::GlassFocus{}; launchSelected(); break; }
+                        break;
+                    }
+#endif
                     if (!ImportFile(fo, e.drop.file)) note = "FILE NOT IMPORTED";
                     SDL_free(e.drop.file);
                     lastScan = 0;
@@ -3778,6 +3874,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef _WIN32
                         if (lt == 3) { const std::string path = PickPictureFile(window); if (!path.empty() && !Launcher::LookAddPicture(path)) note = "COULD NOT USE THAT PICTURE"; }
 #endif
+#ifdef SSR_IOS
+                        if (lt == 3) IosPick(IOS_PICK_LOOK); // (Photos)
+#endif
                         if (lt) break;
                     }
                     // (A page's list: a click chooses a row; on the chosen one, opens it.)
@@ -3794,7 +3893,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         }
                         break;
                     }
+#ifdef SSR_IOS
+                    if (Launcher::AddRomsAt(mx, my)) { if (!IosPickRoms()) Launcher::OpenSetup(5); break; } // (iOS's file picker)
+#else
                     if (Launcher::AddRomsAt(mx, my)) { Launcher::OpenSetup(5); break; }
+#endif
                     if (const int tl = Launcher::ToolAt(mx, my)) { Launcher::Focus().side = -1; onSettings = false; onTabs = true; Launcher::Focus().onSort = true; Launcher::Focus().tool = tl; choose(); break; }
                     if (Launcher::GameOptionsAt(canvas, mx, my) && Launcher::ContinueGame(games, selected, tab) >= 0) { Launcher::Focus().side = -1; onSettings = onTabs = false; Launcher::Focus().banner = 2; choose(); break; }
                     if (Launcher::ContinueAt(canvas, mx, my))
@@ -4256,8 +4359,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         }
         {
             // (The safe area, in the drawable's pixels.)
-            static bool filterOn = false;
-            if (!filterOn) { SDL_SetEventFilter(SafeAreaFilter, nullptr); IosIgnoreControllerPresses(); filterOn = true; }
+            // (Set again after a game: its SDL_Quit took every event filter away, and taps on the list
+            // came in without the safe area's shift, so the left rail opened the game under it.)
+            SDL_EventFilter filterNow = nullptr; void* filterData = nullptr;
+            if (!SDL_GetEventFilter(&filterNow, &filterData) || !filterNow) { SDL_SetEventFilter(SafeAreaFilter, nullptr); IosIgnoreControllerPresses(); }
             int pointsW = 1, pointsH = 1;
             SDL_GetWindowSize(window, &pointsW, &pointsH);
             {
@@ -5340,7 +5445,7 @@ static int CopyOwnFolder(const std::string& from, const std::string& to, const s
             if (!fs::is_regular_file(status)) { why = "A FILE IS BLOCKED BY " + rel.u8string(); return -1; }
             continue;
         }
-        fs::copy_file(it->path(), dst, e);
+        FolderSet::CopyPlain(it->path(), dst, e);
         if (e) { why = "COULD NOT COPY " + rel.u8string(); return -1; }
         ++copied;
     }
@@ -5547,6 +5652,15 @@ bool Start(int& argc, char**& argv)
             a = b + 1;
         }
     }
+#ifdef SSR_IOS
+    {
+        // (folders of the player's own, chosen before in the Files picker: usable again, and where they are now)
+        std::vector<std::pair<std::string, std::string>> own;
+        IosRestoreFolders(own);
+        for (const auto& k : own)
+            if (Launcher::ConfigValue(fo.cfg, (k.first + "_folder").c_str()) != k.second) SetConfigValues(fo.cfg, { { k.first + "_folder", k.second } });
+    }
+#endif
     // SAVES FOLDER (the settings): a folder of the player's own, when it is there.
     if (const std::string sf = Launcher::ConfigValue(fo.cfg, "saves_folder"); !sf.empty())
     {
@@ -5941,15 +6055,24 @@ bool Start(int& argc, char**& argv)
 bool CanChangeGame() { return g_canChange; }
 const char* GameName() { return g_name.c_str(); }
 void ChangeGame() { g_change = true; }
+bool BackToList() { const bool b = g_back; g_back = false; return b; }
 
 void Finish()
 {
     DiscordPresence::Stop();
 #ifdef SSR_IOS
     // iOS lets no app start a program (execl fails), and SDL keeps the app open with nothing on
-    // the screen when main ends: that was the black screen after QUIT. The app closes instead,
-    // and opens on the list the next time it is tapped.
+    // the screen when main ends: that was the black screen after QUIT. QUIT GAME now goes back to
+    // the list in this same app: main runs again (BackToList, main.cpp), as Android's activity
+    // starts again. A game started directly (a shortcut, #196) still closes the app with it.
     fflush(stderr);
+    if (g_change && !g_direct)
+    {
+        g_back = true;
+        g_args.clear(); g_argv.clear(); g_name.clear();
+        g_change = g_canChange = false;
+        return;
+    }
     exit(0);
 #endif
     if (!g_change || g_direct) return; // (#196: a game started directly: the program ends with it)

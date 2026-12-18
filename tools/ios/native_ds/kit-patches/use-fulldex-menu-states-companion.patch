@@ -1,0 +1,235 @@
+diff -ruN a/exports.txt b/exports.txt
+--- a/exports.txt	2026-12-17 09:58:38.152104018 +0000
++++ b/exports.txt	2026-12-17 16:59:31.745414605 +0000
+@@ -10,3 +10,6 @@
+ _fdx_ntr_setting
+ _fdx_fast_lock
+ _fdx_ntr_states
++_fdx_ntr_save
++_fdx_ntr_keys
++_fdx_ntr_frame
+diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
+--- a/host/fdx_menu.cpp	2026-12-17 09:58:38.149970908 +0000
++++ b/host/fdx_menu.cpp	2026-12-17 16:59:31.745301163 +0000
+@@ -29,6 +29,10 @@
+ // (their save states: their kit's, handed over by fdx_ntr_states)
+ int (*g_fdxNtrCopy)(unsigned char **, size_t *) = nullptr;
+ int (*g_fdxNtrPut)(const unsigned char *, size_t) = nullptr;
++// (and their save, for the companion: handed over by fdx_ntr_save)
++const unsigned char *(*g_fdxNtrSave)(size_t *) = nullptr;
++// (and their buttons as the DS's KEYINPUT, for the cheats' button conditions: handed over by fdx_ntr_keys)
++const unsigned short *(*g_fdxNtrKeys)(void) = nullptr;
+ }
+ 
+ extern "C" void fdx_menu_run(int w, int h, const FdxMenuPlatform* platform)
+@@ -234,3 +238,23 @@
+     g_fdxNtrCopy = (int (*)(unsigned char**, size_t*))copy;
+     g_fdxNtrPut = (int (*)(const unsigned char*, size_t))put;
+ }
++
++// A libntr game's save (its kit's fdx_ntr_state.c: where the game keeps it now, and how much the companion reads),
++// handed over as the game starts: the companion and the Pokedex then read it (fdx_pause.cpp's NtrMirror).
++extern "C" __attribute__((used, visibility("default"))) void fdx_ntr_save(void* get)
++{
++    g_fdxNtrSave = (const unsigned char* (*)(size_t*))get;
++}
++
++// A libntr game's KEYINPUT (its kit's: the register the game reads its buttons from), for the cheats.
++extern "C" __attribute__((used, visibility("default"))) void fdx_ntr_keys(void* get)
++{
++    g_fdxNtrKeys = (const unsigned short* (*)(void))get;
++}
++// Once a game frame, on a libntr game's thread (its kit's FD_StateFrame): FullDex's cheats, as the module's
++// frame runs them (fdx_view.cpp), once the menu has been opened.
++void FdxPauseFrame();
++extern "C" __attribute__((used, visibility("default"))) void fdx_ntr_frame(void)
++{
++    if (g_pauseReady) FdxPauseFrame();
++}
+diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
+--- a/host/fdx_native.cpp	2026-12-17 09:58:38.151052687 +0000
++++ b/host/fdx_native.cpp	2026-12-17 16:59:31.745765099 +0000
+@@ -16,13 +16,49 @@
+ #include "fdx_view.h"
+ #include "fdx_pause/shim/NDS.h"
+ 
++extern "C" int g_fdxNtr;                                       // (fdx_menu.cpp: a libntr game's menu)
++extern "C" const unsigned char* (*g_fdxNtrSave)(size_t*);      // (its save, its kit's)
++extern "C" const unsigned short* (*g_fdxNtrKeys)(void);        // (its KEYINPUT, its kit's)
++uint32_t g_fdxNtrPointer, g_fdxNtrCheatPtr, g_fdxNtrCheatVal;  // (fdx_pause.cpp: the cartridge's pointers to the save)
+ namespace {
+ unsigned g_main, g_reg, g_regCount, g_io; // (module addresses: FdxViewArgs.ds_*)
+ const unsigned kMainBase = 0x02000000u, kMainSize = 0x01000000u;
+ 
++// A libntr game's memory as the cheats see it (fdx_pause.cpp's NtrCheats): its save at 0x02300000, the
++// cartridge's pointers to it (the companion's and the cheats') holding where it would be, its KEYINPUT.
++uint32_t g_ntrWords[2];
++const uint8_t* NtrPiece(uint32_t at, size_t n, size_t* got)
++{
++    const uint32_t ptrs[2] = { g_fdxNtrPointer, g_fdxNtrCheatPtr };
++    g_ntrWords[0] = 0x02300000u;
++    g_ntrWords[1] = g_fdxNtrCheatVal;
++    for (int i = 0; i < 2; i++)
++        if (ptrs[i] && at >= ptrs[i] && at < ptrs[i] + 4)
++        {
++            *got = std::min<size_t>(n, ptrs[i] + 4 - at);
++            return (const uint8_t*)&g_ntrWords[i] + (at - ptrs[i]);
++        }
++    if (at >= 0x04000130u && at < 0x04000132u)
++    {
++        static const uint16_t none = 0x03FF; // (nothing held)
++        const uint16_t* k = g_fdxNtrKeys ? (const uint16_t*)g_fdxNtrKeys() : nullptr;
++        *got = std::min<size_t>(n, 0x04000132u - at);
++        return (const uint8_t*)(k ? k : &none) + (at - 0x04000130u);
++    }
++    size_t len = 0;
++    const unsigned char* s = g_fdxNtrSave ? g_fdxNtrSave(&len) : nullptr;
++    if (s && at >= 0x02300000u && at - 0x02300000u < len)
++    {
++        *got = std::min<size_t>(n, len - (at - 0x02300000u));
++        return s + (at - 0x02300000u);
++    }
++    return nullptr;
++}
++
+ // The part of [at, at + n) one place holds: a registered object, or main RAM up to the next one.
+ const uint8_t* Piece(uint32_t at, size_t n, size_t* got)
+ {
++    if (g_fdxNtr) return NtrPiece(at, n, got);
+     const uint8_t* tab = g_regCount ? fdx_host_ptr(g_reg, g_regCount * 16) : nullptr;
+     size_t lo = 0, hi = tab ? g_regCount : 0;
+     while (lo < hi) // (the first whose address is above at)
+diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
+--- a/host/fdx_pause/fdx_pause.cpp	2026-12-17 09:58:38.151971657 +0000
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 16:59:31.746670241 +0000
+@@ -90,15 +90,73 @@
+ static FdxPauseIo* io = nullptr;
+ extern "C" int g_fdxNtr; // (fdx_menu.cpp: the menu is a libntr game's, Platinum, HeartGold or SoulSilver)
+ extern "C" int (*g_fdxNtrCopy)(unsigned char**, size_t*); // (fdx_menu.cpp: its states, when its kit has them)
++extern "C" const unsigned char* (*g_fdxNtrSave)(size_t*); // (fdx_menu.cpp: its save, when its kit has it)
+ static bool g_ready = false;
+ 
+ // Main RAM as one block, for what FullDex reads straight from melonDS's (nds->MainRAM): copied from
+ // the native game's memory (host/fdx_native.cpp) as the menu opens, the game paused.
+ void FdxDsMirror(uint8_t* out, size_t size);
+ static std::vector<u8> g_mirror(4u << 20);
++// A libntr game's: no DS memory, but its save, the retail layout after its header (the decomp's SaveData). Put
++// where a cartridge's could be, its address where the cartridge keeps it (the profile's pointer): the companion's
++// reads then find it as a cartridge's.
++extern uint32_t g_fdxNtrPointer, g_fdxNtrCheatPtr, g_fdxNtrCheatVal; // (fdx_native.cpp's NtrPiece)
++#define g_ntrPointer g_fdxNtrPointer
++// A cheat that only changes the save, as the native game keeps it: its writes under a pointer loaded from the
++// cartridge's pointer to the save (B), its conditions that pointer (6) or the buttons (9, A at KEYINPUT). Patches of
++// the game's code (E outside a pointer, F), absolute writes and other conditions cannot work and are left out.
++static bool NtrCodeWorks(const std::vector<uint32_t>& c, uint32_t ptr)
++{
++    bool offset = false;
++    for (size_t i = 0; i + 1 < c.size(); i += 2)
++    {
++        const uint32_t a = c[i], b = c[i + 1], t = a >> 28, addr = a & 0x0FFFFFFF;
++        if (a == 0 && b == 0) continue;
++        if (t == 0xD) { if ((a >> 24) == 0xD3) return false; if ((a >> 24) == 0xD2) offset = false; continue; }
++        if (t == 0xC) continue;
++        if (t == 0x9 || t == 0xA) { if (addr != 0x04000130u) return false; continue; }
++        if (t == 0x6) { if (addr != ptr) return false; continue; }
++        if (t == 0xB) { if (addr != ptr) return false; offset = true; continue; }
++        if (t <= 0x2) { if (!offset) return false; continue; }
++        if (t == 0xE) { if (!offset) return false; i += ((b + 7) / 8) * 2; continue; } // (its data after it)
++        return false;
++    }
++    return true;
++}
++// The cheats for a libntr game: only those that change the save, its pointer mapped (US cartridges' codes).
++static void NtrCheats(Cheats::List& cheats, const std::string& code)
++{
++    g_fdxNtrCheatPtr = 0;
++    uint32_t ptr = 0, val = 0;
++    if (code == "IPKE" || code == "IPGE") { ptr = 0x0211186Cu; val = 0x02300000u + 0x10 - 0xCFF0; } // (money at +0xD068)
++    else if (code == "CPUE") { ptr = 0x02101D2Cu; val = 0x02300000u + 0x14 - 0xCFF4; }              // (money at +0xD070)
++    std::vector<Cheats::Cheat> kept;
++    if (ptr && g_fdxNtrSave)
++        for (const Cheats::Cheat& c : cheats.items)
++            if (NtrCodeWorks(c.code, ptr)) kept.push_back(c);
++    cheats.items = kept;
++    std::vector<Cheats::List::Folder> folders;
++    for (const auto& f : cheats.folders)
++        for (const Cheats::Cheat& c : kept)
++            if (c.category == f.name) { folders.push_back(f); break; }
++    cheats.folders = folders;
++    g_fdxNtrCheatPtr = ptr;
++    g_fdxNtrCheatVal = val;
++}
++static void NtrMirror()
++{
++    const uint32_t at = 0x02300000u;
++    size_t n = 0;
++    const unsigned char* save = g_fdxNtrSave ? g_fdxNtrSave(&n) : nullptr;
++    if (!save || !n || n > g_mirror.size() - (at - 0x02000000u)) return;
++    memcpy(g_mirror.data() + (at - 0x02000000u), save, n);
++    if (g_ntrPointer >= 0x02000000u && g_ntrPointer + 4 <= at)
++        memcpy(g_mirror.data() + (g_ntrPointer - 0x02000000u), &at, 4);
++}
+ static void MirrorMainRam()
+ {
+-    FdxDsMirror(g_mirror.data(), g_mirror.size());
++    if (g_fdxNtr) NtrMirror();
++    else FdxDsMirror(g_mirror.data(), g_mirror.size());
+     nds->MainRAM = g_mirror.data();
+     nds->MainRAMMask = (u32)g_mirror.size() - 1;
+ }
+@@ -108,7 +166,7 @@
+ {
+     static unsigned part;
+     const size_t n = g_mirror.size() / 16, at = (size_t)(part++ % 16) * n;
+-    if (!nds->MainRAM) { MirrorMainRam(); return; }
++    if (!nds->MainRAM || g_fdxNtr) { MirrorMainRam(); return; } // (a libntr game's: its save alone, all of it)
+     FdxDsRead(0x02000000u + (uint32_t)at, g_mirror.data() + at, n);
+ }
+ 
+@@ -149,9 +207,11 @@
+             M_ZOOM, M_ZOOM_TEXT, M_LAYOUT,
+             M_LARGE, M_FULLSCREEN, M_LIVE_GLASS, M_CONTROLS, M_SHORTCUTS, M_WIDELINES, M_AUTODETAIL, M_WIDEGPU,
+             M_GPU3D, M_EMULATION, M_FFLOWRES, M_SECOND_SCREEN, M_TOUCHLAYOUT, M_DIAGNOSTICS };
+-        // (a libntr game's: no cheats, companion or achievements yet, states where its kit has them; its widescreen
+-        // from the next start)
+-        static const int offNtr[] = { M_CHEATS, M_HUB_CHEATS, M_COMPANION, M_CDEX, M_RA };
++        // (a libntr game's: no cheats or achievements yet, states and the companion where its kit has them; its
++        // widescreen from the next start)
++        static const int offNtr[] = { M_RA };
++        static const int offNtrCheats[] = { M_CHEATS, M_HUB_CHEATS };
++        static const int offNtrCompanion[] = { M_COMPANION, M_CDEX };
+         static const int offNtrStates[] = { M_HUB_SAVE, M_HUB_LOAD, M_SAVESTATE, M_LOADSTATE };
+         auto grey = [&]() {
+             for (size_t i = 0; i < menuIds.size() && i < menu.items.size(); i++)
+@@ -164,6 +224,12 @@
+                 if (g_fdxNtr && !g_fdxNtrCopy)
+                     for (int id : offNtrStates)
+                         if (menuIds[i] == id) menu.items[i].disabled = true;
++                if (g_fdxNtr && !companionProfile.supported)
++                    for (int id : offNtrCompanion)
++                        if (menuIds[i] == id) menu.items[i].disabled = true;
++                if (g_fdxNtr && cheats.items.empty())
++                    for (int id : offNtrCheats)
++                        if (menuIds[i] == id) menu.items[i].disabled = true;
+             }
+         };
+         if (cmd == FDX_PAUSE_STEP || cmd == FDX_PAUSE_DRAW) grey();
+@@ -572,6 +638,7 @@
+     if (rom.size() >= 0x200)
+     {
+         cheats.Load(Cheats::FolderFor(opt.save), gameCode, rom.data(), opt.rom, opt.romHack);
++        if (g_fdxNtr) NtrCheats(cheats, gameCode); // (a libntr game's: those that change its save)
+         cheats.Apply(nds->AREngine);
+         fprintf(stderr, "[cheats] %zu cheats, %d on\n", cheats.items.size(), cheats.On());
+     }
+@@ -625,7 +692,9 @@
+         companionProfile.gen5Battle = black.gen5Battle;
+     }
+     companionMetadata.Load(rom, gameCode, companionProfile);
+-    if (companionMetadata.unreadable || g_fdxNtr) companionProfile.supported = false; // (a libntr game's memory: not read yet)
++    // (a libntr game's: its save, where its kit hands it over: NtrMirror)
++    if (companionMetadata.unreadable || (g_fdxNtr && !g_fdxNtrSave)) companionProfile.supported = false;
++    g_ntrPointer = companionProfile.pointer;
+     rom.clear();
+     rom.shrink_to_fit();
+     fprintf(stderr, "[fdx-pause] %s: companion %s\n", gameCode.c_str(), companionProfile.supported ? "on" : "off");

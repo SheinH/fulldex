@@ -831,7 +831,6 @@ Add Your Games	Ajoutez vos jeux
 Done	Terminé
 Add ROMs	Ajouter des ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Mettez vos ROMs (fichiers .nds, .gba et .3ds) dans un dossier de cet appareil, puis choisissez ce dossier. Elles apparaissent ici toutes seules.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Mettez vos ROMs dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon DS Widescreen > roms. Elles apparaissent ici toutes seules.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Mettez vos ROMs dans le dossier roms à côté de FullDex sur votre carte SD. Elles apparaissent ici toutes seules.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Mettez vos ROMs (fichiers .nds, .gba et .3ds) dans votre dossier de ROMs, ou choisissez-en un autre. Elles apparaissent ici toutes seules.
 SET UP AGAIN	RECONFIGURER
@@ -998,3 +997,12 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	LE PATCH EST TROP VOLUMINEUX
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	AUCUNE DE VOS ROMS N'EST LE DUMP POUR LEQUEL CE PATCH A ÉTÉ CRÉÉ
 Patch: {}	PATCH : {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Choisissez vos ROMs (.nds, .gba, .gb ou .zip) dans Fichiers, iCloud Drive ou une autre app, ou ouvrez-en une avec FullDex. Elles peuvent aussi aller dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Choisir des ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Ajoutez des jeux à cet onglet depuis le menu d'un jeu (touchez un jeu)
+Add Games To Home From A Game's Menu (Tap A Game)	Ajoutez des jeux à l'accueil depuis le menu d'un jeu (touchez un jeu)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Un lien qui lance ce jeu est copié. Dans l'app Raccourcis, créez un raccourci avec l'action Ouvrir les URL, collez le lien, puis choisissez Sur l'écran d'accueil dans le menu du raccourci.
+Open Shortcuts	Ouvrir Raccourcis
+Tap a row to change it, or drag its slider.	Touchez une ligne pour la modifier, ou faites glisser son curseur.
+Tap Picture to choose one of your photos.	Touchez Image pour choisir une de vos photos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Le code est copié et la page de Google est ouverte : collez-y le code, autorisez Fulldex, puis revenez.

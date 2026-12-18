@@ -262,7 +262,7 @@ inline int SavesRows() { return (int)SavesRowIds().size(); }
 inline int SavesRowId(int row) { const std::vector<int> r = SavesRowIds(); return row >= 0 && row < (int)r.size() ? r[row] : -1; }
 inline bool SavesCanPick()
 {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(SSR_IOS)
     return true;
 #else
     return false;
@@ -822,7 +822,7 @@ inline int CopySavesTo(const std::string& from, const std::string& to, std::stri
             if (!fs::is_regular_file(destination)) { said = "A FILE IS BLOCKED BY " + rel.u8string(); return -1; }
             continue;
         }
-        fs::copy_file(it->path(), dst, ec);
+        FolderSet::CopyPlain(it->path(), dst, ec);
         if (ec) { said = "COULD NOT COPY " + rel.u8string(); return -1; }
         n++;
     }

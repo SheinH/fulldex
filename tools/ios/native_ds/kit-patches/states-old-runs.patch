@@ -1,0 +1,24 @@
+diff -ruN a/host/fdx_state.c b/host/fdx_state.c
+--- a/host/fdx_state.c	2026-12-16 23:26:12.755771739 +0000
++++ b/host/fdx_state.c	2026-12-17 00:13:56.877060869 +0000
+@@ -393,6 +393,20 @@
+     size_t i = 0;
+ 
+     if (!check(in, g_pending_len, &fl) || !host_fibers_state_ok(in + 28, fl)) return -1;
++#if !defined(__SWITCH__)
++    {
++        /* A state of another run that does not say which files the game had open (one made before states kept
++         * them) is refused: put back, the game's next file read would go to whatever this run has open under
++         * that number, and it stops at its next map change. */
++        const uint64_t me = proc_id();
++        const int ours = g_pending_len >= 16 && memcmp(end - 16, "FDXPROC1", 8) == 0 && memcmp(end - 8, &me, 8) == 0;
++        const int files = g_pending_len >= 28 + 28 && memcmp(end - 16, "FDXPROC1", 8) == 0 && memcmp(end - 24, "FDXFDS01", 8) == 0;
++        if (!ours && !files) {
++            fprintf(stderr, "fdx state: refused (another run's, made before states kept the game's open files)\n");
++            return -1;
++        }
++    }
++#endif
+     memcpy(&size, in + 16, 8);
+     if (size > m->size && wasm_rt_grow_memory(m, (size + 65535u) / 65536u - m->pages) == (uint64_t)-1) return -1;
+     p = in + 28 + fl;

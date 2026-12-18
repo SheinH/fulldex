@@ -70,6 +70,14 @@ elif [ -n "$DSKIT_SRC" ]; then
     tar -xJf "$DSKIT_SRC" -C "$HERE/build-android-ds-kit/unpacked"
     KITDS="$HERE/build-android-ds-kit/unpacked/ios-native-ds-kit"
 fi
+# (FullDex's changes to the kit's host, until the kit carries them: tools/ios/native_ds/kit-patches, as the iPhone's build)
+if [ -n "$KITDS" ]; then
+    for p in "$HERE"/tools/ios/native_ds/kit-patches/*.patch; do
+        [ -f "$p" ] || continue
+        patch -d "$KITDS" -p1 -R --dry-run -s -f < "$p" >/dev/null 2>&1 && continue   # (applied already: a kit folder kept)
+        patch -d "$KITDS" -p1 -s -f < "$p" || fail "the native DS kit: $p does not apply"
+    done
+fi
 if [ -n "$KITDS" ]; then echo "Native Black and White: the kit in $KITDS"; else echo "Native Black and White: no kit (SSR_ANDROID_DS_KIT), the emulator plays them"; fi
 
 [ -n "$ROM" ] || fail "give your SoulSilver ROM (US): tools/android/build_all.sh your-soulsilver-us.nds"

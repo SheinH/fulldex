@@ -1,0 +1,326 @@
+diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
+--- a/host/fdx_pause/fdx_pause.cpp	2026-12-16 22:52:14.911133804 +0000
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-16 22:52:45.389386050 +0000
+@@ -201,6 +201,12 @@
+         Achievements::Pump(true);
+         if (io->tap)
+         {
++            if (getenv("FDX_PAUSE_DEBUG"))
++                fprintf(stderr, "[fdx-pause] tap %d,%d on page %d: item %d, box %d,%d %dx%d, style %d, slot grid %d, %zu slot rects (first %d,%d %dx%d)\n",
++                        io->tapX, io->tapY, menuPage, menu.ItemAt(io->tapX, io->tapY), menu.drawnX, menu.drawnY, menu.drawnW, menu.drawnH,
++                        menu.style, (int)menu.slotGrid, menu.slotRects.size(), menu.slotRects.empty() ? -1 : menu.slotRects[0][0],
++                        menu.slotRects.empty() ? -1 : menu.slotRects[0][1], menu.slotRects.empty() ? -1 : menu.slotRects[0][2],
++                        menu.slotRects.empty() ? -1 : menu.slotRects[0][3]);
+             if (menuPage == PAGE_CMAP) nav.back = true;
+             else menu.Tap(io->tapX, io->tapY, nav, sliderTap);
+         }
+diff -ruN a/host/fdx_state.c b/host/fdx_state.c
+--- a/host/fdx_state.c	2026-12-16 22:52:14.910015094 +0000
++++ b/host/fdx_state.c	2026-12-16 22:52:37.701483364 +0000
+@@ -94,6 +94,14 @@
+ static size_t g_pending_len;
+ static atomic_int g_has_pending;
+ static int g_just_put_back;              /* (in the host's memory: not put back with the game's) */
++#if !defined(__SWITCH__)
++/* The game's open files as kept (host/wasi.c, host_wasi_fds_state): written after the memory, put back
++ * with it, as the memory holds their numbers. */
++size_t host_wasi_fds_state(unsigned char *out, size_t cap);
++void host_wasi_fds_put(const unsigned char *in, size_t len);
++static unsigned char *g_fds;
++static size_t g_fds_len;
++#endif
+ 
+ void host_par_native(void (*fn)(void *, u32), void *arg, u32 n);
+ size_t host_initial_memory;              /* (host/main.c) */
+@@ -229,6 +237,18 @@
+                 }
+                 g_have_kept = 1;
+                 r = 0;
++#if !defined(__SWITCH__)
++                {
++                    const size_t fn = host_wasi_fds_state(NULL, 0);
++                    unsigned char *q = fn > 0 ? (unsigned char *)realloc(g_fds, fn) : NULL;
++
++                    g_fds_len = 0;
++                    if (q != NULL) {
++                        g_fds = q;
++                        g_fds_len = host_wasi_fds_state(g_fds, fn);
++                    }
++                }
++#endif
+                 if (getenv("FDX_STATE_CHECK")) keep_check(m->data, m->size);
+             }
+         }
+@@ -333,6 +353,15 @@
+             carry -= zeros;
+         }
+     }
++#if !defined(__SWITCH__)
++    if (g_fds_len > 0) {
++        const uint32_t fn = (uint32_t)g_fds_len;
++
++        add(b, g_fds, g_fds_len);
++        add(b, &fn, 4);
++        add(b, "FDXFDS01", 8);
++    }
++#endif
+     {
+         const uint64_t me = proc_id();
+ 
+@@ -385,6 +414,17 @@
+         const uint64_t me = proc_id();
+ 
+         g_put_foreign = !(g_pending_len >= 16 && memcmp(end - 16, "FDXPROC1", 8) == 0 && memcmp(end - 8, &me, 8) == 0);
++#if !defined(__SWITCH__)
++        /* (the game's open files as they were: their numbers are in the memory just put back) */
++        if (g_pending_len >= 28 + 28 && memcmp(end - 16, "FDXPROC1", 8) == 0 && memcmp(end - 24, "FDXFDS01", 8) == 0) {
++            uint32_t fn;
++
++            memcpy(&fn, end - 28, 4);
++            if ((size_t)fn <= g_pending_len - 28 - 28) {
++                host_wasi_fds_put(end - 28 - fn, fn);
++            }
++        }
++#endif
+     }
+     host_fibers_state_load(in + 28, fl);
+     g_just_put_back = 1;
+diff -ruN a/host/sdl.c b/host/sdl.c
+--- a/host/sdl.c	2026-12-16 23:14:02.779410585 +0000
++++ b/host/sdl.c	2026-12-16 23:14:02.805923022 +0000
+@@ -752,12 +752,25 @@
+             }
+             break;
+         case SDL_EVENT_MOUSE_BUTTON_DOWN:
++            /* (a finger's own mouse: SDL's on an iPhone held sideways is off by the screen's safe
++             * area, 59 points up; the finger below is the tap) */
++            if (ev.button.which == SDL_TOUCH_MOUSEID) {
++                break;
++            }
+             if (ev.button.button == SDL_BUTTON_LEFT && ww > 0 && wh > 0) {
+                 in->touch = 1;
+                 in->tx = (int)(ev.button.x * pw / ww);
+                 in->ty = (int)(ev.button.y * ph / wh);
+             }
+             break;
++        case SDL_EVENT_FINGER_DOWN:
++            /* (a finger: where it is in the window, 0 to 1 each way) */
++            if (pw > 0 && ph > 0) {
++                in->touch = 1;
++                in->tx = (int)(ev.tfinger.x * (float)pw);
++                in->ty = (int)(ev.tfinger.y * (float)ph);
++            }
++            break;
+         default:
+             break;
+         }
+diff -ruN a/host/wasi.c b/host/wasi.c
+--- a/host/wasi.c	2026-12-16 22:52:14.909946362 +0000
++++ b/host/wasi.c	2026-12-16 23:24:48.241543701 +0000
+@@ -73,6 +73,7 @@
+     int append;
+     void *mem;                  /* (Switch) a game data file from the cache (native -1): FCache */
+     long long msize, mpos;
++    int oflags;                 /* (a file's native open flags, for a state put back: host_wasi_fds_put) */
+ } Fd;
+ 
+ static Fd g_fd[FDS_MAX];
+@@ -1112,6 +1113,9 @@
+     u32 i;
+ 
+     if (fd >= FDS_MAX || !g_fd[fd].used || g_fd[fd].is_dir) {
++        if (getenv("EIDOS_WASI_TRACE")) {
++            fprintf(stderr, "wasi: %s of descriptor %u, not an open file\n", wr ? "write" : "read", fd);
++        }
+         return -W_EBADF;
+     }
+     if (!span_ok(iovs, (u64)n * 8u)) {
+@@ -1186,10 +1190,18 @@
+ #endif
+         }
+         if (r < 0) {
++            if (getenv("EIDOS_WASI_TRACE")) {
++                fprintf(stderr, "wasi: %s of descriptor %u (%s) failed: errno %d\n", wr ? "write" : "read", fd,
++                        g_fd[fd].path ? g_fd[fd].path : "?", errno);
++            }
+             return -errno_wasi(errno);
+         }
+         total += r;
+         if ((u32)r < l) {
++            if (fd > 2 && getenv("EIDOS_WASI_TRACE")) {
++                fprintf(stderr, "wasi: short %s of descriptor %u (%s): %lld of %u at %lld\n", wr ? "write" : "read", fd,
++                        g_fd[fd].path ? g_fd[fd].path : "?", r, l, at);
++            }
+             break;
+         }
+     }
+@@ -1671,6 +1683,7 @@
+     }
+     g_fd[fd].path = p;          /* kept for the Switch's rename report */
+     g_fd[fd].native = nfd;
++    g_fd[fd].oflags = flags & ~(O_CREAT | O_EXCL | O_TRUNC);
+     g_fd[fd].append = (fdflags & 1u) != 0;
+ #if defined(__SWITCH__)
+     if ((flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) == 0) {
+@@ -1971,3 +1984,161 @@
+     }
+ }
+ #endif
++
++
++#if !defined(__SWITCH__)
++/* The game's open files, in a state (host/fdx_state.c): the module's memory holds descriptor
++ * numbers, which mean nothing in another process, nor in this one once a file it had open was
++ * closed (a state loaded after the game moved on). Kept with the state: each open file's number,
++ * path, open flags and position; put back with it: each opened again at that number (a file
++ * already open there kept), and moved to its position. Directories as files. Records:
++ * u32 fd, u32 is_dir, i32 oflags, i64 pos, u32 path length, the path. */
++size_t host_wasi_fds_state(unsigned char *out, size_t cap)
++{
++    size_t n = 0;
++    int i;
++
++    for (i = 3; i < FDS_MAX; i++) {
++        const Fd *f = &g_fd[i];
++        long long pos = 0;
++        unsigned int len, fd = (unsigned int)i, dir;
++        int fl;
++
++        if (!f->used || f->path == NULL || f->mem != NULL) {
++            continue;
++        }
++        if (!f->is_dir) {
++            if (f->native < 0) {
++                continue;
++            }
++#if defined(_WIN32)
++            pos = _lseeki64(f->native, 0, SEEK_CUR);
++#else
++            pos = (long long)lseek(f->native, 0, SEEK_CUR);
++#endif
++            if (pos < 0) {
++                pos = 0;
++            }
++        }
++        len = (unsigned int)strlen(f->path);
++        dir = (unsigned int)f->is_dir;
++        fl = f->oflags;
++        if (out != NULL && n + 24 + len <= cap) {
++            memcpy(out + n, &fd, 4);
++            memcpy(out + n + 4, &dir, 4);
++            memcpy(out + n + 8, &fl, 4);
++            memcpy(out + n + 12, &pos, 8);
++            memcpy(out + n + 20, &len, 4);
++            memcpy(out + n + 24, f->path, len);
++        }
++        n += 24 + len;
++    }
++    return n;
++}
++
++void host_wasi_fds_put(const unsigned char *in, size_t len)
++{
++    size_t at = 0;
++    int reopened = 0, kept = 0, failed = 0, closed = 0, i;
++    unsigned char listed[FDS_MAX] = { 0 };
++
++    while (at + 24 <= len) {
++        unsigned int fd, dir, plen;
++        int fl;
++        long long pos;
++        char *path;
++
++        memcpy(&fd, in + at, 4);
++        memcpy(&dir, in + at + 4, 4);
++        memcpy(&fl, in + at + 8, 4);
++        memcpy(&pos, in + at + 12, 8);
++        memcpy(&plen, in + at + 20, 4);
++        if (at + 24 + plen > len || fd < 3 || fd >= FDS_MAX) {
++            break;
++        }
++        path = (char *)malloc(plen + 1);
++        if (path == NULL) {
++            break;
++        }
++        memcpy(path, in + at + 24, plen);
++        path[plen] = 0;
++        at += 24 + plen;
++        listed[fd] = 1;
++        {
++            Fd *f = &g_fd[fd];
++
++            if (f->used && f->path != NULL && strcmp(f->path, path) == 0 && (int)f->is_dir == (int)dir && f->mem == NULL) {
++                /* the same file open there: only its position */
++                if (!dir && f->native >= 0) {
++#if defined(_WIN32)
++                    _lseeki64(f->native, pos, SEEK_SET);
++#else
++                    lseek(f->native, (off_t)pos, SEEK_SET);
++#endif
++                }
++                free(path);
++                kept++;
++                continue;
++            }
++            if (f->used) {
++                if (!f->is_dir && f->native > 2) {
++#if defined(_WIN32)
++                    _close(f->native);
++#else
++                    close(f->native);
++#endif
++                }
++                free(f->path);
++                memset(f, 0, sizeof *f);
++            }
++            if (dir) {
++                f->used = 1;
++                f->is_dir = 1;
++                f->path = path;
++                reopened++;
++                continue;
++            }
++            {
++#if defined(_WIN32)
++                wchar_t *wp = wide(path);
++                int nfd = wp != NULL ? _wopen(wp, fl | O_BINARY, _S_IREAD | _S_IWRITE) : -1;
++
++                free(wp);
++#else
++                int nfd = open(path, fl, 0644);
++#endif
++                if (nfd < 0) {
++                    fprintf(stderr, "wasi: a state's file %u not opened again (errno %d)\n", fd, errno);
++                    free(path);
++                    failed++;
++                    continue;
++                }
++#if defined(_WIN32)
++                _lseeki64(nfd, pos, SEEK_SET);
++#else
++                lseek(nfd, (off_t)pos, SEEK_SET);
++#endif
++                f->used = 1;
++                f->native = nfd;
++                f->path = path;
++                f->oflags = fl;
++                reopened++;
++            }
++        }
++    }
++    /* (files this run opened that the state's game never had: its memory names none of them) */
++    for (i = 4; i < FDS_MAX; i++) {
++        if (!listed[i] && g_fd[i].used && !g_fd[i].is_dir && g_fd[i].mem == NULL && g_fd[i].native > 2) {
++#if defined(_WIN32)
++            _close(g_fd[i].native);
++#else
++            close(g_fd[i].native);
++#endif
++            free(g_fd[i].path);
++            memset(&g_fd[i], 0, sizeof g_fd[i]);
++            closed++;
++        }
++    }
++    fprintf(stderr, "wasi: a state's open files: %d opened again, %d kept, %d not, %d others closed\n", reopened, kept, failed, closed);
++}
++#endif

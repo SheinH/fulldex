@@ -543,6 +543,10 @@ elseif(APPLE)
         # The list upright, a game sideways (frontend/ios_orient.mm). UIKit is iOS only.
         target_sources(ssrecomp PRIVATE frontend/ios_orient.mm)
         set_source_files_properties(frontend/ios_orient.mm PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x objective-c++")
+        # Add ROMs: iOS's own file picker (frontend/ios_import.mm).
+        target_sources(ssrecomp PRIVATE frontend/ios_import.mm)
+        set_source_files_properties(frontend/ios_import.mm PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x objective-c++")
+        target_link_libraries(ssrecomp PRIVATE "-framework UniformTypeIdentifiers" "-framework PhotosUI")
         target_link_libraries(ssrecomp PRIVATE "-framework UIKit" "-framework GameController" "-framework AVFoundation")
         # The 3DS games (frontend/n3ds.h): oras-apple's iOS engine kit, unpacked (lib/libomega_ios.a,
         # include/omega_ios.h; tools/ios/build_all.sh puts its MoltenVK.framework and titles in the app).

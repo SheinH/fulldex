@@ -49,6 +49,11 @@ if [ -n "${SSR_IOS_DS_KIT:-}" ]; then
     rm -rf "$HERE/build-ios-ds-kit"; mkdir -p "$HERE/build-ios-ds-kit"
     tar -xJf "$SSR_IOS_DS_KIT" -C "$HERE/build-ios-ds-kit"
     KITDS="$HERE/build-ios-ds-kit/ios-native-ds-kit"
+    # (FullDex's changes to the kit's host, until the kit carries them: tools/ios/native_ds/kit-patches)
+    for p in "$HERE"/tools/ios/native_ds/kit-patches/*.patch; do
+        [ -f "$p" ] || continue
+        patch -d "$KITDS" -p1 --forward < "$p" || fail "the native DS kit: $p does not apply"
+    done
 fi
 BW2_DECOMP=https://github.com/fuddlesworth/pokebw2.git
 BW2_COMMIT=753b3fd97683fc619bb98b52e7276afac3d5e32f
@@ -169,10 +174,11 @@ if [ -n "${SSR_GBA_DIR:-}" ]; then
     MGBA_SRC="${GBAW_MGBA:-${GBAW_WORK:-$HOME/pokemon-gba-wide}/mgba}"
     [ -f "$MGBA_SRC/LICENSE" ] || fail "no mGBA licence in $MGBA_SRC (GBAW_MGBA, or Pokemon GBA Widescreen's setup.sh)"
     cp "$MGBA_SRC/LICENSE" "$APP/LICENSE-mGBA.txt"
-    # So a .gba opened from the Files app is handed to this app.
-    GBA_DOCS="<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Game Boy Advance ROM</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>com.github.mamesj.gba-rom</string></array></dict></array>
-<key>UTImportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>com.github.mamesj.gba-rom</string><key>UTTypeDescription</key><string>Game Boy Advance ROM</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gba</string><string>agb</string><string>ips</string></array></dict></dict></array>"
 fi
+# Every kind of file FullDex takes (DS, GBA and Game Boy ROMs, zips of them, saves) opens with it from the Files
+# app, AirDrop or Safari's downloads, and comes in as a dropped file (pc_launcher.cpp's ImportFile).
+ROM_DOCS="<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Nintendo DS ROM</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>com.github.mamesj.nds-rom</string></array></dict><dict><key>CFBundleTypeName</key><string>Game Boy Advance ROM</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>com.github.mamesj.gba-rom</string></array></dict><dict><key>CFBundleTypeName</key><string>Game Boy ROM</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>com.github.mamesj.gb-rom</string></array></dict><dict><key>CFBundleTypeName</key><string>Save File</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>com.github.mamesj.save</string></array></dict><dict><key>CFBundleTypeName</key><string>ZIP Archive</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.zip-archive</string></array></dict></array>
+<key>UTImportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>com.github.mamesj.nds-rom</string><key>UTTypeDescription</key><string>Nintendo DS ROM</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>nds</string></array></dict></dict><dict><key>UTTypeIdentifier</key><string>com.github.mamesj.gba-rom</string><key>UTTypeDescription</key><string>Game Boy Advance ROM</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gba</string><string>agb</string></array></dict></dict><dict><key>UTTypeIdentifier</key><string>com.github.mamesj.gb-rom</string><key>UTTypeDescription</key><string>Game Boy ROM</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gb</string><string>gbc</string></array></dict></dict><dict><key>UTTypeIdentifier</key><string>com.github.mamesj.save</string><key>UTTypeDescription</key><string>Save File</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>sav</string></array></dict></dict></array>"
 ICONS=""
 if [ -n "$ICON" ]; then
     SQ="$DIST/icon-1024.png"
@@ -233,6 +239,7 @@ cat > "$APP/Info.plist" <<PLIST
 <key>UIStatusBarHidden</key><true/>
 <key>UIViewControllerBasedStatusBarAppearance</key><true/>
 <key>UILaunchScreen</key><dict/>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>io.github.mamesj.pokemonds.game</string><key>CFBundleURLSchemes</key><array><string>fulldex</string></array></dict></array>
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>UIApplicationSupportsIndirectInputEvents</key><true/>
@@ -240,7 +247,7 @@ cat > "$APP/Info.plist" <<PLIST
 <key>GCSupportedGameControllers</key><array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 $ICONS
-$GBA_DOCS
+$ROM_DOCS
 </dict></plist>
 PLIST
 plutil -lint "$APP/Info.plist"

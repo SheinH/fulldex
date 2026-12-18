@@ -24,6 +24,10 @@
 #include <dlfcn.h>
 #include <unistd.h>
 #endif
+#if defined(SSR_IOS_NATIVE_DS)
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
 
 #include "launcher.h"
 #include "native_firmware.h"
@@ -31,6 +35,13 @@
 extern "C" int eidos_fulldex_start(void* window, const char* game_lib, const char* dir, const char* rom, const char* save,
                                    const char* lang, const char* log);
 
+#if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_BW)
+// (the native DS kit's host: FullDex's pause menu for libntr's games; weak, for a kit without it)
+extern "C" int fdx_ntr_pause(int, int, const void*, void* (*)(const char*)) __attribute__((weak));
+extern "C" int fdx_ntr_setting(const char*) __attribute__((weak));
+extern "C" int fdx_fast_lock(int) __attribute__((weak));
+extern "C" void fdx_ntr_states(void*, void*) __attribute__((weak));
+#endif
 namespace NativeIos
 {
 // (n3ds_setup.h's, which is the PC's: one framework per game, whatever the ROM's language)
@@ -157,6 +168,35 @@ inline std::string Lib(const std::string& appDir, const Launcher::Game& g)
     return "";
 }
 
+#if defined(SSR_IOS_NATIVE_DS)
+// Whether this iPhone or iPad can make the OpenGL ES 3.0 context the native games draw with (an EAGLContext made and
+// let go, no window). Not every iOS can (a virtual iPhone with no OpenGL ES): there the game would start with no
+// context and stop at its first drawing call, so the emulator plays it instead.
+inline bool EsContextAvailable()
+{
+    Class cls = objc_getClass("EAGLContext");
+    if (!cls) return false;
+    id o = ((id (*)(Class, SEL))objc_msgSend)(cls, sel_registerName("alloc"));
+    if (o) o = ((id (*)(id, SEL, unsigned long))objc_msgSend)(o, sel_registerName("initWithAPI:"), 3ul);   // (kEAGLRenderingAPIOpenGLES3)
+    if (!o) return false;
+    ((void (*)(id, SEL))objc_msgSend)(o, sel_registerName("release"));
+    return true;
+}
+
+// ANGLE (OpenGL ES on Metal) in this app's Frameworks: the native games' frameworks draw through it when iOS's own
+// OpenGL ES can't make a context (fd_angle.c in the game's framework)
+inline bool AngleInApp()
+{
+    char* base = SDL_GetBasePath();
+    if (!base) return false;
+    std::error_code ec;
+    const bool ok = std::filesystem::is_regular_file(std::string(base) + "Frameworks/libGLESv2.framework/libGLESv2", ec)
+                 && std::filesystem::is_regular_file(std::string(base) + "Frameworks/libEGL.framework/libEGL", ec);
+    SDL_free(base);
+    return ok;
+}
+#endif
+
 #if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS)
 // An iPhone's (or an Android's) Platinum, HeartGold or SoulSilver: the framework loaded into this program and its ntr_main called, in
 // the game's folder (dir: the files beside the framework copied in, its log native.log) with FullDex's ROM, save and
@@ -190,6 +230,18 @@ inline bool PlayNtr(const std::string& dir, const std::string& lib, const Launch
     setenv("FULLDEX_SAVE", save.c_str(), 1);
     setenv("FULLDEX_LANG", lang, 1);
     setenv("FULLDEX_TITLE", g.name.c_str(), 1);
+#if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_BW)
+    // FullDex's own pause menu for the game (the native DS kit's host: libntr's sim_gui.cpp takes these addresses,
+    // as an Android app's library's names are not seen from the game's)
+    if (&fdx_ntr_pause && &fdx_ntr_setting && &fdx_fast_lock)
+    {
+        char fns[96];
+        snprintf(fns, sizeof fns, "%llx,%llx,%llx,%llx", (unsigned long long)(uintptr_t)&fdx_ntr_pause,
+                 (unsigned long long)(uintptr_t)&fdx_ntr_setting, (unsigned long long)(uintptr_t)&fdx_fast_lock,
+                 (unsigned long long)(uintptr_t)(&fdx_ntr_states ? &fdx_ntr_states : nullptr));
+        setenv("FULLDEX_NTR_PAUSE", fns, 1);
+    }
+#endif
     if (chdir(dir.c_str()) != 0) { fprintf(stderr, "[native] %s: no folder %s\n", g.name.c_str(), dir.c_str()); return false; }
     fprintf(stderr, "[native] %s: playing with %s\n", g.name.c_str(), lib.c_str());
     fflush(stderr);
@@ -211,6 +263,14 @@ inline bool Play(const std::string& appDir, const std::string& lib, const Launch
     const std::string dir = appDir + "/ds/native/" + Folder(g.code);
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
+#if defined(SSR_IOS_NATIVE_DS)
+    // (the native games here draw with OpenGL ES: Platinum, HeartGold, SoulSilver, Black and White)
+    if (!EsContextAvailable() && !(Ntr(g.code) && AngleInApp()))
+    {
+        fprintf(stderr, "[native] %s: no OpenGL ES 3.0 on this device: the emulator plays it\n", g.name.c_str());
+        return false;
+    }
+#endif
 #if defined(SSR_IOS_NATIVE_DS) || defined(SSR_ANDROID_NATIVE_DS)
     if (Ntr(g.code)) return PlayNtr(dir, lib, g, save, lang);
 #endif

@@ -19,5 +19,8 @@ bool CanChangeGame();
 const char* GameName();
 void ChangeGame();
 void Finish();
+// iOS: the game ended with QUIT GAME: main runs again, the list in this same app (as Android's activity starts
+// again). Read once: true then false.
+bool BackToList();
 }
 #endif

@@ -2453,7 +2453,25 @@ static void ApplyWfcSetting(const Settings& s)
 #endif
 }
 
+#if defined(SSR_IOS) && defined(SSR_PC_LAUNCHER)
+// iOS: QUIT GAME goes back to the list in this same app (PcLauncher::BackToList): FullDex's main runs again,
+// with no arguments, everything it started having been ended by then.
+static int FullDexMain(int argc, char** argv);
 int main(int argc, char** argv)
+{
+    int r = 0;
+    for (;;)
+    {
+        r = FullDexMain(argc, argv);
+        if (!PcLauncher::BackToList()) return r;
+        argc = 1; // (the list, not the game it was started with)
+        fprintf(stderr, "[launcher] back to the list\n");
+    }
+}
+static int FullDexMain(int argc, char** argv)
+#else
+int main(int argc, char** argv)
+#endif
 {
 #if defined(__linux__) && !defined(__ANDROID__)
     // (#250: Linux at 120 Hz or more holds each picture for 2 or 4 refreshes (the swap interval); on a
@@ -10447,7 +10465,7 @@ int main(int argc, char** argv)
             toggle(M_TOUCHFADE, "FADE WHEN IDLE", Glass::I_LAYOUT, Menu::P_NONE, cfg.touchFade,
                    "The on-screen buttons fade to faint after a few seconds without a press, so more of the game shows.",
                    "Any press brings them back at once.");
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
             toggle(M_TOUCHBUZZ, "TOUCH VIBRATION", Glass::I_PAD, Menu::P_NONE, cfg.touchBuzz,
                    "A short buzz as your finger lands on an on-screen button.", "Uses the phone's own vibration; off when it is turned off on the phone.");
 #endif
@@ -14521,7 +14539,7 @@ int main(int argc, char** argv)
             case M_TOUCHLOOK: cfg.touchLook = (cfg.touchLook + (dir < 0 ? 2 : 1)) % 3; touchPad.look = cfg.touchLook; cfg.Save(opt.config); break;
             case M_TOUCHFADE: cfg.touchFade = !cfg.touchFade; touchPad.fadeIdle = cfg.touchFade; touchPad.lastUse = SDL_GetTicks(); cfg.Save(opt.config); break;
             case M_TOUCHBUZZ: cfg.touchBuzz = !cfg.touchBuzz; touchPad.buzz = cfg.touchBuzz; cfg.Save(opt.config);
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
                 if (cfg.touchBuzz) TouchPad::TapBuzz();
 #endif
                 break;
@@ -17611,7 +17629,7 @@ int main(int argc, char** argv)
         // (their top row ends at 12% of the height).
         int cornerY = touchPadUsed && touchPad.visible ? outH * 13 / 100 : 0;
         int cornerInset = 0;
-#ifdef __ANDROID__
+#ifdef SSR_PHONE
         // Full-screen phones may have rounded corners or a camera cutout on either side.
         cornerInset = std::max(4, outW / 20);
         cornerY = std::max(cornerY, outH / 20);

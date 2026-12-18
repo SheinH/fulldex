@@ -831,7 +831,6 @@ Add Your Games	게임 추가
 Done	완료
 Add ROMs	ROM 추가
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	ROM(.nds, .gba, .3ds 파일)을 이 기기의 폴더에 넣고 그 폴더를 선택하세요. 여기에 저절로 나타나요.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	ROM을 파일 앱의 나의 iPhone(또는 iPad) > Pokemon DS Widescreen > roms에 넣으세요. 여기에 저절로 나타나요.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	ROM을 SD 카드의 FullDex 옆 roms 폴더에 넣으세요. 여기에 저절로 나타나요.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	ROM(.nds, .gba, .3ds 파일)을 ROM 폴더에 넣거나 다른 폴더를 선택하세요. 여기에 저절로 나타나요.
 SET UP AGAIN	다시 설정
@@ -998,3 +997,12 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	패치가 너무 큽니다
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	이 패치를 만든 원본 덤프가 ROM 중에 없습니다
 Patch: {}	패치: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	파일, iCloud Drive 또는 다른 앱에서 ROM(.nds, .gba, .gb 또는 .zip)을 고르거나 FullDex로 여세요. 파일 앱의 나의 iPhone(또는 iPad) > Pokemon Fulldex > roms에 넣어도 돼요.
+Choose ROMs	ROM 고르기
+Add Games To This Tab From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 이 탭에 게임을 추가하세요
+Add Games To Home From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 홈에 게임을 추가하세요
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	이 게임을 시작하는 링크를 복사했어요. 단축어 앱에서 URL 열기 동작으로 새 단축어를 만들고 링크를 붙여 넣은 다음, 단축어 메뉴에서 홈 화면에 추가를 고르세요.
+Open Shortcuts	단축어 열기
+Tap a row to change it, or drag its slider.	행을 탭해 바꾸거나 슬라이더를 끄세요.
+Tap Picture to choose one of your photos.	사진을 고르려면 이미지를 탭하세요.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	코드를 복사하고 Google 페이지를 열었어요. 그곳에 코드를 붙여 넣고 Fulldex를 허용한 다음 돌아오세요.

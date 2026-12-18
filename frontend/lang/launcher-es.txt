@@ -831,7 +831,6 @@ Add Your Games	Añade tus juegos
 Done	Hecho
 Add ROMs	Añadir ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Pon tus ROMs (archivos .nds, .gba y .3ds) en una carpeta de este dispositivo y luego elige esa carpeta. Aparecerán aquí solas.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Pon tus ROMs en la app Archivos: En mi iPhone (o iPad) > Pokemon DS Widescreen > roms. Aparecerán aquí solas.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Pon tus ROMs en la carpeta roms junto a FullDex en tu tarjeta SD. Aparecerán aquí solas.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Pon tus ROMs (archivos .nds, .gba y .3ds) en tu carpeta de ROMs o elige otra. Aparecerán aquí solas.
 SET UP AGAIN	CONFIGURAR DE NUEVO
@@ -998,3 +997,12 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	EL PARCHE ES DEMASIADO GRANDE
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NINGUNA DE TUS ROMS ES EL VOLCADO PARA EL QUE SE HIZO ESTE PARCHE
 Patch: {}	PARCHE: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Elige tus ROMs (.nds, .gba, .gb o .zip) desde Archivos, iCloud Drive u otra app, o abre una con FullDex. También pueden ir en la app Archivos: En mi iPhone (o iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Elegir ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Añade juegos a esta pestaña desde el menú de un juego (toca un juego)
+Add Games To Home From A Game's Menu (Tap A Game)	Añade juegos al inicio desde el menú de un juego (toca un juego)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Se ha copiado un enlace que abre este juego. En la app Atajos, crea un atajo nuevo con la acción Abrir URL, pega el enlace y elige Añadir a pantalla de inicio en el menú del atajo.
+Open Shortcuts	Abrir Atajos
+Tap a row to change it, or drag its slider.	Toca una fila para cambiarla o arrastra su control deslizante.
+Tap Picture to choose one of your photos.	Toca Imagen para elegir una de tus fotos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	El código está copiado y la página de Google está abierta: pega el código allí, permite Fulldex y vuelve.

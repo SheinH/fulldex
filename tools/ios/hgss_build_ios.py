@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "plat"))
 from hgss_build import check_rom, source, gen, code_fingerprint, step, fail, run
-from plat_build_ios import TARGET, DEFS, EXE, headers, ld64, run_env
+from plat_build_ios import TARGET, DEFS, EXE, headers, ld64, run_env, angle_obj, state_ranges
 try:                                                    # (tools/native/hgss_fixes.py: the 64-bit fixes and the layouts' watch)
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "native"))
     import hgss_fixes
@@ -94,13 +94,16 @@ def link(work, objs, K, ios_kit, clang, lld, loader, game):
     bindir = ld64(work, lld)
     env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
     ldr = [loader] if loader.endswith(".tbd") else ["-Wl,-bundle_loader," + loader]
-    run_env([clang, TARGET, "-fuse-ld=lld", "-nostdlib", "-bundle", "-Wl,-dead_strip", "-o", made,
-             os.path.join(K, "obj", "ntr_crt0.o"), "@" + rsp] + ntr +
+    mapfile = os.path.join(work, "link_ios_%s.map" % game)
+    run_env([clang, TARGET, "-fuse-ld=lld", "-nostdlib", "-bundle", "-Wl,-dead_strip", "-Wl,-map," + mapfile, "-o", made,
+             os.path.join(K, "obj", "ntr_crt0.o"), "@" + rsp] + angle_obj(work, clang, ios_kit) + ntr +
             [os.path.join(K, "lib", "libenet.a"), os.path.join(ios_kit, "libSystem.tbd"), os.path.join(ios_kit, "libc++.tbd")] + ldr,
             log, env)
     strip = os.path.join(os.path.dirname(clang), "llvm-strip" + EXE)
     if os.path.exists(strip):
         run([strip, "-x", made], log)
+    if os.path.exists(os.path.join(K, "lib", "libfdstate.a")):
+        state_ranges(mapfile, out)   # (FullDex's save states: the game's memory, from the map)
     return out
 
 

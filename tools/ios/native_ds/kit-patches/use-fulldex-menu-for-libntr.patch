@@ -1,0 +1,190 @@
+diff -ruN a/exports.txt b/exports.txt
+--- a/exports.txt	2026-12-09 09:29:51.000000000 +0000
++++ b/exports.txt	2026-12-17 01:23:28.882105384 +0000
+@@ -6,3 +6,6 @@
+ _wasm_rt_*
+ _fdx_watch_hit
+ _host_code_index
++_fdx_ntr_pause
++_fdx_ntr_setting
++_fdx_fast_lock
+diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
+--- a/host/fdx_menu.cpp	2026-12-07 22:22:20.000000000 +0000
++++ b/host/fdx_menu.cpp	2026-12-17 01:23:28.879716309 +0000
+@@ -19,6 +19,15 @@
+ 
+ extern std::atomic<bool> g_pauseReady;
+ 
++// libntr's games (Platinum, HeartGold, SoulSilver), when played in this program's process (an iPhone's, an
++// Android's): g_fdxNtr says the menu is theirs; their OpenGL calls found as theirs are (their SDL_GL_GetProcAddress:
++// ANGLE's when they draw through it); their RESET GAME their own.
++extern "C" {
++int g_fdxNtr = 0;
++void *(*g_fdxGlProc)(const char *) = nullptr;
++void (*g_fdxNtrReset)(void) = nullptr;
++}
++
+ extern "C" void fdx_menu_run(int w, int h, const FdxMenuPlatform* platform)
+ {
+     if (w <= 0 || h <= 0 || !platform || !fdxgl::gl().Load()) return;
+@@ -171,3 +180,46 @@
+     fprintf(stderr, "[fdx-menu] closed\n");
+     saved.Load();
+ }
++
++// FullDex's pause menu over a libntr game (its sim_gui.cpp, FULLDEX_PAUSE): the game paused and its last frame in
++// the window's framebuffer (w x h); returns once the menu is closed. FullDex's run (the ROM, the save, the
++// settings) from what the app handed the game (FULLDEX_ROM, FULLDEX_SAVE; the settings beside the save).
++extern "C" __attribute__((used, visibility("default"))) int fdx_ntr_pause(int w, int h, const FdxMenuPlatform* p,
++                                                                           void* (*glProc)(const char*))
++{
++    static bool started = false;
++    g_fdxNtr = 1;
++    if (glProc && glProc != g_fdxGlProc)
++    {
++        g_fdxGlProc = glProc;
++        fdxgl::gl() = fdxgl::Api(); // (found again through the game's own)
++    }
++    g_fdxNtrReset = nullptr;
++    if (!started)
++    {
++        started = true;
++        FdxSet().Read();
++        const char* rom = getenv("FULLDEX_ROM");
++        const char* save = getenv("FULLDEX_SAVE");
++        FdxPauseInit(rom ? rom : "", save ? save : "", FdxSet().path);
++        g_pauseReady = true;
++    }
++    static void (*reset)(void*) = nullptr;
++    static void* resetUser = nullptr;
++    reset = p ? p->reset : nullptr;
++    resetUser = p ? p->user : nullptr;
++    g_fdxNtrReset = [] { if (reset) reset(resetUser); };
++    fdx_menu_run(w, h, p);
++    return 1;
++}
++
++// What FullDex's settings say now, for the libntr game after its menu: "fps60", "wide", "fast_lock" (-1: not known).
++extern "C" __attribute__((used, visibility("default"))) int fdx_ntr_setting(const char* name)
++{
++    const FdxSettings& s = FdxSet();
++    if (!name) return -1;
++    if (!strcmp(name, "fps60")) return s.fps60 ? 1 : 0;
++    if (!strcmp(name, "wide")) return s.wide ? 1 : 0;
++    if (!strcmp(name, "fast_lock")) return s.fastLock ? 1 : 0;
++    return -1;
++}
+diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
+--- a/host/fdx_native.cpp	2026-12-08 13:08:46.000000000 +0000
++++ b/host/fdx_native.cpp	2026-12-17 01:23:28.880903899 +0000
+@@ -201,5 +201,9 @@
+     }
+ }
+ #else
+-void FdxGameReset() {}
++extern "C" void (*g_fdxNtrReset)(void);
++void FdxGameReset()
++{
++    if (g_fdxNtrReset) g_fdxNtrReset(); // (a libntr game's: fdx_menu.cpp)
++}
+ #endif
+diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
+--- a/host/fdx_pause/fdx_pause.cpp	2026-12-16 23:26:12.752545422 +0000
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 01:23:28.882654669 +0000
+@@ -79,12 +79,16 @@
+ #include "fdx_pause_env.h"
+ 
+ #include "fdx_pause.h"
++#if defined(__APPLE__)
++#include <TargetConditionals.h>
++#endif
+ #ifndef SSR_RA_VERSION
+ #define SSR_RA_VERSION FULLDEX_VERSION
+ #endif
+ 
+ // The menu's calls, each run inside FullDex's code (its statics) by FdxPause's command.
+ static FdxPauseIo* io = nullptr;
++extern "C" int g_fdxNtr; // (fdx_menu.cpp: the menu is a libntr game's, Platinum, HeartGold or SoulSilver)
+ static bool g_ready = false;
+ 
+ // Main RAM as one block, for what FullDex reads straight from melonDS's (nds->MainRAM): copied from
+@@ -144,15 +148,28 @@
+             M_ZOOM, M_ZOOM_TEXT, M_LAYOUT,
+             M_LARGE, M_FULLSCREEN, M_LIVE_GLASS, M_CONTROLS, M_SHORTCUTS, M_WIDELINES, M_AUTODETAIL, M_WIDEGPU,
+             M_GPU3D, M_EMULATION, M_FFLOWRES, M_SECOND_SCREEN, M_TOUCHLAYOUT, M_DIAGNOSTICS };
++        // (a libntr game's: no states, cheats, companion or achievements yet; its widescreen from the next start)
++        static const int offNtr[] = { M_HUB_SAVE, M_HUB_LOAD, M_SAVESTATE, M_LOADSTATE, M_CHEATS, M_HUB_CHEATS,
++            M_COMPANION, M_CDEX, M_RA };
+         auto grey = [&]() {
+             for (size_t i = 0; i < menuIds.size() && i < menu.items.size(); i++)
++            {
+                 for (int id : off)
+                     if (menuIds[i] == id) menu.items[i].disabled = true;
++                if (g_fdxNtr)
++                    for (int id : offNtr)
++                        if (menuIds[i] == id) menu.items[i].disabled = true;
++            }
+         };
+         if (cmd == FDX_PAUSE_STEP || cmd == FDX_PAUSE_DRAW) grey();
+     }
+     if (cmd == FDX_PAUSE_OPEN)
+     {
++#if defined(__ANDROID__) || (defined(__APPLE__) && defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
++        // (a phone's: a finger's hints first, as its on-screen buttons opened the menu)
++        static bool firstOpen = true;
++        if (firstOpen) { firstOpen = false; touchPadUsed = touchPad.visible = true; }
++#endif
+         // As FullDex's toggleMenu: the menu open on its tiles, over the game blurred.
+         // (FULLDEX_PERF_LOG: its parts' times)
+         static const bool perfOpen = getenv("FULLDEX_PERF_LOG") != nullptr;
+@@ -199,6 +216,9 @@
+     if (cmd == FDX_PAUSE_STEP)
+     {
+         Achievements::Pump(true);
++        // (the hints as the last input was: a finger's, or the keys' and controller's)
++        if (io->tap) touchPadUsed = touchPad.visible = true;
++        else if (nav.up || nav.down || nav.left || nav.right || nav.accept || nav.back) touchPadUsed = false;
+         if (io->tap)
+         {
+             if (getenv("FDX_PAUSE_DEBUG"))
+@@ -552,7 +572,7 @@
+     }
+     // RetroAchievements (main.cpp): the game found from the ROM itself, its memory the native game's.
+     const std::string romFingerprint = Achievements::Available() ? Achievements::Fingerprint(rom) : std::string();
+-    if (Achievements::Available())
++    if (Achievements::Available() && !g_fdxNtr)
+     {
+         const size_t cs = opt.config.find_last_of("/\\");
+         Achievements::SetBadgeFolder((cs == std::string::npos ? std::string(".") : opt.config.substr(0, cs)) + "/ra-badges");
+@@ -577,7 +597,7 @@
+         autoStatePath = AutoState::Path(quickState, CRC32(probe.data(), (int)probe.size()), rom.size());
+     }
+     // RESUME ON START: the automatic state put back at the game's first safe point
+-    if (cfg.autoResume && AutoState::Present(autoStatePath))
++    if (cfg.autoResume && !g_fdxNtr && AutoState::Present(autoStatePath))
+     {
+         uint32_t f = 0;
+         if (ReadSnapshot(*nds, autoStatePath, &f, nullptr)) autoStateNote = "AUTO STATE RESUMED - IN-GAME SAVE KEPT";
+@@ -600,7 +620,7 @@
+         companionProfile.gen5Battle = black.gen5Battle;
+     }
+     companionMetadata.Load(rom, gameCode, companionProfile);
+-    if (companionMetadata.unreadable) companionProfile.supported = false;
++    if (companionMetadata.unreadable || g_fdxNtr) companionProfile.supported = false; // (a libntr game's memory: not read yet)
+     rom.clear();
+     rom.shrink_to_fit();
+     fprintf(stderr, "[fdx-pause] %s: companion %s\n", gameCode.c_str(), companionProfile.supported ? "on" : "off");
+diff -ruN a/host/sdl.c b/host/sdl.c
+--- a/host/sdl.c	2026-12-16 23:26:12.756499207 +0000
++++ b/host/sdl.c	2026-12-17 01:23:28.880167074 +0000
+@@ -1399,8 +1399,10 @@
+ }
+ 
+ /* FullDex's view's OpenGL (host/fdx_view.h) */
++extern void *(*g_fdxGlProc)(const char *);
+ void *fdx_gl_proc(const char *name)
+ {
++    if (g_fdxGlProc != NULL) return g_fdxGlProc(name); /* (a libntr game's menu: its own OpenGL, fdx_menu.cpp) */
+     return (void *)SDL_GL_GetProcAddress(name);
+ }
+ #endif

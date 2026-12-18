@@ -9,6 +9,12 @@
 // frame, for headless runs with SDL_VIDEODRIVER=offscreen; with GBAW_TEST_REALTIME set, at the
 // game's real pace on the graphics card, reporting how steadily the frames came), --data DIR
 // (the folder for roms, saves and settings).
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+bool IosHardwareKeyboard(); // (frontend/ios_orient.mm, in the same program)
+#endif
+#endif
 #include <sys/stat.h>
 #include <cerrno>
 #include <ctime>
@@ -5335,7 +5341,9 @@ struct App
             // (SEARCH: the keyboard page, on its first key; a keyboard's own keys type there too. Not
             // Android's own keyboard, which would cover it.)
             dexTyping = true;
-#if !defined(__ANDROID__)
+#if defined(SSR_IOS)
+            if (IosHardwareKeyboard()) SDL_StartTextInput(); // (an iPhone's: only with a keyboard; iOS's own would cover it)
+#elif !defined(__ANDROID__)
             SDL_StartTextInput();
 #endif
             pausePage = P_DEXKEYS;

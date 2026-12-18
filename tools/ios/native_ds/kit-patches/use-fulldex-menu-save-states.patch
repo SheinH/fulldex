@@ -1,0 +1,110 @@
+diff -ruN a/exports.txt b/exports.txt
+--- a/exports.txt	2026-12-17 01:23:28.882105384 +0000
++++ b/exports.txt	2026-12-17 09:58:38.152104018 +0000
+@@ -9,3 +9,4 @@
+ _fdx_ntr_pause
+ _fdx_ntr_setting
+ _fdx_fast_lock
++_fdx_ntr_states
+diff -ruN a/host/fdx_menu.cpp b/host/fdx_menu.cpp
+--- a/host/fdx_menu.cpp	2026-12-17 01:23:28.879716309 +0000
++++ b/host/fdx_menu.cpp	2026-12-17 09:58:38.149970908 +0000
+@@ -26,6 +26,9 @@
+ int g_fdxNtr = 0;
+ void *(*g_fdxGlProc)(const char *) = nullptr;
+ void (*g_fdxNtrReset)(void) = nullptr;
++// (their save states: their kit's, handed over by fdx_ntr_states)
++int (*g_fdxNtrCopy)(unsigned char **, size_t *) = nullptr;
++int (*g_fdxNtrPut)(const unsigned char *, size_t) = nullptr;
+ }
+ 
+ extern "C" void fdx_menu_run(int w, int h, const FdxMenuPlatform* platform)
+@@ -223,3 +226,11 @@
+     if (!strcmp(name, "fast_lock")) return s.fastLock ? 1 : 0;
+     return -1;
+ }
++
++// A libntr game's save states (its kit's fdx_ntr_state.c: the game as bytes, and the game put back from them), handed
++// over before its menu opens: SAVE STATE, LOAD STATE and the slots are then theirs (fdx_native.cpp).
++extern "C" __attribute__((used, visibility("default"))) void fdx_ntr_states(void* copy, void* put)
++{
++    g_fdxNtrCopy = (int (*)(unsigned char**, size_t*))copy;
++    g_fdxNtrPut = (int (*)(const unsigned char*, size_t))put;
++}
+diff -ruN a/host/fdx_native.cpp b/host/fdx_native.cpp
+--- a/host/fdx_native.cpp	2026-12-17 01:23:28.880903899 +0000
++++ b/host/fdx_native.cpp	2026-12-17 09:58:38.151052687 +0000
+@@ -110,6 +110,11 @@
+ // ---- States (SAVE / LOAD): host/fdx_state.c ------------------------------------------------------
+ extern "C" int fdx_state_copy(unsigned char** out, size_t* len);
+ extern "C" int fdx_state_put(const unsigned char* in, size_t len);
++// (a libntr game's states are its kit's: fdx_menu.cpp's fdx_ntr_states)
++extern "C" int (*g_fdxNtrCopy)(unsigned char**, size_t*);
++extern "C" int (*g_fdxNtrPut)(const unsigned char*, size_t);
++static int StateCopy(unsigned char** out, size_t* len) { return g_fdxNtrCopy ? g_fdxNtrCopy(out, len) : fdx_state_copy(out, len); }
++static int StatePut(const unsigned char* in, size_t len) { return g_fdxNtrPut ? g_fdxNtrPut(in, len) == 0 : fdx_state_put(in, len); }
+ void FdxGameThreadIs() {}
+ 
+ // The game as it was kept when the menu opened (host/fdx_state.c: the menu opens once it is kept).
+@@ -117,7 +122,7 @@
+ {
+     unsigned char* p = nullptr;
+     size_t n = 0;
+-    if (fdx_state_copy(&p, &n) != 0) { fprintf(stderr, "[fdx] state: none kept\n"); return false; }
++    if (StateCopy(&p, &n) != 0) { fprintf(stderr, "[fdx] state: none kept\n"); return false; }
+     into.assign(p, p + n);
+     free(p);
+     return true;
+@@ -131,7 +136,7 @@
+         s->Error = !Capture(s->data);
+         return !s->Error;
+     }
+-    s->Error = !fdx_state_put(s->data.data(), s->data.size());
++    s->Error = !StatePut(s->data.data(), s->data.size());
+     return !s->Error;
+ }
+ const u8* FdxSaveData(u32* length) { if (length) *length = 0; return nullptr; }
+@@ -164,7 +169,7 @@
+         }
+         fclose(f);
+     }
+-    return !s.empty() && fdx_state_put(s.data(), s.size());
++    return !s.empty() && StatePut(s.data(), s.size());
+ }
+ bool FlushSave(const std::string&) { return true; }
+ 
+diff -ruN a/host/fdx_pause/fdx_pause.cpp b/host/fdx_pause/fdx_pause.cpp
+--- a/host/fdx_pause/fdx_pause.cpp	2026-12-17 01:23:28.882654669 +0000
++++ b/host/fdx_pause/fdx_pause.cpp	2026-12-17 09:58:38.151971657 +0000
+@@ -89,6 +89,7 @@
+ // The menu's calls, each run inside FullDex's code (its statics) by FdxPause's command.
+ static FdxPauseIo* io = nullptr;
+ extern "C" int g_fdxNtr; // (fdx_menu.cpp: the menu is a libntr game's, Platinum, HeartGold or SoulSilver)
++extern "C" int (*g_fdxNtrCopy)(unsigned char**, size_t*); // (fdx_menu.cpp: its states, when its kit has them)
+ static bool g_ready = false;
+ 
+ // Main RAM as one block, for what FullDex reads straight from melonDS's (nds->MainRAM): copied from
+@@ -148,9 +149,10 @@
+             M_ZOOM, M_ZOOM_TEXT, M_LAYOUT,
+             M_LARGE, M_FULLSCREEN, M_LIVE_GLASS, M_CONTROLS, M_SHORTCUTS, M_WIDELINES, M_AUTODETAIL, M_WIDEGPU,
+             M_GPU3D, M_EMULATION, M_FFLOWRES, M_SECOND_SCREEN, M_TOUCHLAYOUT, M_DIAGNOSTICS };
+-        // (a libntr game's: no states, cheats, companion or achievements yet; its widescreen from the next start)
+-        static const int offNtr[] = { M_HUB_SAVE, M_HUB_LOAD, M_SAVESTATE, M_LOADSTATE, M_CHEATS, M_HUB_CHEATS,
+-            M_COMPANION, M_CDEX, M_RA };
++        // (a libntr game's: no cheats, companion or achievements yet, states where its kit has them; its widescreen
++        // from the next start)
++        static const int offNtr[] = { M_CHEATS, M_HUB_CHEATS, M_COMPANION, M_CDEX, M_RA };
++        static const int offNtrStates[] = { M_HUB_SAVE, M_HUB_LOAD, M_SAVESTATE, M_LOADSTATE };
+         auto grey = [&]() {
+             for (size_t i = 0; i < menuIds.size() && i < menu.items.size(); i++)
+             {
+@@ -159,6 +161,9 @@
+                 if (g_fdxNtr)
+                     for (int id : offNtr)
+                         if (menuIds[i] == id) menu.items[i].disabled = true;
++                if (g_fdxNtr && !g_fdxNtrCopy)
++                    for (int id : offNtrStates)
++                        if (menuIds[i] == id) menu.items[i].disabled = true;
+             }
+         };
+         if (cmd == FDX_PAUSE_STEP || cmd == FDX_PAUSE_DRAW) grey();
