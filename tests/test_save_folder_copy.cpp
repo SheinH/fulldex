@@ -6,6 +6,8 @@
 #ifndef _WIN32
 #include <unistd.h>
 #endif
+// (CopySavesTo copies each file with folders.h's FolderSet::CopyPlain: here as the plain copy it starts with.)
+namespace FolderSet { inline bool CopyPlain(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& ec) { std::filesystem::copy_file(from, to, ec); return !ec; } }
 #include "copy_function.h"
 namespace fs=std::filesystem;
 static void put(const fs::path& p,const char* data){std::ofstream(p)<<data;}
