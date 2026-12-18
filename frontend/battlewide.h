@@ -251,15 +251,18 @@ public:
         C.lineBlend = C.lineBlendCopy;
         C.pal = C.palCopy;
         C.oam = C.oamCopy;
-        if (C.world.pixels && C.world.w > 0 && C.world.h > 0)
+        if (C.world.pixels && !C.world.placed && C.world.w > 0 && C.world.h > 0 &&
+            (C.dispcnt & 0x108) == 0x108 && (C.shown & 1))
         {
             C.worldCopy.assign(C.world.pixels, C.world.pixels + (size_t)C.world.w * C.world.h);
             C.world.pixels = C.worldCopy.data();
         }
-        // VRAM: the 16 KB pages of the backgrounds' maps and tiles, and the sprites' VRAM.
+        else
+            C.world.pixels = nullptr;
+        // VRAM: the 16 KB pages of the backgrounds' maps and tiles, and only the OBJ VRAM pages
+        // referenced by visible non-front sprites decoded in Render.
         const u32 bgSize = unitNum == 0 ? 512 * 1024 : 128 * 1024, objSize = unitNum == 0 ? 256 * 1024 : 128 * 1024;
         C.bgVram.resize(bgSize);
-        C.objVram.resize(objSize);
         bool page[32] = {};
         for (int i = 0; i < nLayers; i++)
         {
@@ -273,10 +276,59 @@ public:
         for (u32 p = 0; p < bgSize >> 14; p++)
             if (page[p]) CopyPage(&C.bgVram[p << 14], unitNum == 0 ? nds.GPU.VRAMPtr_ABG[p] : nds.GPU.VRAMPtr_BBG[p],
                 [&](u32 a) { return unitNum == 0 ? nds.GPU.ReadVRAM_ABG<u32>(a) : nds.GPU.ReadVRAM_BBG<u32>(a); }, p << 14);
-        const u32 objBase = unitNum == 0 ? 0x06400000 : 0x06600000;
-        for (u32 p = 0; p < objSize >> 14; p++)
-            CopyPage(&C.objVram[p << 14], unitNum == 0 ? nds.GPU.VRAMPtr_AOBJ[p] : nds.GPU.VRAMPtr_BOBJ[p],
-                [&](u32 a) { return nds.GPU.ReadVRAM_OBJ<u32>(objBase + a); }, p << 14);
+        if (C.shown & 0x10)
+        {
+            static const uint8_t sizes[4][4][2] = {
+                { { 8, 8 }, { 16, 16 }, { 32, 32 }, { 64, 64 } },
+                { { 16, 8 }, { 32, 8 }, { 32, 16 }, { 64, 32 } },
+                { { 8, 16 }, { 8, 32 }, { 16, 32 }, { 32, 64 } },
+                { { 8, 8 }, { 8, 8 }, { 8, 8 }, { 8, 8 } } };
+            const u16* oam = (const u16*)C.oam;
+            const u32 objMask = objSize - 1;
+            bool objPage[16] = {};
+            bool anyObjPage = false;
+            auto markObj = [&](u32 from, u32 len) {
+                for (u32 a = from & ~0x3FFFu; a < from + len; a += 0x4000)
+                {
+                    objPage[(a & objMask) >> 14] = true;
+                    anyObjPage = true;
+                }
+            };
+            for (int o = 0; o < 128; o++)
+            {
+                const u16 a0 = oam[o * 4], a1 = oam[o * 4 + 1], a2 = oam[o * 4 + 2];
+                if ((a0 & 0x300) == 0x200 || (a0 >> 14) == 3) continue;     // hidden
+                if (a0 & 0x100) continue;                                   // affine (not decoded in Render)
+                const int objPrio = (a2 >> 10) & 3;
+                if (objPrio == 0) continue;                                 // front (HP box, not decoded in Render)
+                const int mode = (a0 >> 10) & 3;
+                const bool c256 = (a0 & 0x2000) != 0;
+                if (mode == 2 || mode == 3 || (c256 && (C.dispcnt & (1u << 31)))) continue;
+                const int sw = sizes[a0 >> 14][a1 >> 14][0], sh = sizes[a0 >> 14][a1 >> 14][1];
+                int oy = a0 & 0xFF;
+                if (oy + sh > 256) oy -= 256;
+                if (oy + sh <= 0 || oy >= 192) continue;
+                const u32 tile = a2 & 0x3FF;
+                const u32 tilesX = (u32)(sw >> 3), tilesY = (u32)(sh >> 3);
+                const u32 tileBytes = c256 ? 64u : 32u;
+                if (C.dispcnt & 0x10)
+                    markObj(tile * (32u << ((C.dispcnt >> 20) & 3)), tilesX * tilesY * tileBytes);
+                else
+                {
+                    const u32 base = (tile & (c256 ? 0x3FEu : 0x3FFu)) * 32u;
+                    for (u32 ty = 0; ty < tilesY; ty++)
+                        markObj(base + ty * 1024u, tilesX * tileBytes);
+                }
+            }
+            if (anyObjPage)
+            {
+                C.objVram.resize(objSize);
+                const u32 objBase = unitNum == 0 ? 0x06400000 : 0x06600000;
+                for (u32 p = 0; p < objSize >> 14; p++)
+                    if (objPage[p]) CopyPage(&C.objVram[p << 14], unitNum == 0 ? nds.GPU.VRAMPtr_AOBJ[p] : nds.GPU.VRAMPtr_BOBJ[p],
+                        [&](u32 a) { return nds.GPU.ReadVRAM_OBJ<u32>(objBase + a); }, p << 14);
+            }
+        }
         return true;
     }
 
@@ -678,22 +730,36 @@ public:
                 Stack.pop_back();
                 moved[side]++;
                 const int x = p & 255, y = p >> 8;
+                // Expand 4-neighbors first. An interior pixel whose four 4-neighbors all belong
+                // to this component cannot bridge a gap that a boundary pixel on the same 4-path
+                // will not already reach with the 7x7 stencil.
+                if (x > 0 && !Label[p - 1] && hpPixel(p - 1)) { Label[p - 1] = side; Stack.push_back(p - 1); }
+                if (x < 255 && !Label[p + 1] && hpPixel(p + 1)) { Label[p + 1] = side; Stack.push_back(p + 1); }
+                if (y > 0 && !Label[p - 256] && hpPixel(p - 256)) { Label[p - 256] = side; Stack.push_back(p - 256); }
+                if (y < 191 && !Label[p + 256] && hpPixel(p + 256)) { Label[p + 256] = side; Stack.push_back(p + 256); }
+                const bool interior = x > 0 && x < 255 && y > 0 && y < 191 &&
+                    Label[p - 1] == side && Label[p + 1] == side && Label[p - 256] == side && Label[p + 256] == side;
+                if (interior) continue;
                 // Neighbours across corners too: the slanted edges of the boxes are lines of
                 // single pixels. And across gaps of up to 3 pixels: a trainer battle's party
                 // Poke Balls stand a pixel or two apart, and apart from their bar's line, which
                 // alone touches the screen's edge; the balls were left in the background between
                 // the two sides and stretched with it (#159).
-                for (int dy = -3; dy <= 3; dy++)
-                    for (int dx = -3; dx <= 3; dx++)
+                const int y0s = std::max(0, y - 3), y1s = std::min(191, y + 3);
+                const int x0s = std::max(0, x - 3), x1s = std::min(255, x + 3);
+                for (int ny = y0s; ny <= y1s; ny++)
+                {
+                    const int rowOff = ny * 256;
+                    for (int nx = x0s; nx <= x1s; nx++)
                     {
-                        if (x + dx < 0 || x + dx > 255 || y + dy < 0 || y + dy > 191) continue;
-                        const int q = p + dy * 256 + dx;
+                        const int q = rowOff + nx;
                         if (!Label[q] && hpPixel(q))
                         {
                             Label[q] = side;
                             Stack.push_back(q);
                         }
                     }
+                }
             }
         }
         // Windows by an edge of the screen (an Ability's banner at the left, the stats after a
@@ -725,10 +791,12 @@ public:
                 const int side = bx0[b] <= 3 && bx1[b] < 252 ? 1 : bx1[b] >= 252 && bx0[b] > 3 ? 2 : 0;
                 if (!side) continue;
                 Stack.clear();
+                const uint8_t tag = (uint8_t)(b + 1);
                 for (int i = 0; i < 256 * 192; i++)
                     if (!Label[i] && LayerClass(top.flags[i]) == (1 << b))
                     {
                         Label[i] = side;
+                        WinPx[i] = tag;
                         Stack.push_back(i);
                     }
                 auto joins = [&](int q) {
@@ -740,7 +808,6 @@ public:
                     const int p = Stack.back();
                     Stack.pop_back();
                     movedWin[side]++;
-                    WinPx[p] = 1;
                     const int x = p & 255, y = p >> 8;
                     if (LayerClass(top.flags[p]) == (1 << b))
                     {
@@ -748,18 +815,30 @@ public:
                         else winR = std::max(winR, x);
                     }
                     if (BackPrio[outIndex(x, y)] < 4) { Back[outIndex(x, y)] = 0; BackPrio[outIndex(x, y)] = 4; }
+                    if (x > 0 && !Label[p - 1] && joins(p - 1)) { Label[p - 1] = side; WinPx[p - 1] = tag; Stack.push_back(p - 1); }
+                    if (x < 255 && !Label[p + 1] && joins(p + 1)) { Label[p + 1] = side; WinPx[p + 1] = tag; Stack.push_back(p + 1); }
+                    if (y > 0 && !Label[p - 256] && joins(p - 256)) { Label[p - 256] = side; WinPx[p - 256] = tag; Stack.push_back(p - 256); }
+                    if (y < 191 && !Label[p + 256] && joins(p + 256)) { Label[p + 256] = side; WinPx[p + 256] = tag; Stack.push_back(p + 256); }
+                    const bool interior = x > 0 && x < 255 && y > 0 && y < 191 &&
+                        WinPx[p - 1] == tag && WinPx[p + 1] == tag && WinPx[p - 256] == tag && WinPx[p + 256] == tag;
+                    if (interior) continue;
                     // (Across 6 rows: the name stands 4 rows above the stats.)
-                    for (int dy = -6; dy <= 6; dy++)
-                        for (int dx = -3; dx <= 3; dx++)
+                    const int y0s = std::max(0, y - 6), y1s = std::min(191, y + 6);
+                    const int x0s = std::max(0, x - 3), x1s = std::min(255, x + 3);
+                    for (int ny = y0s; ny <= y1s; ny++)
+                    {
+                        const int rowOff = ny * 256;
+                        for (int nx = x0s; nx <= x1s; nx++)
                         {
-                            if (x + dx < 0 || x + dx > 255 || y + dy < 0 || y + dy > 191) continue;
-                            const int q = p + dy * 256 + dx;
+                            const int q = rowOff + nx;
                             if (!Label[q] && joins(q))
                             {
                                 Label[q] = side;
+                                WinPx[q] = tag;
                                 Stack.push_back(q);
                             }
                         }
+                    }
                 }
             }
         }
@@ -913,114 +992,132 @@ public:
                 return C.objPrio[i] == 3 && LayerClass(top.flags[i]) == LAYER_OBJ;
             };
             // (The pieces that are neither Pokémon's, each with its middle: see below.)
-            std::vector<int> parts;
-            std::vector<std::pair<int, int>> partEnds;
+            Parts.clear();
+            PartEnds.clear();
             Comp.assign((size_t)w * 192, 0);
-            for (size_t start = 0; start < Fg.size(); start++)
+            for (int sy0 = 0; sy0 < 192; sy0++)
             {
-                if (!Fg[start] || Comp[start] || Ui[start]) continue;
-                Stack.clear();
-                Members.clear();
-                Comp[start] = 1;
-                Stack.push_back((int)start);
-                int x0 = w, x1 = -1, y0 = 192, y1 = -1;
-                bool atEnemy = false, atPlayer = false;
-                while (!Stack.empty())
+                const int rowBase = sy0 * w;
+                for (int sx0 = 0; sx0 < w; sx0++)
                 {
-                    const int p = Stack.back();
-                    Stack.pop_back();
-                    Members.push_back(p);
-                    const int x = p % w, y = p / w;
-                    const int sx = x - extend;
-                    if (std::abs(sx - EnemyX) <= 10)
-                        atEnemy |= std::abs(y - EnemyY) <= 10 || (y < EnemyBottom && platformAt(sx, y));
-                    if (std::abs(sx - PlayerX) <= 10)
-                        atPlayer |= std::abs(y - PlayerY) <= 10 || (y >= EnemyBottom && platformAt(sx, y));
-                    x0 = std::min(x0, x); x1 = std::max(x1, x);
-                    y0 = std::min(y0, y); y1 = std::max(y1, y);
-                    for (int dy = -1; dy <= 1; dy++)
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy > 191) continue;
-                            const int q = p + dy * w + dx;
-                            if (Fg[q] && !Comp[q] && !Ui[q])
-                            {
-                                Comp[q] = 1;
-                                Stack.push_back(q);
-                            }
-                        }
-                }
-                // The wild Pokémon moves out as one piece, and so does a small effect on it.
-                // A move running from one Pokémon to the other is kept and drawn below, long
-                // enough to still reach: shifting only its far half left a hole, and filling
-                // that hole smeared two colours across the stream.
-                if (x0 == 0 && x1 == w - 1)
-                {
-                    // (A full-width translucent 3D wave, such as Dark Pulse, touches the opaque
-                    // wild Pokémon and merges them into one full-width blob. Extract the opaque
-                    // Pokémon component near (EnemyX, EnemyY) so it stays on its platform instead
-                    // of snapping back to the unshifted position for the duration of the wave.)
-                    if (atEnemy)
+                    const int start = rowBase + sx0;
+                    if (!Fg[start] || Comp[start] || Ui[start]) continue;
+                    Stack.clear();
+                    Members.clear();
+                    Comp[start] = 1;
+                    Stack.push_back((sy0 << 16) | sx0);
+                    int x0 = w, x1 = -1, y0 = 192, y1 = -1;
+                    bool atEnemy = false, atPlayer = false;
+                    while (!Stack.empty())
                     {
-                        OpaqueComp.assign((size_t)w * 192, 0);
-                        std::vector<int> oMembers;
-                        Stack.clear();
-                        for (int p : Members)
+                        const int packed = Stack.back();
+                        Stack.pop_back();
+                        Members.push_back(packed);
+                        const int x = packed & 0xFFFF, y = packed >> 16;
+                        const int sx = x - extend;
+                        if (std::abs(sx - EnemyX) <= 10)
+                            atEnemy |= std::abs(y - EnemyY) <= 10 || (y < EnemyBottom && platformAt(sx, y));
+                        if (std::abs(sx - PlayerX) <= 10)
+                            atPlayer |= std::abs(y - PlayerY) <= 10 || (y >= EnemyBottom && platformAt(sx, y));
+                        x0 = std::min(x0, x); x1 = std::max(x1, x);
+                        y0 = std::min(y0, y); y1 = std::max(y1, y);
+                        const int ny0 = y > 0 ? y - 1 : 0, ny1 = y < 191 ? y + 1 : 191;
+                        const int nx0 = x > 0 ? x - 1 : 0, nx1 = x < w - 1 ? x + 1 : w - 1;
+                        for (int ny = ny0; ny <= ny1; ny++)
                         {
-                            if (!OpaqueFg[p] || OpaqueComp[p]) continue;
-                            const int px = p % w - extend, py = p / w;
-                            if (std::abs(px - EnemyX) <= 14 && std::abs(py - EnemyY) <= 14)
+                            const int qRow = ny * w;
+                            for (int nx = nx0; nx <= nx1; nx++)
                             {
-                                OpaqueComp[p] = 1;
-                                Stack.push_back(p);
+                                const int q = qRow + nx;
+                                if (Fg[q] && !Comp[q] && !Ui[q])
+                                {
+                                    Comp[q] = 1;
+                                    Stack.push_back((ny << 16) | nx);
+                                }
                             }
                         }
-                        int ox0 = w, ox1 = -1;
-                        bool oPlayer = false;
-                        while (!Stack.empty())
+                    }
+                    // The wild Pokémon moves out as one piece, and so does a small effect on it.
+                    // A move running from one Pokémon to the other is kept and drawn below, long
+                    // enough to still reach: shifting only its far half left a hole, and filling
+                    // that hole smeared two colours across the stream.
+                    if (x0 == 0 && x1 == w - 1)
+                    {
+                        // (A full-width translucent 3D wave, such as Dark Pulse, touches the opaque
+                        // wild Pokémon and merges them into one full-width blob. Extract the opaque
+                        // Pokémon component near (EnemyX, EnemyY) so it stays on its platform instead
+                        // of snapping back to the unshifted position for the duration of the wave.)
+                        if (atEnemy)
                         {
-                            const int p = Stack.back();
-                            Stack.pop_back();
-                            oMembers.push_back(p);
-                            const int x = p % w, y = p / w;
-                            ox0 = std::min(ox0, x); ox1 = std::max(ox1, x);
-                            oPlayer |= std::abs(x - extend - PlayerX) <= 10 && std::abs(y - PlayerY) <= 10;
-                            for (int dy = -1; dy <= 1; dy++)
-                                for (int dx = -1; dx <= 1; dx++)
+                            OpaqueComp.assign((size_t)w * 192, 0);
+                            OMembers.clear();
+                            Stack.clear();
+                            for (int pk : Members)
+                            {
+                                const int x = pk & 0xFFFF, y = pk >> 16;
+                                const int p = y * w + x;
+                                if (!OpaqueFg[p] || OpaqueComp[p]) continue;
+                                if (std::abs(x - extend - EnemyX) <= 14 && std::abs(y - EnemyY) <= 14)
                                 {
-                                    if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy > 191) continue;
-                                    const int q = p + dy * w + dx;
-                                    if (OpaqueFg[q] && !OpaqueComp[q] && !Ui[q])
+                                    OpaqueComp[p] = 1;
+                                    Stack.push_back(pk);
+                                }
+                            }
+                            int ox0 = w, ox1 = -1;
+                            bool oPlayer = false;
+                            while (!Stack.empty())
+                            {
+                                const int pk = Stack.back();
+                                Stack.pop_back();
+                                const int x = pk & 0xFFFF, y = pk >> 16;
+                                OMembers.push_back(y * w + x);
+                                ox0 = std::min(ox0, x); ox1 = std::max(ox1, x);
+                                oPlayer |= std::abs(x - extend - PlayerX) <= 10 && std::abs(y - PlayerY) <= 10;
+                                const int ny0 = y > 0 ? y - 1 : 0, ny1 = y < 191 ? y + 1 : 191;
+                                const int nx0 = x > 0 ? x - 1 : 0, nx1 = x < w - 1 ? x + 1 : w - 1;
+                                for (int ny = ny0; ny <= ny1; ny++)
+                                {
+                                    const int qRow = ny * w;
+                                    for (int nx = nx0; nx <= nx1; nx++)
                                     {
-                                        OpaqueComp[q] = 1;
-                                        Stack.push_back(q);
+                                        const int q = qRow + nx;
+                                        if (OpaqueFg[q] && !OpaqueComp[q] && !Ui[q])
+                                        {
+                                            OpaqueComp[q] = 1;
+                                            Stack.push_back((ny << 16) | nx);
+                                        }
                                     }
                                 }
+                            }
+                            if (!OMembers.empty() && !oPlayer && (ox0 > 0 || ox1 < w - 1))
+                                for (int p : OMembers) Move[p] = 1;
                         }
-                        if (!oMembers.empty() && !oPlayer && (ox0 > 0 || ox1 < w - 1))
-                            for (int p : oMembers) Move[p] = 1;
+                        continue;
                     }
-                    continue;
-                }
-                const int x0s = x0 - extend, x1s = x1 - extend;
-                const int cx = (x0 + x1) / 2 - extend, cy = (y0 + y1) / 2;
-                const int bw = x1 - x0, bh = y1 - y0;
-                auto nearEnemy = [&](int x, int y, int r) {
-                    const int dx = x - EnemyX, dy = y - EnemyY;
-                    return dx * dx + dy * dy <= r * r;
-                };
-                const bool spans = x0s < EnemyGapLeft && x1s > EnemyGapRight;
-                // The whole stream, including where it covers the wild Pokémon. Moving that
-                // end across on its own cut Flamethrower in a straight line through the middle.
-                if (atEnemy && spans)
-                    for (int p : Members) Bridge[p] = 1;
-                else if (atEnemy || (!atPlayer && bw <= 72 && bh <= 72 && nearEnemy(cx, cy, 36)))
-                    for (int p : Members) Move[p] = 1;
-                else if (!atPlayer)
-                {
-                    for (int p : Members) Bridge[p] = 1;
-                    parts.insert(parts.end(), Members.begin(), Members.end());
-                    partEnds.push_back({ (int)parts.size(), cx });
+                    const int x0s = x0 - extend, x1s = x1 - extend;
+                    const int cx = (x0 + x1) / 2 - extend, cy = (y0 + y1) / 2;
+                    const int bw = x1 - x0, bh = y1 - y0;
+                    auto nearEnemy = [&](int x, int y, int r) {
+                        const int dx = x - EnemyX, dy = y - EnemyY;
+                        return dx * dx + dy * dy <= r * r;
+                    };
+                    const bool spans = x0s < EnemyGapLeft && x1s > EnemyGapRight;
+                    // The whole stream, including where it covers the wild Pokémon. Moving that
+                    // end across on its own cut Flamethrower in a straight line through the middle.
+                    if (atEnemy && spans)
+                        for (int pk : Members) Bridge[(pk >> 16) * w + (pk & 0xFFFF)] = 1;
+                    else if (atEnemy || (!atPlayer && bw <= 72 && bh <= 72 && nearEnemy(cx, cy, 36)))
+                        for (int pk : Members) Move[(pk >> 16) * w + (pk & 0xFFFF)] = 1;
+                    else if (!atPlayer)
+                    {
+                        for (int pk : Members)
+                        {
+                            const int p = (pk >> 16) * w + (pk & 0xFFFF);
+                            Bridge[p] = 1;
+                            Parts.push_back(p);
+                        }
+                        PartEnds.push_back({ (int)Parts.size(), cx });
+                    }
                 }
             }
             // One span for the whole stream. Lengthening each row by its own width put a
@@ -1055,13 +1152,13 @@ public:
                 // shown in the middle of the screen while the game asks for a nickname, was cut
                 // in two there, its right half moved out.
                 int first = 0;
-                for (const auto& end : partEnds)
+                for (const auto& end : PartEnds)
                 {
                     const bool moves = end.second >= (128 + EnemyX) / 2;
                     for (int k = first; k < end.first; k++)
                     {
-                        Bridge[parts[k]] = 0;
-                        if (moves) Move[parts[k]] = 1;
+                        Bridge[Parts[k]] = 0;
+                        if (moves) Move[Parts[k]] = 1;
                     }
                     first = end.first;
                 }
@@ -1282,7 +1379,8 @@ private:
     std::vector<uint8_t> Fg, OpaqueFg, OpaqueComp, Move, Bridge, Comp, Ui;
     std::vector<uint32_t> ScalePx;
     std::vector<uint8_t> ScaleOn;
-    std::vector<int> Members;
+    std::vector<int> Members, Parts, OMembers;
+    std::vector<std::pair<int, int>> PartEnds;
     std::vector<uint8_t> Label;
     std::vector<uint8_t> WinPx; // pixels of the windows moved out with the HP boxes (see winL, winR)
     std::vector<uint32_t> Back, Row;

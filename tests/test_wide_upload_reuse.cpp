@@ -1,8 +1,10 @@
 
 #include <SDL.h>
 static bool failNextUpload = false;
+static int totalTextureUploads = 0;
 static int UploadForTest(SDL_Texture* t,const SDL_Rect* rect,const void* pixels,int pitch)
 {
+    ++totalTextureUploads;
     if (failNextUpload) { failNextUpload = false; return -1; }
     return SDL_UpdateTexture(t,rect,pixels,pitch);
 }
@@ -33,5 +35,46 @@ wide.w=320;wide.h=180;check();assert(reuse.WideUploads==11);
 wide.w=640;wide.h=360;wide.pixels=world.data();for(int y=0;y<360;y++)for(int x=0;x<640;x++)world[y*640+x]=(y%5==0||x<8||x>=632)?0:0xFF998877;++wide.serial;check();check();assert(reuse.WideUploads==12);
 // A failed upload is never recorded as valid; the next draw retries it.
 ++wide.serial;failNextUpload=true;reuse.Draw(scene,screens,1280,720,false,&wide);assert(reuse.WideUploads==13);check();assert(reuse.WideUploads==14);check();assert(reuse.WideUploads==14);
+// Weather particles beside the wide view upload a single shared 256x192 texture and match CPU MergedCompose.
+{
+    auto* wa = SDL_CreateRGBSurfaceWithFormat(0, 1024, 576, 32, SDL_PIXELFORMAT_ARGB8888);
+    auto* wr = SDL_CreateSoftwareRenderer(wa);
+    assert(wa && wr);
+    GpuCompositor wComp(wr);
+    std::vector<uint8_t> topFlags(256 * 192, LAYER_3D);
+    for (int y = 20; y < 160; y += 20)
+        for (int x = 10; x < 240; x += 30)
+        {
+            screen[y * 256 + x] = 0xFFFFFFFF;
+            topFlags[y * 256 + x] = LAYER_OBJ;
+        }
+    ScreenImage wScreens[2] = { { screen.data(), topFlags.data() }, { screen.data(), nullptr } };
+    Scene wScene = scene;
+    wScene.weatherObj = true;
+    std::fill(world.begin(), world.end(), 0xFF335522);
+    ++wide.serial;
+    wComp.Draw(wScene, wScreens, 1024, 576, false, &wide);
+    const int before = totalTextureUploads;
+    wComp.Draw(wScene, wScreens, 1024, 576, false, &wide);
+    // Repeated world skipped: only the overWorld top piece (1) + single shared weather texture (1) upload.
+    assert(totalTextureUploads - before == 2);
+    std::vector<uint32_t> cpuOut;
+    MergedCompose(wScene, wScreens, 1024, 576, cpuOut, false, &wide);
+    const auto gpuOut = Capture(wr, 1024, 576);
+    assert(gpuOut == cpuOut);
+    // Confirm weather pixels were drawn on both left and right wings.
+    bool leftHit = false, rightHit = false;
+    for (int y = 0; y < 576; y++)
+    {
+        for (int x = 0; x < 128; x++) if (gpuOut[(size_t)y * 1024 + x] == 0xFFFFFFFF) leftHit = true;
+        for (int x = 896; x < 1024; x++) if (gpuOut[(size_t)y * 1024 + x] == 0xFFFFFFFF) rightHit = true;
+    }
+    assert(leftHit && rightHit);
+    wComp.Reset();
+    SDL_DestroyRenderer(wr);
+    SDL_FreeSurface(wa);
+}
+reuse.Reset();
+fresh.Reset();
 std::cout<<"Repeated worlds skip uploads; changed serial, fill bounds, size, untracked/battle images and fades match uncached pixels.\n";
 SDL_DestroyRenderer(r);SDL_DestroyRenderer(oracle);SDL_FreeSurface(a);SDL_FreeSurface(b);SDL_Quit();return 0;}

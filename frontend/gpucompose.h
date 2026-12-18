@@ -22,6 +22,42 @@ public:
             SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
     }
 
+    // Collect per-piece / upload steady_clock timings only when profiling is enabled.
+    bool Profile = false;
+
+    // Destroy all owned SDL textures while the renderer R is still alive. Call before
+    // SDL_DestroyRenderer / SDL_Quit; ~GpuCompositor does not destroy textures because
+    // SDL_DestroyRenderer frees them itself and callers/tests may destroy R first.
+    void Reset()
+    {
+        auto drop = [](Tex& x) {
+            if (x.t) SDL_DestroyTexture(x.t);
+            x = Tex{};
+        };
+        for (Tex& x : Slots) drop(x);
+        Slots.clear();
+        for (Tex& x : Sharp) drop(x);
+        Sharp.clear();
+        for (Tex& x : Crisp) drop(x);
+        Crisp.clear();
+        CrispAny.clear();
+        CachedPremul.clear();
+        drop(WideTex);
+        drop(LiveTex);
+        for (int i = 0; i < 2; i++)
+        {
+            drop(EdgeTex[i]);
+            drop(EdgeInTex[i]);
+            drop(FillTex[i]);
+            drop(CoverTex[i]);
+            drop(NarrowTex[i]);
+            drop(BackdropWingTex[i]);
+        }
+        drop(WeatherTex);
+        drop(BoxTex);
+        WideFillX0 = WideFillX1 = 0;
+    }
+
     void Draw(const Scene& scene, const ScreenImage screens[2], int outW, int outH, bool smooth, const WideImage* wide)
     {
         uint32_t bg = 0;
@@ -32,10 +68,15 @@ public:
 #if defined(__ANDROID__) && defined(SSR_GPU3D)
         // (SSR_WIDE_ZEROCOPY: the world's picture only in its texture. The piece over the world
         // leaves out its backdrop where the world has something, MergedWideCovers, which reads
-        // the picture: read back first when that piece has any backdrop. The frontend does this
-        // before the frame is drawn, widezc.h; this is in case it did not.)
+        // the picture; liveOver likewise reads the picture on CPU in DrawWide / DrawLiveOver.
+        // Read back first when needed. The frontend does this before the frame is drawn,
+        // widezc.h; this is in case it did not.)
         WideImage zcWide;
-        if (useWide && wide->zcTex && wide->zcStale && !wide->placed && GpuTopHasBackdrop(scene, screens))
+        const bool needLiveOver = wide && wide->liveOver && !wide->held && !wide->placed && !wide->centerOnly &&
+            wide->pixels && wide->w > 0 && wide->h > 0 &&
+            (useWide || (scene.wide && scene.narrow && !scene.items.empty() && scene.items[0].screen >= 0 && v.originX > 0));
+        if (wide && wide->zcTex && wide->zcStale && !wide->placed &&
+            ((useWide && GpuTopHasBackdrop(scene, screens)) || needLiveOver))
         {
             zcWide = *wide;
             zcWide.zcStale = false;
@@ -114,6 +155,8 @@ public:
                     SDL_RenderFillRects(R, Spans.data(), (int)Spans.size());
                 }
             }
+            // Invisible touch-only hitboxes (alpha == 0): border was drawn above if set, skip fill/upload/draw.
+            if (el.alpha == 0) continue;
 
             if (el.screen < 0)
             {
@@ -154,19 +197,19 @@ public:
             // changing): a piece the same as last frame keeps its texture. (Not the piece under
             // the widescreen world, whose holes follow the world's picture.)
             Tex& cached = Slots[slotIndex];
-            const auto tp = std::chrono::steady_clock::now();
-            const uint64_t sig = overWorld ? 0 : Signature(el, src, plain, nearest);
-            SignatureMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tp).count();
+            const auto tp = Profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+            const uint64_t sig = overWorld ? 0 : Signature(el, src, plain, nearest, sharp);
+            if (Profile) SignatureMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tp).count();
             if (!overWorld && cached.hasSig && cached.sig == sig)
             {
                 SDL_SetTextureBlendMode(tex, plain ? SDL_BLENDMODE_NONE : (!nearest && slotIndex < (int)CachedPremul.size() && CachedPremul[slotIndex]) ? Premultiplied : SDL_BLENDMODE_BLEND);
                 DrawPiece(tex, dst, el, sharp ? slotIndex : -1, &sig);
-                if (sharp) DrawCrisp(el, src, dst, slotIndex, keyed);
+                if (sharp) DrawCrisp(el, src, dst, slotIndex, keyed, &sig);
                 continue;
             }
             cached.hasSig = false;
             cached.sig = sig;
-            const auto tu = std::chrono::steady_clock::now();
+            const auto tu = Profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             bool uploaded = false;
             if (plain)
             {
@@ -231,10 +274,10 @@ public:
                 uploaded = SDL_UpdateTexture(tex, nullptr, Buf.data(), el.sw * 4) == 0;
             }
             cached.hasSig = uploaded && !overWorld; // (A failed upload retries next frame.)
-            (overWorld ? UnderWorldMs : UploadMs) += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tu).count();
+            if (Profile) (overWorld ? UnderWorldMs : UploadMs) += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tu).count();
             Uploads++;
             DrawPiece(tex, dst, el, sharp ? slotIndex : -1, cached.hasSig ? &sig : nullptr);
-            if (sharp) DrawCrisp(el, src, dst, slotIndex, keyed);
+            if (sharp) DrawCrisp(el, src, dst, slotIndex, keyed, !overWorld ? &sig : nullptr);
         }
         if (!useWide && scene.edgeFill && !scene.items.empty() && scene.items[0].screen >= 0)
         {
@@ -246,7 +289,7 @@ public:
 private:
     // A texture, and for the pieces' slots what was last uploaded to it (Signature): a piece
     // whose pixels and settings are as last frame's is not uploaded again.
-    struct Tex { SDL_Texture* t = nullptr; int w = 0, h = 0; uint64_t sig = 0; bool hasSig = false; };
+    struct Tex { SDL_Texture* t = nullptr; int w = 0, h = 0; uint64_t sig = 0; bool hasSig = false; uint64_t pieceSig = 0; bool hasPieceSig = false; };
 
     SDL_Texture* Make(Tex& x, int w, int h)
     {
@@ -254,6 +297,7 @@ private:
         if (x.t) SDL_DestroyTexture(x.t);
         x.t = SDL_CreateTexture(R, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
         x.hasSig = false;
+        x.hasPieceSig = false;
         x.w = w;
         x.h = h;
         return x.t;
@@ -263,52 +307,59 @@ private:
     // seams blended, which softened the text of message boxes and menus. Its 2D background
     // layers (the game's text boxes, menus and windows: they do not move with the camera, so
     // they cannot shimmer) are drawn again over it with nearest pixels, as before 1.6.
-    void DrawCrisp(const Element& el, const ScreenImage& src, const SDL_Rect& dst, int slotIndex, bool keyed)
+    void DrawCrisp(const Element& el, const ScreenImage& src, const SDL_Rect& dst, int slotIndex, bool keyed,
+        const uint64_t* pieceSig = nullptr)
     {
         if (!src.flags || el.alpha != 255) return;
         if ((int)Crisp.size() <= slotIndex) { Crisp.resize(slotIndex + 1); CrispAny.resize(slotIndex + 1, 0); }
         Tex& x = Crisp[slotIndex];
         SDL_Texture* t = Make(x, el.sw, el.sh);
         if (!t) return;
-        uint64_t h = 1469598103934665603ull;
-        auto mix = [&h](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
-        mix((uint64_t)(el.screen + 1) << 48 | (uint64_t)el.sx << 32 | (uint64_t)el.sy << 16 | (uint64_t)el.sw);
-        mix((uint64_t)el.sh << 32 | (uint64_t)el.drop << 16 | (keyed ? 1u : 0u));
-        for (uint32_t k : el.keys) mix(k);
-        mix((uint64_t)el.keyTolerance << 32 | (uint32_t)el.keyRing);
-        mix((uint64_t)(uint32_t)el.keyGrey);
-        mix((uint64_t)el.cutX << 32 | (uint32_t)el.cutY);
-        mix((uint32_t)el.holeCount);
-        for (int i = 0; i < el.holeCount; i++)
-            for (int j = 0; j < 4; j++) mix((uint32_t)el.holes[i][j]);
-        for (int y = 0; y < el.sh; y++)
+        if (!(pieceSig && x.hasSig && x.hasPieceSig && x.pieceSig == *pieceSig))
         {
-            const uint32_t* row = src.pixels + (el.sy + y) * 256 + el.sx;
-            const uint8_t* f = src.flags + (el.sy + y) * 256 + el.sx;
-            for (int i = 0; i < el.sw; i++) mix((uint64_t)f[i] << 32 | row[i]);
-        }
-        if (!x.hasSig || x.sig != h)
-        {
-            x.hasSig = false;
-            x.sig = h;
-            CrispBuf.assign((size_t)el.sw * el.sh, 0);
-            bool any = false;
+            uint64_t h = 1469598103934665603ull;
+            auto mix = [&h](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+            mix((uint64_t)(el.screen + 1) << 48 | (uint64_t)el.sx << 32 | (uint64_t)el.sy << 16 | (uint64_t)el.sw);
+            mix((uint64_t)el.sh << 32 | (uint64_t)el.drop << 16 | (keyed ? 1u : 0u));
+            for (uint32_t k : el.keys) mix(k);
+            mix((uint64_t)el.keyTolerance << 32 | (uint32_t)el.keyRing);
+            mix((uint64_t)(uint32_t)el.keyGrey);
+            mix((uint64_t)el.cutX << 32 | (uint32_t)el.cutY);
+            mix((uint32_t)el.holeCount);
+            for (int i = 0; i < el.holeCount; i++)
+                for (int j = 0; j < 4; j++) mix((uint32_t)el.holes[i][j]);
             for (int y = 0; y < el.sh; y++)
-                for (int i = 0; i < el.sw; i++)
-                {
-                    const int sx = el.sx + i, sy = el.sy + y;
-                    const uint8_t lc = LayerClass(src.flags[sy * 256 + sx]);
-                    if (lc < 1 || lc > 0x0F || (el.drop & lc) || el.Skips(sx, sy)) continue;
-                    const uint32_t c = src.pixels[sy * 256 + sx] & 0xFFFFFF;
-                    if (keyed && MergedKeyed(el, c) &&
-                        (!el.keyRing || std::min({ i, el.sw - 1 - i, y, el.sh - 1 - y }) < el.keyRing))
-                        continue;
-                    CrispBuf[(size_t)y * el.sw + i] = 0xFF000000 | c;
-                    any = true;
-                }
-            if (SDL_UpdateTexture(t, nullptr, CrispBuf.data(), el.sw * 4) != 0) return;
-            x.hasSig = true;
-            CrispAny[slotIndex] = any;
+            {
+                const uint32_t* row = src.pixels + (el.sy + y) * 256 + el.sx;
+                const uint8_t* f = src.flags + (el.sy + y) * 256 + el.sx;
+                for (int i = 0; i < el.sw; i++) mix((uint64_t)f[i] << 32 | row[i]);
+            }
+            if (!x.hasSig || x.sig != h)
+            {
+                x.hasSig = false;
+                x.hasPieceSig = false;
+                x.sig = h;
+                CrispBuf.assign((size_t)el.sw * el.sh, 0);
+                bool any = false;
+                for (int y = 0; y < el.sh; y++)
+                    for (int i = 0; i < el.sw; i++)
+                    {
+                        const int sx = el.sx + i, sy = el.sy + y;
+                        const uint8_t lc = LayerClass(src.flags[sy * 256 + sx]);
+                        if (lc < 1 || lc > 0x0F || (el.drop & lc) || el.Skips(sx, sy)) continue;
+                        const uint32_t c = src.pixels[sy * 256 + sx] & 0xFFFFFF;
+                        if (keyed && MergedKeyed(el, c) &&
+                            (!el.keyRing || std::min({ i, el.sw - 1 - i, y, el.sh - 1 - y }) < el.keyRing))
+                            continue;
+                        CrispBuf[(size_t)y * el.sw + i] = 0xFF000000 | c;
+                        any = true;
+                    }
+                if (SDL_UpdateTexture(t, nullptr, CrispBuf.data(), el.sw * 4) != 0) return;
+                x.hasSig = true;
+                CrispAny[slotIndex] = any;
+            }
+            if (pieceSig) { x.pieceSig = *pieceSig; x.hasPieceSig = true; }
+            else x.hasPieceSig = false;
         }
         if (!CrispAny[slotIndex]) return;
         SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest);
@@ -380,13 +431,14 @@ private:
     }
 
     // What a piece's texture is made from: its source pixels (and their layers, when they
-    // decide what is left out) and everything else that goes into the upload.
-    static uint64_t Signature(const Element& el, const ScreenImage& src, bool plain, bool nearest)
+    // decide what is left out or DrawCrisp reads them) and everything else that goes into the upload.
+    static uint64_t Signature(const Element& el, const ScreenImage& src, bool plain, bool nearest, bool sharp = false)
     {
         uint64_t h = 1469598103934665603ull;
         auto mix = [&h](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+        const bool flags = (!plain || sharp) && src.flags;
         mix((uint64_t)(el.screen + 1) << 48 | (uint64_t)el.sx << 32 | (uint64_t)el.sy << 16 | (uint64_t)el.sw);
-        mix((uint64_t)el.sh << 32 | (uint64_t)el.alpha << 24 | (uint64_t)el.drop << 16 | (plain ? 1u : 0u) | (nearest ? 2u : 0u));
+        mix((uint64_t)el.sh << 32 | (uint64_t)el.alpha << 24 | (uint64_t)el.drop << 16 | (plain ? 1u : 0u) | (nearest ? 2u : 0u) | (flags ? 4u : 0u));
         for (uint32_t k : el.keys) mix(k);
         mix((uint64_t)el.keyTolerance << 32 | (uint32_t)el.keyRing);
         mix((uint64_t)(uint32_t)el.keyGrey);
@@ -394,7 +446,6 @@ private:
         mix((uint64_t)el.dropSpriteCorner << 32 | (uint32_t)el.holeCount);
         for (int i = 0; i < el.holeCount; i++)
             for (int j = 0; j < 4; j++) mix((uint32_t)el.holes[i][j]);
-        const bool flags = !plain && src.flags;
         for (int y = 0; y < el.sh; y++)
         {
             const uint32_t* row = src.pixels + (el.sy + y) * 256 + el.sx;
@@ -494,7 +545,7 @@ private:
         SDL_Texture* tex = nullptr;
         if (px && px == wide.pixels)
         {
-            const auto t0 = std::chrono::steady_clock::now();
+            const auto t0 = Profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             // (SSR_WIDE_ZEROCOPY: drawn by the graphics chip into this texture, nothing to upload.
             // Bound once by hand and let go of, so that SDL binds it again for its draw: what
             // another context drew into a texture is seen where it is bound after that finished.)
@@ -502,7 +553,7 @@ private:
             SDL_GL_BindTexture(tex, nullptr, nullptr);
             SDL_GL_UnbindTexture(tex);
             WideZeroCopies++;
-            WideUploadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            if (Profile) WideUploadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         }
         else
         {
@@ -514,7 +565,7 @@ private:
             if (wide.placed || !wide.serial || !WideTex.hasSig || WideTex.sig != wide.serial ||
                 fillX0 != WideFillX0 || fillX1 != WideFillX1 || wide.liveOver)
             {
-                const auto t0 = std::chrono::steady_clock::now();
+                const auto t0 = Profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                 if (!px) px = wide.placed ? wide.pixels : MergedFillWideHoles(wide, fillX0, fillX1, WideFilled);
                 // (With the 3D in front of a picture, its see-through pixels over black: MergedSeeThroughOverBlack.)
                 if (wide.liveOver && !wide.placed)
@@ -527,7 +578,7 @@ private:
                 WideTex.hasSig = uploaded && !wide.placed && wide.serial != 0 && !wide.liveOver;
                 WideTex.sig = wide.serial;
                 WideFillX0 = fillX0; WideFillX1 = fillX1;
-                WideUploadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                if (Profile) WideUploadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 WideUploads++;
             }
         }
@@ -590,6 +641,7 @@ private:
         if (EdgeMode == SDL_BLENDMODE_INVALID)
             EdgeMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
                 SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+        bool edgeNone[2][192];
         for (int side = 0; side < 2; side++)
         {
             bool backdropHandled[192] = {};
@@ -602,6 +654,7 @@ private:
             {
                 const EdgeContinuation c = backdropHandled[y] ? EdgeContinuation{0, 0, 16}
                     : MergedEdgeContinuation(scene, top, y, side);
+                edgeNone[side][y] = !backdropHandled[y] && c.none();
                 any |= !c.none();
                 // (Continued from the next column in: the outermost column, the 3D world alone,
                 // is covered by the same, or a slit shows at the screen's edge. Elsewhere: left as it is.)
@@ -683,18 +736,18 @@ private:
         }
         // The weather's particles beside the screen (Scene::weatherObj, weatherRepeat): the top
         // screen's sprites (or the backgrounds named), drawn again one screen width to the left
-        // and to the right.
+        // and to the right. Built and uploaded once into a single shared texture, then drawn on
+        // both sides.
         if (const uint8_t classes = scene.WeatherClasses(); classes && (left > 0 || right < outW))
         {
-            // (Rows where 2D is continued beside the screen are left out.)
-            for (int side = 0; side < 2; side++)
+            if (SDL_Texture* w = Make(WeatherTex, 256, 192))
             {
-                SDL_Texture* w = Make(WeatherTex[side], 256, 192);
-                if (!w) continue;
+                // (Rows where 2D is continued beside the screen are left out, reusing edgeNone from above.)
+                bool anyWeather = false;
                 for (int y = 0; y < 192; y++)
                 {
                     uint32_t* row = &Weather[y * 256];
-                    if (!MergedWeatherRow(scene, top, y))
+                    if (!(edgeNone[0][y] && edgeNone[1][y]))
                     {
                         std::fill(row, row + 256, 0u);
                         continue;
@@ -703,15 +756,23 @@ private:
                     {
                         const int i = y * 256 + x;
                         const uint8_t lc = LayerClass(top.flags[i]);
-                        row[x] = (lc & classes) ? 0xFF000000u | (top.pixels[i] & 0xFFFFFF)
+                        const uint32_t px = (lc & classes) ? 0xFF000000u | (top.pixels[i] & 0xFFFFFF)
                             : scene.weatherBg && lc == scene.weatherBg ? 0xC0000000u | (top.pixels[i] & 0xFFFFFF) : 0u; // (see Scene::weatherBg)
+                        row[x] = px;
+                        anyWeather |= px != 0;
                     }
                 }
-                SDL_SetTextureBlendMode(w, SDL_BLENDMODE_BLEND);
-                SDL_SetTextureScaleMode(w, SDL_ScaleModeNearest);
-                SDL_UpdateTexture(w, nullptr, Weather, 256 * 4);
-                const SDL_FRect dst = { v.originX + (side ? 256 : -256) * v.unit, (float)y0, 256 * v.unit, (float)h };
-                SDL_RenderCopyF(R, w, nullptr, &dst);
+                if (anyWeather)
+                {
+                    SDL_SetTextureBlendMode(w, SDL_BLENDMODE_BLEND);
+                    SDL_SetTextureScaleMode(w, SDL_ScaleModeNearest);
+                    SDL_UpdateTexture(w, nullptr, Weather, 256 * 4);
+                    for (int side = 0; side < 2; side++)
+                    {
+                        const SDL_FRect dst = { v.originX + (side ? 256 : -256) * v.unit, (float)y0, 256 * v.unit, (float)h };
+                        SDL_RenderCopyF(R, w, nullptr, &dst);
+                    }
+                }
             }
         }
         (void)outH;
@@ -872,7 +933,7 @@ private:
     std::vector<uint8_t> CrispAny;
     std::vector<uint32_t> CrispBuf;
     std::vector<bool> CachedPremul; // (each slot's last blend mode, for a texture not uploaded again)
-    Tex WideTex, LiveTex, EdgeTex[2], EdgeInTex[2], FillTex[2], CoverTex[2], NarrowTex[2], WeatherTex[2];
+    Tex WideTex, LiveTex, EdgeTex[2], EdgeInTex[2], FillTex[2], CoverTex[2], NarrowTex[2], WeatherTex;
     Tex BackdropWingTex[2];
     std::vector<uint32_t> BackdropWing;
     std::vector<uint8_t> BackdropCoverage;

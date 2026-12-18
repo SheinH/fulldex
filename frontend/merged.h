@@ -11,6 +11,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <condition_variable>
+#include <functional>
+#include <mutex>
 #include <thread>
 #include <vector>
 #include <SDL.h>
@@ -1846,7 +1849,7 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
         if (p.sharp) p.nearest = false;
         p.xa = p.x0 < 0 ? -p.x0 : 0;
         p.xb = p.x0 + p.w > outW ? outW - p.x0 : p.w;
-        if (p.nearest && p.xb > p.xa)
+        if (p.el.alpha > 0 && p.nearest && p.xb > p.xa)
         {
             p.col.resize(p.w);
             for (int x = p.xa; x < p.xb; x++)
@@ -1857,6 +1860,30 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
             }
         }
         pieces.push_back(std::move(p));
+    }
+
+    // Precompute per-DS-row tables once per frame instead of repeating per output scanline.
+    bool rowBlank[192] = {};
+    EdgeContinuation rowEdge[2][192];
+    int rowEdgeCol[2][192] = {};
+    bool rowWeather[192] = {};
+    const bool hasWideTop = useWide && !placed && !scene.items.empty() && scene.items[0].screen >= 0 &&
+        screens[scene.items[0].screen].flags != nullptr;
+    if (hasWideTop)
+    {
+        const ScreenImage& top = screens[scene.items[0].screen];
+        for (int sy = 0; sy < 192; sy++)
+        {
+            rowBlank[sy] = MergedBlankRow(top, sy);
+            if (!wide->centerOnly)
+            {
+                rowEdge[0][sy] = MergedEdgeContinuation(scene, top, sy, 0);
+                rowEdge[1][sy] = MergedEdgeContinuation(scene, top, sy, 1);
+                if (!rowEdge[0][sy].none()) rowEdgeCol[0][sy] = MergedEdgeColumn(top, sy, 0);
+                if (!rowEdge[1][sy].none()) rowEdgeCol[1][sy] = MergedEdgeColumn(top, sy, 1);
+                rowWeather[sy] = rowEdge[0][sy].none() && rowEdge[1][sy].none();
+            }
+        }
     }
 
     uint32_t narrowBar[2][192];
@@ -2017,23 +2044,23 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
                 // Where something 2D reaches an edge of the top screen (a wipe closing in, a
                 // flash, a full-screen cover), it is continued to the edge of the view;
                 // otherwise the world would still show beside it.
-                const ScreenImage& top = screens[scene.items[0].screen];
-                if (top.flags)
+                if (hasWideTop)
                 {
+                    const ScreenImage& top = screens[scene.items[0].screen];
                     int sy = (int)((y - v.originY) / v.unit);
                     if (sy >= 0 && sy < 192)
                     {
-                        const bool blank = MergedBlankRow(top, sy);
+                        const bool blank = rowBlank[sy];
                         if (blank) std::fill(dst + wx0, dst + wx1, 0xFF000000);
                         if (wide->centerOnly) continue;
                         const int left = (int)v.originX, right = (int)(v.originX + 256 * v.unit);
                         for (int side = 0; side < 2; side++)
                         {
-                            const EdgeContinuation c = MergedEdgeContinuation(scene, top, sy, side);
+                            const EdgeContinuation& c = rowEdge[side][sy];
                             if (c.none()) continue;
                             // (Continued from the next column in, the outermost column, the 3D world
                             // alone, is covered too: no slit at the screen's edge.)
-                            const int edgeColumn = MergedEdgeColumn(top, sy, side);
+                            const int edgeColumn = rowEdgeCol[side][sy];
                             const int cover = edgeColumn != (side ? 255 : 0) ? (int)std::ceil(v.unit) : 0;
                             const int xa = side ? std::max(right - cover, 0) : 0, xb = side ? outW : std::min(left + cover, outW);
                             if (!blank && MergedBackdropGap(scene, top, *wide, sy, edgeColumn, side, c))
@@ -2068,10 +2095,9 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
                             }
                         }
                         // The weather's particles beside the screen (Scene::weatherObj, weatherRepeat).
-                        if (const uint8_t classes = scene.WeatherClasses())
+                        if (const uint8_t classes = scene.WeatherClasses(); classes && rowWeather[sy])
                             for (int side = 0; side < 2; side++)
                             {
-                                if (!MergedWeatherRow(scene, top, sy)) break;
                                 const int xa = side ? std::max(right, 0) : 0, xb = side ? outW : std::min(left, outW);
                                 for (int x = xa; x < xb; x++)
                                 {
@@ -2105,6 +2131,7 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
                         for (int x = std::max(xa, 0); x < std::min(xb, outW); x++) out[(size_t)y * outW + x] = 0xFF000000 | el.borderColor;
                     });
             }
+            if (el.alpha == 0) continue;
             if (el.screen < 0)
             {
                 // A rectangle of one colour, with its corners rounded like its outline.
@@ -2318,14 +2345,88 @@ inline void MergedCompose(const Scene& scene, const ScreenImage screens[2], int 
         }
     };
 
-    // Small pictures are not worth starting threads for.
+    // Small pictures are not worth waking worker threads for; larger ones reuse a small
+    // persistent pool instead of spawning and joining OS threads every frame.
     int threads = (size_t)outW * outH < 400000 ? 1 : (int)std::thread::hardware_concurrency() / 2;
     if (threads < 1) threads = 1;
     if (threads > 6) threads = 6;
-    std::vector<std::thread> pool;
-    for (int i = 1; i < threads; i++) pool.emplace_back(rows, outH * i / threads, outH * (i + 1) / threads);
-    rows(0, outH / threads);
-    for (auto& t : pool) t.join();
+    struct Pool
+    {
+        void Run(int count, const std::function<void(int, int)>& fn, int height)
+        {
+            if (count <= 1) { fn(0, height); return; }
+            std::unique_lock<std::mutex> runLock(RunMutex, std::try_to_lock);
+            if (!runLock.owns_lock()) { fn(0, height); return; }
+            const int workers = count - 1;
+            {
+                std::lock_guard<std::mutex> lk(M);
+                if ((int)Workers.size() < workers)
+                {
+                    const int start = (int)Workers.size();
+                    Workers.reserve(workers);
+                    for (int i = start; i < workers; i++)
+                        Workers.emplace_back([this, i]() { Loop(i); });
+                }
+                Fn = &fn;
+                Height = height;
+                Total = count;
+                Active = workers;
+                Remaining = workers;
+                Gen++;
+            }
+            CvWork.notify_all();
+            fn(0, height / count);
+            std::unique_lock<std::mutex> lk(M);
+            CvDone.wait(lk, [&]() { return Remaining == 0; });
+            Fn = nullptr;
+        }
+        ~Pool()
+        {
+            {
+                std::lock_guard<std::mutex> lk(M);
+                Stop = true;
+                Gen++;
+            }
+            CvWork.notify_all();
+            for (auto& t : Workers)
+                if (t.joinable()) t.join();
+        }
+    private:
+        void Loop(int idx)
+        {
+            uint64_t seen = 0;
+            for (;;)
+            {
+                const std::function<void(int, int)>* fn = nullptr;
+                int ya = 0, yb = 0;
+                {
+                    std::unique_lock<std::mutex> lk(M);
+                    CvWork.wait(lk, [&]() { return Stop || Gen != seen; });
+                    if (Stop) return;
+                    seen = Gen;
+                    if (idx >= Active) continue;
+                    fn = Fn;
+                    const int slot = idx + 1;
+                    ya = Height * slot / Total;
+                    yb = Height * (slot + 1) / Total;
+                }
+                (*fn)(ya, yb);
+                {
+                    std::lock_guard<std::mutex> lk(M);
+                    if (--Remaining == 0) CvDone.notify_one();
+                }
+            }
+        }
+        std::mutex RunMutex, M;
+        std::condition_variable CvWork, CvDone;
+        std::vector<std::thread> Workers;
+        const std::function<void(int, int)>* Fn = nullptr;
+        int Height = 0, Total = 1, Active = 0, Remaining = 0;
+        uint64_t Gen = 0;
+        bool Stop = false;
+    };
+    static Pool pool;
+    pool.Run(threads, rows, outH);
 }
 
 // Maps a position in base pixels to touchscreen coordinates, through whichever

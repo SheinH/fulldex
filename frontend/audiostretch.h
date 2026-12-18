@@ -127,15 +127,21 @@ private:
     {
         if (next < 0) return lo <= 0 && 0 <= hi ? 0 : lo;
         float ref[H / 2];
-        for (int i = 0; i < H / 2; i++) ref[i] = Mono(next + i * 2);
-        auto score = [&](int p, int step) {
-            float c = 0, e = 1e-3f, re = 1e-3f;
+        float reCoarse = 1e-3f, reFine = 1e-3f;
+        for (int i = 0; i < H / 2; i++)
+        {
+            const float r = Mono(next + i * 2);
+            ref[i] = r;
+            reFine += r * r;
+            if (!(i & 1)) reCoarse += r * r;
+        }
+        auto score = [&](int p, int step, float re) {
+            float c = 0, e = 1e-3f;
             for (int i = 0; i < H / 2; i += step / 2)
             {
                 const float v = Mono(p + i * 2);
                 c += v * ref[i];
                 e += v * v;
-                re += ref[i] * ref[i];
             }
             return c / std::sqrt(e * re);
         };
@@ -143,7 +149,7 @@ private:
         float coarseScore = -2;
         for (int p = lo; p <= hi; p += 4)
         {
-            const float sc = score(p, 4);
+            const float sc = score(p, 4, reCoarse);
             if (sc > coarseScore)
             {
                 coarseScore = sc;
@@ -151,10 +157,10 @@ private:
             }
         }
         int best = next >= lo && next <= hi ? next : coarse;
-        float bestScore = score(best, 2) + 0.02f;
+        float bestScore = score(best, 2, reFine) + 0.02f;
         for (int p = std::max(lo, coarse - 3); p <= std::min(hi, coarse + 3); p++)
         {
-            const float sc = score(p, 2);
+            const float sc = score(p, 2, reFine);
             if (sc > bestScore)
             {
                 bestScore = sc;
@@ -185,15 +191,19 @@ inline void AudioCatchUp(std::vector<int16_t>& s, int queuedSamples)
     const size_t n = s.size() / 2;
     if (n < 64 || queuedSamples < AudioQueueTarget() * 1.5) return;
     const size_t m = n - std::max<size_t>(1, n / 200);
-    std::vector<int16_t> o(m * 2);
+    // Since m < n, source index a = floor(i * (n - 1) / (m - 1)) >= i for all i in [0, m),
+    // so resampling in-place never overwrites unread samples and avoids a per-frame allocation.
     for (size_t i = 0; i < m; i++)
     {
         const double at = (double)i * (n - 1) / (m - 1);
         const size_t a = (size_t)at, b = std::min(a + 1, n - 1);
         const double f = at - a;
-        for (int c = 0; c < 2; c++) o[i * 2 + c] = (int16_t)std::lround(s[a * 2 + c] * (1 - f) + s[b * 2 + c] * f);
+        const int16_t l = (int16_t)std::lround(s[a * 2] * (1 - f) + s[b * 2] * f);
+        const int16_t r = (int16_t)std::lround(s[a * 2 + 1] * (1 - f) + s[b * 2 + 1] * f);
+        s[i * 2] = l;
+        s[i * 2 + 1] = r;
     }
-    s.swap(o);
+    s.resize(m * 2);
 }
 inline double AudioQueueSlowdown(double frameSlowdown, int queuedSamples)
 {

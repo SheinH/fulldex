@@ -60,6 +60,24 @@ inline bool GpuTopHasBackdrop(const Scene& scene, const ScreenImage* screens)
 class WideZeroCopy
 {
 public:
+    ~WideZeroCopy() { Reset(); }
+
+    // Destroy all owned SDL textures and release any held slot (call before SDL_Quit,
+    // after WideGpuStop has stopped the worker thread).
+    void Reset()
+    {
+        ReleaseHeld();
+        for (Tex& t : Cur)
+        {
+            if (t.t) SDL_DestroyTexture(t.t);
+            t = Tex{};
+        }
+        for (Tex& t : Old)
+            if (t.t) SDL_DestroyTexture(t.t);
+        Old.clear();
+        ReadBacks = 0;
+    }
+
     // Before a frame runs: textures of the size it is drawn at, offered to the worker, and
     // whether the processor will want the picture's pixels.
     void Prepare(SDL_Renderer* r, int w, int h, bool wantPixels, uint32_t frame)
