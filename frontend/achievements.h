@@ -28,6 +28,10 @@ struct Account
 {
     bool on = false;
     std::string user, token;
+    // Another server for RetroAchievements' requests (settings.cfg's ra_host, e.g. 127.0.0.1:8080:
+    // RAOfflineProxy on a PC or handheld); empty: retroachievements.org. On Android a running
+    // RAOfflineProxy is asked for its own (raofflineproxy.com's automation API) as each game starts.
+    std::string host;
 };
 
 // At start-up, before a game: the account (kept up to date as the player logs in and out, and

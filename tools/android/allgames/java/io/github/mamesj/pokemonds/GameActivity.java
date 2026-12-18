@@ -317,6 +317,22 @@ public class GameActivity extends SDLActivity {
         return self.getSharedPreferences("settings", MODE_PRIVATE);
     }
 
+    // RAOfflineProxy (raofflineproxy.com): where its proxy listens ("127.0.0.1:8080") while it runs,
+    // "" otherwise; RetroAchievements then earned offline and sent once online again. Its automation
+    // API's status, which needs no permission (AndroidManifest.xml: the provider in <queries>).
+    public static String raProxyHost() {
+        if (self == null) return "";
+        try {
+            android.os.Bundle b = self.getContentResolver().call(
+                android.net.Uri.parse("content://com.raofflineproxy.config"), "status", null, null);
+            if (b == null) return "";
+            org.json.JSONObject j = new org.json.JSONObject(b.getString("status", "{}"));
+            return j.optBoolean("running", false) ? j.optString("host", "") : "";
+        } catch (Throwable t) {
+            return ""; // (not installed, or an older one)
+        }
+    }
+
     // The ROM folder's path, "" until one is chosen.
     public static String romFolder() {
         return self == null ? "" : prefs().getString("roms", "");

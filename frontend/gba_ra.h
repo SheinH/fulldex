@@ -58,6 +58,7 @@ struct Host
         account.on = Launcher::ConfigValue(cfg, "ra") == "1";
         account.user = Launcher::ConfigValue(cfg, "ra_user");
         account.token = Launcher::ConfigValue(cfg, "ra_token");
+        account.host = Launcher::ConfigValue(cfg, "ra_host");
         api.ud = this;
         api.begin = Begin;
         api.end = End;

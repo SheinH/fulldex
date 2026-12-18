@@ -2123,6 +2123,7 @@ struct Settings : OptionalFeatures
             else if (k == "no_evs") noEvs = v == "1";
             else if (k == "ra_user") ra.user = v;
             else if (k == "ra_token") ra.token = v;
+            else if (k == "ra_host") ra.host = v;
             else if (k == "battle_buttons") battleButtons = v == "corner" ? 0 : v == "panel" ? 2 : v == "classic" ? 3 : v == "sunmoon" ? 4 : 1;
             else if (k == "encounters_shown") encountersShown = v == "1";
             else if (k == "repel_prompt") repelPrompt = v == "1";
@@ -2203,7 +2204,7 @@ struct Settings : OptionalFeatures
         std::istringstream in(mine.str());
         for (std::string l; std::getline(in, l);)
         {
-            if (!l.compare(0, 3, "ra=") || !l.compare(0, 8, "ra_user=") || !l.compare(0, 9, "ra_token=")) continue;
+            if (!l.compare(0, 3, "ra=") || !l.compare(0, 8, "ra_user=") || !l.compare(0, 9, "ra_token=") || !l.compare(0, 8, "ra_host=")) continue;
             if (std::find(globalLines.begin(), globalLines.end(), l) == globalLines.end()) f << l << "\n";
         }
     }
@@ -2297,6 +2298,7 @@ struct Settings : OptionalFeatures
         f << "ra=" << (ra.on ? 1 : 0) << "\n";
         if (!ra.user.empty()) f << "ra_user=" << ra.user << "\n";
         if (!ra.token.empty()) f << "ra_token=" << ra.token << "\n";
+        if (!ra.host.empty()) f << "ra_host=" << ra.host << "\n";
 #ifdef SSR_PC_LAUNCHER
         if (windowW > 0 && windowH > 0) f << "window=" << windowW << "x" << windowH << "\n";
 #endif

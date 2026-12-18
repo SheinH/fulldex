@@ -28,6 +28,10 @@
 #define STBI_ONLY_PNG
 #define STB_IMAGE_IMPLEMENTATION
 #include "thirdparty/stb_image.h"
+#ifdef __ANDROID__
+#include <jni.h>
+#include <SDL.h>
+#endif
 #undef STB_IMAGE_IMPLEMENTATION
 
 namespace Achievements
@@ -369,8 +373,47 @@ void RC_CCONV GameLoaded(int result, const char* error, rc_client_t*, void*)
     ScheduleRetry(g_retryLoad, g_loadTries, "loading the game's achievements");
 }
 
+// The server the requests go to: RAOfflineProxy while it runs (earned offline, sent when online
+// again: raofflineproxy.com), the player's ra_host, or retroachievements.org.
+#ifdef __ANDROID__
+std::string AndroidProxyHost()
+{
+    // GameActivity.raProxyHost: the proxy's "host:port" while it runs, "" otherwise
+    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    jobject activity = env ? (jobject)SDL_AndroidGetActivity() : nullptr;
+    if (!activity) return std::string();
+    std::string out;
+    jclass c = env->GetObjectClass(activity);
+    env->DeleteLocalRef(activity);
+    if (jmethodID m = c ? env->GetStaticMethodID(c, "raProxyHost", "()Ljava/lang/String;") : nullptr)
+        if (jstring str = (jstring)env->CallStaticObjectMethod(c, m))
+        {
+            if (const char* utf = env->GetStringUTFChars(str, nullptr)) { out = utf; env->ReleaseStringUTFChars(str, utf); }
+            env->DeleteLocalRef(str);
+        }
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (c) env->DeleteLocalRef(c);
+    return out;
+}
+#endif
+std::string g_hostNow = "-";
+void UseHost()
+{
+    if (!g_client) return;
+    std::string host = g_account ? g_account->host : std::string();
+#ifdef __ANDROID__
+    if (const std::string proxy = AndroidProxyHost(); !proxy.empty()) host = proxy;
+#endif
+    if (!host.empty() && host.find("://") == std::string::npos) host = "http://" + host;
+    if (host == g_hostNow) return;
+    g_hostNow = host;
+    rc_client_set_host(g_client, host.c_str()); // ("" : retroachievements.org)
+    fprintf(stderr, "[achievements] server %s\n", host.empty() ? "retroachievements.org" : host.c_str());
+}
+
 void LoadGame()
 {
+    UseHost();
     if (!g_client || !g_account || !g_account->on || g_loaded || g_loading || g_hash.empty()) return;
     if (!rc_client_get_user_info(g_client)) return; // (after the login)
     g_loading = true;
@@ -459,6 +502,7 @@ void Start(Account* account, const std::string& product, std::function<void()> s
     g_loginTries = g_loadTries = 0;
     if (const char* f = getenv("SSR_TEST_RA_FAIL")) g_testFail.store(atoi(f));
     g_worker = std::thread(Worker);
+    UseHost();
     LoginWithToken();
 }
 

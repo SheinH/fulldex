@@ -28,6 +28,8 @@
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent>
+        <!-- RAOfflineProxy's automation API (raofflineproxy.com): RetroAchievements offline -->
+        <provider android:authorities="com.raofflineproxy.config" />
     </queries>
     <application
         android:label="Pokémon Fulldex"
@@ -40,6 +42,9 @@
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        <!-- RAOfflineProxy: FullDex asks it for its host as each game starts (GameActivity.raProxyHost),
+             so it patches nothing of FullDex's (raofflineproxy.com's automation API) -->
+        <meta-data android:name="com.raofflineproxy.PULLS_AUTOMATION_API" android:value="true" />
         <activity
             android:name=".GameActivity"
             android:label="Pokémon Fulldex"
