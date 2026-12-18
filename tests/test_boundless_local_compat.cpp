@@ -1,9 +1,11 @@
+#include <cstdlib>
 #include "../frontend/launcher.h"
 #include <cassert>
 #include <fstream>
 #include <array>
 int main(int argc, char** argv)
 {
+    setenv("SSR_NO_GAME_FOLDERS", "1", 1); // (the hack's own save name, without one folder per game)
     assert(argc >= 2);
     std::array<uint8_t, 512> h{};
     std::memcpy(h.data(), "POKEMON B2", 10);

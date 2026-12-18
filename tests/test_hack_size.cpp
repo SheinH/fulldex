@@ -1,9 +1,11 @@
+#include <cstdlib>
 #include "../frontend/launcher.h"
 #include <cassert>
 #include <string>
 
 int main(int argc, char** argv)
 {
+    setenv("SSR_NO_GAME_FOLDERS", "1", 1); // (the hack's own save name, without one folder per game)
     assert(argc == 2);
     const std::string path = argv[1];
     uint32_t fp = 0;

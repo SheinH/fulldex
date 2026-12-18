@@ -1,3 +1,4 @@
+#include <cstdlib>
 // Boundless Black 2 (IMWE), a hack with a game code of its own: the list plays it as a hack of Black 2,
 // by its file's name, with a save of its own and Black 2's function table. A synthetic header only.
 #include "../frontend/launcher.h"
@@ -8,6 +9,7 @@
 
 int main(int argc, char** argv)
 {
+    setenv("SSR_NO_GAME_FOLDERS", "1", 1); // (the hack's own save name, without one folder per game)
     assert(argc == 2);
     const std::string path = argv[1];
     assert(std::string(OwnCodeHackBase("IMWE")) == "IREO");
