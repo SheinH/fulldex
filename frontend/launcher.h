@@ -90,7 +90,7 @@ inline const char* PlatformName(int p) { return p == DS ? "DS" : p == GBA ? "GBA
 // (#338: a DS dump with its secure area still encrypted). Anything else: Not Playable.
 struct Game;
 inline std::string NotPlayableWhy(const Game& g, bool full = false);
-inline const char* PlatformName(int p, const std::string& code) { return p == GBA && code.rfind("GB-", 0) == 0 ? "Game Boy" : PlatformName(p); }
+inline const char* PlatformName(int p, const std::string& code) { return p == GBA && (code.rfind("GB-", 0) == 0 || code.rfind("GBH-", 0) == 0) ? "Game Boy" : PlatformName(p); }
 // The tabs along the top: ALL (every section, each under its console's heading), then one per
 // console.
 // (HOME: the games the player added with X, their favourites; until they add any, the game played
@@ -682,7 +682,9 @@ inline bool IsHack(const Game& g)
     if (g.hack) return true; // (a DS hack: told apart from its clean game by romhacks.h)
     if (!g.known || g.comingSoon || g.platform != GBA) return false;
     const std::string c = g.code.substr(0, 3);
-    return c != "AXV" && c != "AXP" && c != "BPE" && c != "BPR" && c != "BPG";
+    // (GB-: Red, Blue, Yellow, Gold, Silver and Crystal themselves (GbaGames::CodeOf), not hacks: Yellow sat
+    // in ROMHACKS.)
+    return c != "AXV" && c != "AXP" && c != "BPE" && c != "BPR" && c != "BPG" && c != "GB-";
 }
 // The search's words in a game's name (its own or the player's), any case.
 inline bool NameHas(const Game& g, const std::string& q)

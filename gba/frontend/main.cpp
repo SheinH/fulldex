@@ -2296,7 +2296,15 @@ struct App
             const Uint32 now = SDL_GetTicks();
             const bool stAlone = (st && !sel && !comboOn && now - plusAt >= 150) || (int32_t)(plusPulse - now) > 0;
             const bool selAlone = (sel && !st && !comboOn && now - minusAt >= 150) || (int32_t)(minusPulse - now) > 0;
-            if (set.hot.gbaStartIsStart)
+            // A + B + START + SELECT, the games' own soft reset, goes to the game whole: START and SELECT
+            // together were taken for the pause menu and never reached it (Discord: no soft reset from a
+            // controller, for shiny hunting).
+            if (st && sel && PadAct(Controls::A) && PadAct(Controls::B))
+            {
+                on(K_START);
+                on(K_SELECT);
+            }
+            else if (set.hot.gbaStartIsStart)
             {
                 if (stAlone) on(K_START);
                 if (selAlone) on(K_SELECT);
@@ -7703,7 +7711,8 @@ struct App
                         pads.Button(SDL_CONTROLLER_BUTTON_START) && pads.Button(SDL_CONTROLLER_BUTTON_BACK))
                     {
                         comboOn = plusCombo = true;
-                        if (startIsGba) in.menu = true;
+                        // (Not with A and B held too: that is the games' soft reset, above.)
+                        if (startIsGba && !(pads.Button(SDL_CONTROLLER_BUTTON_A) && pads.Button(SDL_CONTROLLER_BUTTON_B))) in.menu = true;
                     }
                 }
                 break;
@@ -8456,10 +8465,18 @@ static bool LooksLikePokemon(const std::string& file)
 {
     FILE* f = fopen(file.c_str(), "rb");
     if (!f) return true;
-    unsigned char h[0xB0] = {};
+    unsigned char h[0x150] = {};
     const size_t n = fread(h, 1, sizeof h, f);
     fclose(f);
-    if (n < sizeof h) return true;
+    if (n < 0xB0) return true;
+    // (A Game Boy hack, Crystal Legacy or Polished Crystal: its title is in the Game Boy's header, at
+    // 0x134. Read as a GBA header it was nothing, and the hack was left off the list.)
+    if (Games::IsGbFileName(Games::Lower(file)) && n >= 0x143)
+    {
+        std::string gbTitle;
+        for (int i = 0x134; i < 0x143 && h[i]; i++) gbTitle += (char)toupper(h[i]);
+        return gbTitle.find("POKEMON") != std::string::npos || gbTitle.rfind("PM_", 0) == 0 || gbTitle.find("POCKET") != std::string::npos;
+    }
     std::string title, code;
     for (int i = 0xA0; i < 0xAC && h[i]; i++) title += (char)toupper(h[i]);
     for (int i = 0xAC; i < 0xB0; i++) code += (char)h[i];
