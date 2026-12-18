@@ -521,6 +521,7 @@ void WideGpuBuild(const GPU& gpu, Polygon* const* list, u32 count, int W, int H,
     static const bool stats = getenv("SSR_WIDE_GPU_STATS") != nullptr;
     WideGpuAtlas& at = f.Atlas;
     f.AtlasOn = atlas && f.TexVersion != 0;
+    f.NeedsRawTex = false;
     u64 decoded = 0, decodeNs = 0;
     at.Uploads.clear();
     if (f.AtlasOn)
@@ -575,14 +576,21 @@ void WideGpuBuild(const GPU& gpu, Polygon* const* list, u32 count, int W, int H,
         p.TexParam = poly->TexParam;
         p.TexPalette = poly->TexPalette;
         p.Flags = (poly->WBuffer ? 1 : 0) | (texturing && ((poly->TexParam >> 26) & 0x7) ? 2 : 0);
-        if (f.AtlasOn && (p.Flags & 2))
+        if (p.Flags & 2)
         {
-            const u32 offset = atlasOffset(poly->TexParam, poly->TexPalette);
-            if (offset != ~0u)
+            if (f.AtlasOn)
             {
-                p.TexPalette = offset;
-                p.Flags |= 4;
+                const u32 offset = atlasOffset(poly->TexParam, poly->TexPalette);
+                if (offset != ~0u)
+                {
+                    p.TexPalette = offset;
+                    p.Flags |= 4;
+                }
+                else
+                    f.NeedsRawTex = true;
             }
+            else
+                f.NeedsRawTex = true;
         }
         f.Polygons.push_back(p);
         WideGpuVertex v[10];

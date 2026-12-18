@@ -484,6 +484,14 @@ public:
         PaletteDirty |= 1 << (addr / VRAMDirtyGranularity);
     }
 
+    bool TakePaletteDirty(u32 unit) noexcept
+    {
+        const u32 mask = unit ? 0xCu : 0x3u;
+        const bool dirty = (PaletteDirty & mask) != 0;
+        PaletteDirty &= ~mask;
+        return dirty;
+    }
+
     template<typename T>
     T ReadOAM(u32 addr) const noexcept
     {

@@ -258,7 +258,7 @@ struct WideAccess
         {
             SsrWaitTimer t(SsrStats().WaitWideNs);
             static const bool prof = getenv("SSR_WIDE_PROF") != nullptr;
-            const auto t0 = std::chrono::steady_clock::now();
+            const auto t0 = prof ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
             // (On the sending thread the picture is fetched by its job, see Draw.)
             // (Not slot 3: the DS-resolution picture just sent, at the same line 215.)
             if (WideGpuSendOnThread())
@@ -303,7 +303,8 @@ struct WideAccess
     {
         u32 Param, Palette;   // Param without the wrapping bits
         int W, H;
-        std::vector<u32> Texels;
+        size_t Cap = 0;
+        std::unique_ptr<std::atomic<u32>[]> Texels;
     };
     static inline std::vector<std::unique_ptr<Texture>> Textures;
 
@@ -316,6 +317,10 @@ struct WideAccess
         std::vector<u8> KeepStrip;
         u32 Matched;
     };
+    // Shared between BuildInterpolatedFrame and OnFlush on the non-helper path (GPU3D::VBlank)
+    // so Pair runs once per flush instead of twice.
+    static inline Pairing DirectPairing;
+    static inline const GPU3D* DirectPairingOwner = nullptr;
 
     // Pairs the polygons of rawCur with those of rawPrev, for an in-between frame. The same for
     // the DS-resolution in-between frame and the wide view's, so it is worked out once where
@@ -362,12 +367,10 @@ struct WideAccess
             my = sum[1] / nverts;
             return true;
         };
-        // How far a pairing is from what the rest of the picture does: the scene as a whole
-        // moves with the camera, so the right partner of a polygon is the one that moved
-        // like its neighbours, not the nearest one. (Taking the nearest paired a polygon
-        // with a different one of the same model whenever the picture moved by more than
-        // half the distance between them: running, and most at the bottom of the screen.)
-        auto unlike = [](const RawPolygon& a, const RawPolygon& b, int nverts, s64 rx, s64 ry) -> s64 {
+        // Combined movement check and dissimilarity score: checks that every vertex moved at most
+        // an eighth of the screen (as movement() does) and sums how far each vertex's screen-space
+        // delta differs from (rx, ry), dividing by w once per vertex. Returns -1 on range failure.
+        auto unlikeIfMoving = [](const RawPolygon& a, const RawPolygon& b, int nverts, s64 rx, s64 ry) -> s64 {
             s64 total = 0;
             for (int i = 0; i < nverts; i++)
             {
@@ -376,8 +379,12 @@ struct WideAccess
                 if (wb < 0) wb = -wb;
                 s64 w = (wa > wb ? wa : wb);
                 if (w < 4096) w = 4096;
-                s64 dx = ((s64)b.Vertices[i].Position[0] - a.Vertices[i].Position[0]) * 512 / w - rx;
-                s64 dy = ((s64)b.Vertices[i].Position[1] - a.Vertices[i].Position[1]) * 512 / w - ry;
+                const s64 d0 = ((s64)b.Vertices[i].Position[0] - a.Vertices[i].Position[0]) * 512 / w;
+                if (d0 > 128 || d0 < -128) return -1;
+                const s64 d1 = ((s64)b.Vertices[i].Position[1] - a.Vertices[i].Position[1]) * 512 / w;
+                if (d1 > 128 || d1 < -128) return -1;
+                const s64 dx = d0 - rx;
+                const s64 dy = d1 - ry;
                 total += (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
             }
             return total;
@@ -549,12 +556,14 @@ struct WideAccess
             int how = 0;
             if (ia < rawPrev.size() && !loose)
             {
-                s64 mx, my;
                 if (sameKind(rawPrev[ia], cur))
                 {
                     if (movedWithScene(rawPrev[ia], cur, nverts)) how = 1;
-                    else if (movement(rawPrev[ia], cur, nverts, mx, my) &&
-                             unlike(rawPrev[ia], cur, nverts, refX, refY) <= inOrderLimit) how = 2;
+                    else
+                    {
+                        const s64 m = unlikeIfMoving(rawPrev[ia], cur, nverts, refX, refY);
+                        if (m >= 0 && m <= inOrderLimit) how = 2;
+                    }
                     if (how)
                     {
                         bestMove = 0;
@@ -574,10 +583,8 @@ struct WideAccess
                     how = 1;
                     break;
                 }
-                s64 mx, my;
-                if (!movement(rawPrev[k], cur, nverts, mx, my)) continue;
-                s64 m = unlike(rawPrev[k], cur, nverts, refX, refY);
-                if (m > limit) continue;
+                const s64 m = unlikeIfMoving(rawPrev[k], cur, nverts, refX, refY);
+                if (m < 0 || m > limit) continue;
                 if (bestMove < 0 || m < bestMove)
                 {
                     bestMove = m;
@@ -1133,7 +1140,8 @@ struct WideAccess
             ListReal.resize(MaxPolygons);
             ListInterp.resize(MaxPolygons);
         }
-        if (getenv("SSR_WIDE_COUNT"))
+        static const bool wideCount = getenv("SSR_WIDE_COUNT") != nullptr;
+        if (wideCount)
         {
             // Development aid: how close the frame came to the DS's polygon and vertex memory.
             static u32 maxP = 0, maxV = 0;
@@ -1169,8 +1177,9 @@ struct WideAccess
         NumInterp = 0;
         if (interpolate)
         {
+            const Pairing* shared = DirectPairingOwner == &g ? &DirectPairing : nullptr;
             Replay(g, true, xnum, xden, VtxInterp.data(), PolyInterp.data(), ListInterp.data(), NumInterp, matched,
-                g.RawCurrent, g.RawPrevious, MaxPolygons, MaxVertices, nullptr, Wide.BattleEntryWidth);
+                g.RawCurrent, g.RawPrevious, MaxPolygons, MaxVertices, shared, Wide.BattleEntryWidth);
             ExtendToEdges(ListInterp.data(), NumInterp, view, true);
         }
     }
@@ -1760,8 +1769,9 @@ struct WideAccess
 #ifdef OGLRENDERER_ENABLED
         if (GLThreadRenderer* gl = GLThreadRenderer::Current; gl && &gpu.GPU3D.GetCurrentRenderer() == gl) onGL = true;
 #endif
+        static const bool wideListsJoin = getenv("SSR_WIDE_LISTS_JOIN") != nullptr;
         const bool listsLater = !showingInterp && !onGL && WideGpuCurrent && WideGpuSendOnThread() &&
-            Wide.Width > 0 && Wide.Height > 0 && !getenv("SSR_WIDE_LISTS_JOIN");
+            Wide.Width > 0 && Wide.Height > 0 && !wideListsJoin;
         if (!listsLater) ListHelper::Join(showingInterp ? 1 : 2);
         // (Fast forward's shown frame: the picture before is handed on, above, and none drawn for
         // the hidden frame after; the next one drawn takes what has changed meanwhile, Dirty.)
@@ -1808,7 +1818,7 @@ struct WideAccess
             static WideGpuFrame frame;
             static std::vector<Polygon*> listCopy;
             static const bool prof = getenv("SSR_WIDE_PROF") != nullptr;
-            const auto t0 = std::chrono::steady_clock::now();
+            const auto t0 = prof ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
             BackFor(W, H, true);
             // (No list given: the real frame's, whose lists the helper thread may still be
             // building; the sending thread waits for them, not the emulation, see OnRender.)
@@ -1897,7 +1907,13 @@ struct WideAccess
             t->Palette = palette;
             t->W = 8 << ((param >> 20) & 0x7);
             t->H = 8 << ((param >> 23) & 0x7);
-            t->Texels.assign((size_t)t->W * t->H, 0);
+            const size_t n = (size_t)t->W * t->H;
+            if (t->Cap < n)
+            {
+                t->Texels = std::make_unique<std::atomic<u32>[]>(n);
+                t->Cap = n;
+            }
+            for (size_t i = 0; i < n; i++) t->Texels[i].store(0, std::memory_order_relaxed);
             return t;
         };
         for (u32 p = 0; p < npolys; p++)
@@ -2043,10 +2059,11 @@ struct WideAccess
                     const float aIW = a.InvW, bIW = b.InvW, cIW = c.InvW, aZ = a.Z, bZ = b.Z, cZ = c.Z;
                     const float aR = a.R, bR = b.R, cR = c.R, aG = a.G, bG = b.G, cG = c.G, aB = a.B, bB = b.B, cB = c.B;
                     const float aS = a.S, bS = b.S, cS = c.S, aT = a.T, bT = b.T, cT = c.T;
-                    u32* const texels = tex ? tex->Texels.data() : nullptr;
+                    std::atomic<u32>* const texels = tex ? tex->Texels.get() : nullptr;
                     // A texel, decoded the first time it is used in this frame.
                     auto fetchTexel = [&](int ts, int tv) -> u32 {
-                        u32 texel = texels[(size_t)tv * texW + ts];
+                        const size_t idx = (size_t)tv * texW + ts;
+                        u32 texel = texels[idx].load(std::memory_order_relaxed);
                         if (!texel)
                         {
                             u16 tcolor;
@@ -2056,7 +2073,7 @@ struct WideAccess
                             u32 tg = (tcolor >> 4) & 0x3E; if (tg) tg++;
                             u32 tb = (tcolor >> 9) & 0x3E; if (tb) tb++;
                             texel = 0x80000000 | tr | (tg << 8) | (tb << 16) | ((u32)talpha << 24);
-                            texels[(size_t)tv * texW + ts] = texel;
+                            texels[idx].store(texel, std::memory_order_relaxed);
                         }
                         return texel;
                     };
@@ -2453,7 +2470,7 @@ struct WideAccess
             for (int i; (i = nextStrip.fetch_add(1)) < strips;) strip(i);
         };
         static const bool prof = getenv("SSR_WIDE_PROF") != nullptr;
-        auto t0 = std::chrono::steady_clock::now();
+        const auto t0 = prof ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
         Pool->Start(job);
         Drawing = true;
         if (prof)
@@ -2478,6 +2495,17 @@ void WideWaitForTextures()
 void WideShutdown() { WideAccess::Shutdown(); }
 void WideReleaseGpu() { WideAccess::ReleaseGpu(); }
 void WideOnFlush(GPU3D& g, bool interpolate) { WideAccess::OnFlush(g, interpolate); }
+void WidePreparePairing(GPU3D& g)
+{
+    if (!g.RawCurrent.empty() && !g.RawPrevious.empty())
+    {
+        WideAccess::Pair(g.RawCurrent, g.RawPrevious, true, WideAccess::DirectPairing);
+        WideAccess::DirectPairingOwner = &g;
+    }
+    else
+        WideAccess::DirectPairingOwner = nullptr;
+}
+void WideClearPairing() { WideAccess::DirectPairingOwner = nullptr; }
 bool WideListsOnHelper() { return WideAccess::ListsOnHelper(); }
 bool WideReplayPaired(GPU3D& g, Vertex* vram, Polygon* pram, Polygon** list, u32& numPolys, u32& matched, size_t& frameSize)
 {
@@ -2487,6 +2515,7 @@ void WideOnRender(GPU& gpu, bool showingInterp) { WideAccess::OnRender(gpu, show
 void WideReplay(GPU3D& g, bool interpolate, Vertex* vram, Polygon* pram, Polygon** list,
     u32& numPolys, u32& matched)
 {
-    WideAccess::Replay(g, interpolate, 1, 1, vram, pram, list, numPolys, matched, g.RawCurrent, g.RawPrevious);
+    const WideAccess::Pairing* shared = (interpolate && WideAccess::DirectPairingOwner == &g) ? &WideAccess::DirectPairing : nullptr;
+    WideAccess::Replay(g, interpolate, 1, 1, vram, pram, list, numPolys, matched, g.RawCurrent, g.RawPrevious, 2048, 6144, shared);
 }
 }
