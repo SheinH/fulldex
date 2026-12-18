@@ -176,9 +176,8 @@ private:
     double Mean[32] {}, Max[32] {};
 };
 
-// The shaders are written for deko3D's compiler (GLSL 4.60); OpenGL 4.3 takes them as 4.30 with
-// uDraw as a plain uniform (WIDE_DRAW_UNIFORM), OpenGL ES 3.2 as 3.20 es with its precisions named
-// and WIDE_ES defined (wide_vsh.glsl).
+// The shaders are written for deko3D's compiler (GLSL 4.60); OpenGL 4.3 takes them as 4.30,
+// OpenGL ES 3.2 as 3.20 es with its precisions named and WIDE_ES defined (wide_vsh.glsl).
 std::string Source(const unsigned char* text, size_t size, bool isES, bool esPaths)
 {
     std::string s(reinterpret_cast<const char*>(text), size);
@@ -186,8 +185,7 @@ std::string Source(const unsigned char* text, size_t size, bool isES, bool esPat
     if (at != std::string::npos)
         s.replace(at, 12, isES ? "#version 320 es\n#define WIDE_ES 1\nprecision highp float;\nprecision highp int;\n"
                                  "precision highp sampler2D;\nprecision highp usampler2D;\nprecision highp usamplerBuffer;"
-                               : esPaths ? "#version 430 core\n#define WIDE_ES 1"
-                                         : "#version 430 core\n#define WIDE_DRAW_UNIFORM 1");
+                               : esPaths ? "#version 430 core\n#define WIDE_ES 1" : "#version 430 core");
     return s;
 }
 
@@ -246,6 +244,11 @@ public:
         const char* glVersion = (const char*)glGetString(GL_VERSION);
         IsES = glVersion && strstr(glVersion, "OpenGL ES");
         EsPaths = IsES || getenv("SSR_WIDEGPU_ES") != nullptr;
+        // (Qualcomm's Adreno: the 4-byte edge check below is for its driver, where reading the
+        // picture's two edge columns back stalls; on other chips the readback is as fast or faster.)
+        const char* glRenderer = (const char*)glGetString(GL_RENDERER);
+        Adreno = glRenderer && strstr(glRenderer, "Adreno");
+        fprintf(stderr, "[widegpu] graphics chip: %s%s\n", glRenderer ? glRenderer : "(unknown)", Adreno ? " (Adreno)" : "");
         if (EsPaths && !IsES) fprintf(stderr, "[widegpu] OpenGL: the OpenGL ES paths (SSR_WIDEGPU_ES)\n");
         if (IsES)
         {
@@ -288,8 +291,9 @@ public:
 #ifdef __ANDROID__
         if (ZeroCopy && WideGpuGLGetProc)
         {
-            static const bool edgeSsboOff = getenv("SSR_WIDEGPU_EDGE_SSBO") && !strcmp(getenv("SSR_WIDEGPU_EDGE_SSBO"), "0");
-            if (!edgeSsboOff) MemoryBarrier = (MemoryBarrierFn)WideGpuGLGetProc("glMemoryBarrier");
+            const char* edgeEnv = getenv("SSR_WIDEGPU_EDGE_SSBO");
+            const bool edgeSsboWanted = edgeEnv ? strcmp(edgeEnv, "0") != 0 : Adreno;
+            if (edgeSsboWanted) MemoryBarrier = (MemoryBarrierFn)WideGpuGLGetProc("glMemoryBarrier");
             EdgeSsbo = MemoryBarrier != nullptr;
             if (EdgeSsbo) fprintf(stderr, "[widegpu] zero copy: 4-byte SSBO edge check (replaces 1xH edge readbacks)\n");
         }
@@ -326,13 +330,15 @@ public:
                               : "a shader no longer has the line this build leaves out of it";
             return false;
         }
-        // (What each draw is told, as a plain uniform on both OpenGL and OpenGL ES: see
-        // wide_vsh.glsl. A program's uniform places are its own: the variants are asked separately.)
+        // (What each draw is told, as a plain uniform on OpenGL ES (and SSR_WIDEGPU_ES): see
+        // wide_vsh.glsl. A program's uniform places are its own: the variants are asked separately.
+        // Elsewhere -1, and the values go through DrawUBO.)
         DrawLoc[0] = glGetUniformLocation(MainProgram, "uDraw");
         DrawLoc[1] = glGetUniformLocation(EarlyProgram, "uDraw");
         DrawLocNoAttr[0] = glGetUniformLocation(MainNoAttrProgram, "uDraw");
         DrawLocNoAttr[1] = glGetUniformLocation(EarlyNoAttrProgram, "uDraw");
         glGenBuffers(1, &FrameUBO);
+        glGenBuffers(1, &DrawUBO);
         glGenBuffers(4, SSBO);
         glGenTextures(1, &PolyTex);
         glGenBuffers(1, &ReadPBO);
@@ -385,6 +391,8 @@ public:
         glBindTexture(GL_TEXTURE_BUFFER, 0);
         glBindBuffer(GL_UNIFORM_BUFFER, FrameUBO);
         glBufferData(GL_UNIFORM_BUFFER, sizeof(WideGpuFrameConstants), nullptr, GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_UNIFORM_BUFFER, DrawUBO);
+        glBufferData(GL_UNIFORM_BUFFER, 16, nullptr, GL_DYNAMIC_DRAW);
         if (WideGpuGLGetProc) ClipControl = (ClipControlFn)WideGpuGLGetProc(IsES ? "glClipControlEXT" : "glClipControl");
         // (OpenGL ES 3.0 and OpenGL 4.3; glad loads it for neither on OpenGL ES.)
         if (WideGpuGLGetProc) Invalidate = (InvalidateFn)WideGpuGLGetProc("glInvalidateFramebuffer");
@@ -438,6 +446,7 @@ public:
         glDeleteProgram(EarlyNoAttrProgram);
         glDeleteProgram(FinalNoAttrProgram);
         glDeleteBuffers(1, &FrameUBO);
+        glDeleteBuffers(1, &DrawUBO);
         glDeleteTextures(4, BufTex);
         glDeleteTextures(1, &PolyTex);
         glDeleteBuffers(1, &AtlasBuf);
@@ -537,6 +546,7 @@ public:
         glBindBuffer(GL_UNIFORM_BUFFER, FrameUBO);
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(f.Constants), &f.Constants);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, FrameUBO);
+        if (!EsPaths) glBindBufferBase(GL_UNIFORM_BUFFER, 1, DrawUBO);
         // (Written into the storage the picture before used while they fit in it: that picture has
         // been drawn and copied out by then (WideGpuGLWorker, one picture at a time), so nothing
         // reads the old contents, and only a picture with more of them than any before gives the
@@ -667,7 +677,12 @@ public:
                 boundProgram = program;
             }
             const u32 params[4] = { d.First, d.Pixels, (u32)d.DepthBias, f.WDepth ? 1u : 0u };
-            glUniform4ui(drawLoc[d.Early ? 1 : 0], params[0], params[1], params[2], params[3]);
+            if (EsPaths) glUniform4ui(drawLoc[d.Early ? 1 : 0], params[0], params[1], params[2], params[3]);
+            else
+            {
+                glBindBuffer(GL_UNIFORM_BUFFER, DrawUBO);
+                glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(params), params);
+            }
             const int depthFunc = (f.WDepth ? 2 : 0) | (d.DepthLequal ? 1 : 0);
             if (depthFunc != lastDepthFunc)
             {
@@ -1175,11 +1190,12 @@ private:
     // cannot read it: see Init and Submit's fogTarget.)
     GLuint MainNoAttrProgram = 0, EarlyNoAttrProgram = 0, FinalNoAttrProgram = 0;
     GLint DrawLoc[2] { -1, -1 }, DrawLocNoAttr[2] { -1, -1 };
-    GLuint FrameUBO = 0, SSBO[4] {}, ReadPBO = 0, EmptyVAO = 0, VertexVAO = 0;
+    GLuint FrameUBO = 0, DrawUBO = 0, SSBO[4] {}, ReadPBO = 0, EmptyVAO = 0, VertexVAO = 0;
     GLuint PolyTex = 0;    // the polygons as a buffer texture (OpenGL ES: wide_vsh.glsl)
     GLuint BufTex[4] {};   // the texture memory as bytes and 16-bit texels, the palette memory, the atlas (WIDE_TEXBUF)
     GLuint AtlasBuf = 0;
     bool IsES = false, EsPaths = false;
+    bool Adreno = false; // the graphics chip is a Qualcomm Adreno (GL_RENDERER; see Init)
     bool TexBuf = false, AtlasSynced = false;
     bool AttrPacked = false; // SSR_WIDEGPU_ATTR8: the second target RGB10_A2UI (see Init)
     GLuint MainFBO = 0, NoFogFBO = 0, FinalFBO = 0, ColorTex = 0, AttrTex = 0, FinalTex = 0, DepthRB = 0;

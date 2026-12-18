@@ -1779,18 +1779,50 @@ static bool FrameSkips2D(const GPU& gpu)
     return rc_frame_hidden && !(gpu.GPU2D_A.CaptureCnt & (1u << 31)) && ((gpu.GPU2D_A.DispCnt >> 16) & 3) != 3;
 }
 
+// ssrecomp: whether this frame's VBlank is about to put a value into what the render thread draws
+// with that is not the one it has. GPU3D::VBlank copies these out of the live registers on every
+// frame, not only when the game flushed a list, and the thread reads the copies as it rasterises.
+// When they all match, the copy writes back what the thread already sees, in whichever order the
+// two threads reach it.
+static bool RenderRegistersChange(const GPU3D& d)
+{
+    return d.RenderDispCnt != d.DispCnt
+        || d.RenderAlphaRef != d.AlphaRef
+        || d.RenderClearAttr1 != d.ClearAttr1
+        || d.RenderClearAttr2 != d.ClearAttr2
+        || d.RenderFogColor != d.FogColor
+        || d.RenderFogOffset != d.FogOffset * 0x200
+        || memcmp(d.RenderEdgeTable, d.EdgeTable, sizeof(d.RenderEdgeTable)) != 0
+        || memcmp(d.RenderToonTable, d.ToonTable, sizeof(d.RenderToonTable)) != 0
+        || d.RenderFogDensityTable[0] != d.FogDensityTable[0]
+        || memcmp(d.RenderFogDensityTable + 1, d.FogDensityTable, sizeof(d.FogDensityTable)) != 0
+        || d.RenderFogDensityTable[33] != d.FogDensityTable[31];
+}
+
+// ssrecomp: whether a VBlank DMA is armed, which GPU::VCount144 starts between the call above and
+// GPU3D::VBlank, and which can therefore put a new value in one of those registers after
+// RenderRegistersChange has looked. The modes are the ones GPU::VCount144 checks.
+static bool VBlankDmaArmed(const GPU& gpu)
+{
+    return gpu.NDS.DMAsInMode(0, 0x01) || gpu.NDS.DMAsInMode(1, 0x11);
+}
+
 void SoftRenderer::VCount144(GPU& gpu)
 {
     if (RenderThreadRunning.load(std::memory_order_relaxed) && !gpu.GPU3D.AbortFrame)
     {
-        // ssrecomp: the picture has to be done by now when this frame's 2D looks at its lines, or
-        // if the render thread is reading the GPU's live polygon/vertex banks (!ThreadCopy) before
-        // VBlank can swap them. The render thread already rasterises from private copies of the
-        // render registers (TakeRenderRegs), polygon/vertex lists (ThreadCopy), and flattened VRAM
-        // (updated only in RenderFrame after waiting on Sema_RenderDone), so hidden fast-forward
-        // frames with ThreadCopy do not need to stall here even when VBlank DMAs or register writes
-        // occur; the wait is deferred to RenderFrame when the next 3D picture begins.
-        if (RenderOutstanding && (!FrameSkips2D(gpu) || !ThreadCopy))
+        // ssrecomp: the picture has to be done by now when this frame's 2D looks at its lines, and
+        // whenever this frame's VBlank is about to change what the render thread reads. The
+        // registers it rasterises with are its own copy (TakeRenderRegs), which a flush's write of
+        // the live ones cannot reach, and which only needs the wait when the values would differ
+        // from the thread's (RenderRegistersChange). The polygons and vertices are its own copy too
+        // when it draws one (ThreadCopy, HandListToThread), so a flush's bank swap cannot reach
+        // them. Otherwise the wait is left to RenderFrame, which takes the end of a picture before
+        // it starts the next one: a picture drawn at the start of fast forward's batch is then not
+        // waited for by the frames between it and the one that shows it, which run on while the
+        // render thread draws, on its own core.
+        if (RenderOutstanding && (!FrameSkips2D(gpu) || !ThreadCopy
+                || RenderRegistersChange(gpu.GPU3D) || VBlankDmaArmed(gpu)))
         {
             SsrWaitTimer t(SsrStats().Wait3DNs);
             Platform::Semaphore_Wait(Sema_RenderDone);

@@ -54,7 +54,8 @@ layout (std140, binding = 0) uniform Frame
 
 // first vertex, which pixels (0 all, 1 opaque only, 2 translucent only), depth bias, W-buffering
 #if defined(WIDE_ES) || defined(WIDE_DRAW_UNIFORM)
-// (A plain uniform on OpenGL and OpenGL ES: avoids per-draw UBO glBufferSubData churn.)
+// (A plain uniform there: a buffer written again for each of a picture's few hundred draws makes
+// a phone's driver set a new one aside every time.)
 uniform uvec4 uDraw;
 #else
 layout (std140, binding = 1) uniform Draw
