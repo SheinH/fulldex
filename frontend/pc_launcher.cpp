@@ -410,6 +410,9 @@ std::string PrepareLaunch(const Launcher::Game& game)
     std::filesystem::create_directories(game.folder, ec);
     if (ec) return "CANNOT CREATE THE SAVES FOLDER";
     const std::string save = game.folder + "/" + game.saveName;
+    // (One folder per game: a game not saved yet has its folder made here, saves/<game>/, before the checks.)
+    std::filesystem::create_directories(std::filesystem::path(save).parent_path(), ec);
+    if (ec) return "CANNOT CREATE THE SAVES FOLDER";
     if (std::filesystem::exists(save, ec))
     {
         const std::string backup = save + ".prelaunch.bak";
