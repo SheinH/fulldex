@@ -8356,14 +8356,14 @@ int main(int argc, char** argv)
             toggle(M_REPELPROMPT, "REPEL PROMPT", Glass::I_INFO, Menu::P_NONE, cfg.repelPrompt,
                    "When a Repel wears off and the Bag has another, FullDex Nav opens on its Repel app: A uses one, B closes it.",
                    "Black 2 and White 2 ask by themselves.");
-            toggle(M_ZOOM, "ZOOM AND LOOK AROUND", Glass::I_SPARKLE, Menu::P_NONE, cfg.zoom,
+            toggle(M_ZOOM, "ZOOM AND LOOK AROUND", Glass::I_SPARKLE, Menu::P_ZOOMLVL, cfg.zoom,
                    "A click of the right stick (C on a keyboard) zooms out in steps to show more of the world, and the right stick looks around.",
                    "Text, menus and battles come back close by themselves.");
             toggle(M_ZOOM_TEXT, "AUTO ZOOM IN", Glass::I_SPARKLE, Menu::P_NONE, cfg.zoomText,
                    "A text box brings a zoomed-out view back close while you read it.", "Menus and battles always do.");
 #ifndef FULLDEX_NO_MELONDS // (BATTLE ZOOM: melonDS's renderer, not the native build's)
             if (funcWatchOn && !pt.on && bw2.battle >= 0)
-                picker(M_BATTLEZOOM, "BATTLE ZOOM", Glass::I_SPARKLE, Menu::P_NONE, { "OFF", "1.25X", "1.5X" }, std::clamp(cfg.battleZoom, 0, 2),
+                picker(M_BATTLEZOOM, "BATTLE ZOOM", Glass::I_SPARKLE, Menu::P_ZOOMLVL, { "OFF", "1.25X", "1.5X" }, std::clamp(cfg.battleZoom, 0, 2),
                        "Battles are drawn further out, so the Pokémon look smaller and sharper and more of the field shows.",
                        "Black, White, Black 2 and White 2, in widescreen. The battle's boxes and menus stay the same size.");
 #endif
@@ -8419,14 +8419,14 @@ int main(int argc, char** argv)
             }
 #endif
             if (NowPlaying::Supported())
-                toggle(M_MUSICQUIET, "QUIET GAME MUSIC", Glass::I_NOTE, Menu::P_NONE, cfg.musicQuiet,
+                toggle(M_MUSICQUIET, "QUIET GAME MUSIC", Glass::I_NOTE, Menu::P_SOUND, cfg.musicQuiet,
                        "While your own music app is playing, turn the game's music off and keep its sound effects.", "Its music comes back when yours stops or pauses.");
-            toggle(M_FFMUTE, "FAST FORWARD SOUND", Glass::I_FAST, Menu::P_NONE, !cfg.ffMute,
+            toggle(M_FFMUTE, "FAST FORWARD SOUND", Glass::I_FAST, Menu::P_SOUND, !cfg.ffMute,
                    "Keep the sound on while fast forwarding.", "Off keeps fast forward silent.");
             picker(M_FFMUSIC, "FAST FORWARD MUSIC", Glass::I_NOTE, Menu::P_NONE, { "STEADY", "SPED UP" }, cfg.ffMusicFast ? 1 : 0,
                    "Steady: the music goes on at its own speed while the game runs fast. Sped up: all of the sound plays faster and higher, with the game.",
                    "Sped up keeps the sound effects in step with what you see.");
-            toggle(M_MUSIC_JINGLES, "MUSIC THROUGH JINGLES", Glass::I_NOTE, Menu::P_NONE, cfg.musicThroughJingles,
+            toggle(M_MUSIC_JINGLES, "MUSIC THROUGH JINGLES", Glass::I_NOTE, Menu::P_SOUND, cfg.musicThroughJingles,
                    "While a jingle plays (a level up, an item), the game's music goes on silently instead of pausing, so it comes straight back.",
                    "Off: it pauses, as on a DS, and comes back a note at a time.");
         }
@@ -8608,7 +8608,7 @@ int main(int argc, char** argv)
         {
             settingsPage(Glass::I_FAST);
             section("SPEED", Glass::I_FAST);
-            toggle(M_FAST, "FAST FORWARD", Glass::I_FAST, Menu::P_NONE, fastLock,
+            toggle(M_FAST, "FAST FORWARD", Glass::I_FAST, Menu::P_FFON, fastLock,
                    "Keep the game fast forwarding until you turn it off.", "The fast forward button follows the Hold / Toggle setting below.");
             picker(M_FAST_BUTTON, "FAST FORWARD BUTTON", Glass::I_PAD, Menu::P_NONE, { "HOLD", "TOGGLE" }, cfg.fastButtonToggle ? 1 : 0,
                    "Hold: release to stop. Toggle: press once to start and again to stop.", "Applies to the keyboard, controller and on-screen fast forward button.");
@@ -8616,7 +8616,7 @@ int main(int argc, char** argv)
                 static const int speeds[] = { 2, 3, 4, 8 };
                 int i = 0;
                 while (i < 3 && speeds[i] < cfg.fastSpeed) i++;
-                picker(M_FAST_SPEED, "FAST SPEED", Glass::I_GAUGE, Menu::P_NONE, { "2X", "3X", "4X", "8X" }, i,
+                picker(M_FAST_SPEED, "FAST SPEED", Glass::I_GAUGE, Menu::P_SPEED, { "2X", "3X", "4X", "8X" }, i,
                        "How much faster fast forward runs.", "Higher speeds need a faster device.");
             }
             toggle(M_SMART_FAST, "SMART FAST", Glass::I_SPARKLE, Menu::P_NONE, cfg.smartFast,
@@ -8625,7 +8625,7 @@ int main(int argc, char** argv)
             toggle(M_BUSY_FAST, "SPEED UP WAITS", Glass::I_FAST, Menu::P_NONE, cfg.busyFast,
                    "Fast forward by itself while the game stops to work something out or load, with nothing moving (a ROM hack's double battles).",
                    "Back to normal speed as soon as the game carries on.");
-            picker(M_SLOW_MOTION, "SLOW MOTION", Glass::I_GAUGE, Menu::P_NONE, { "OFF", "1/2", "1/4" }, cfg.slowDivisor == 4 ? 2 : cfg.slowDivisor == 2 ? 1 : 0,
+            picker(M_SLOW_MOTION, "SLOW MOTION", Glass::I_GAUGE, Menu::P_SLOW, { "OFF", "1/2", "1/4" }, cfg.slowDivisor == 4 ? 2 : cfg.slowDivisor == 2 ? 1 : 0,
                    "Run the game at half or a quarter of its speed.", "Handy for tricky timing.");
             {
                 std::vector<std::string> shifts;
@@ -8635,13 +8635,13 @@ int main(int argc, char** argv)
                        "Going back to an earlier time can hold up the game's daily events for a while.");
             }
             section("ASSIST", Glass::I_REWIND);
-            toggle(M_AUTO_STATE, "AUTO SAVE STATE", Glass::I_SAVE, Menu::P_NONE, cfg.autoState,
+            toggle(M_AUTO_STATE, "AUTO SAVE STATE", Glass::I_SAVE, Menu::P_AUTOSAVE, cfg.autoState,
                    "Keep a separate DS state every minute, when backgrounded and on exit. Manual slots stay as they are.",
                    "Off by default. This does not replace saving in the game.");
-            toggle(M_AUTO_RESUME, "RESUME ON START", Glass::I_LOAD, Menu::P_NONE, cfg.autoResume,
+            toggle(M_AUTO_RESUME, "RESUME ON START", Glass::I_LOAD, Menu::P_RESUME, cfg.autoResume,
                    "Start this DS ROM from its automatic state when available. Your in-game save is kept.",
                    "Turn off to start normally. Changed ROMs use separate automatic states.");
-            toggle(M_TURBO_A, "TURBO A", Glass::I_PAD, Menu::P_NONE, cfg.turboA,
+            toggle(M_TURBO_A, "TURBO A", Glass::I_PAD, Menu::P_TURBO, cfg.turboA,
                    "Holding A presses it again and again.", "Speeds through text and repeated choices.");
             picker(M_REWIND_MB, "REWIND MEMORY", Glass::I_REWIND, Menu::P_NONE, { "OFF", "64 MB", "128 MB" }, cfg.rewindMb == 128 ? 2 : cfg.rewindMb == 64 ? 1 : 0,
                    "Keep recent moments in memory so you can step back.", "More memory goes further back.");

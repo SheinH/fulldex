@@ -839,6 +839,72 @@ inline void Picture(Canvas& c, int kind, int art, int x, int y, int w, int h, fl
         }
         break;
     }
+    case Menu::P_ZOOMLVL: // (BATTLE ZOOM, ZOOM AND LOOK AROUND: the game as close as each choice brings it)
+    {
+        static const float zoom[] = { 1.0f, 1.25f, 1.5f };
+        const float z = zoom[std::clamp(art, 0, 2)];
+        const Src f = Frame(c);
+        if (!f.p) { Glass::Round(c, x, y, w, h, r, 0xFF101820); break; }
+        const float sw = f.w / z, sh = f.h / z;
+        Image(c, f, (f.w - sw) / 2, (f.h - sh) / 2, sw, sh, x, y, w, h, true, r);
+        break;
+    }
+    case Menu::P_SPEED: // (FAST SPEED: the game with as many arrows over it as times faster)
+    {
+        Whole(c, Frame(c), x, y, w, h, r);
+        static const int arrows[] = { 2, 3, 4, 8 };
+        const int n = arrows[std::clamp(art, 0, 3)];
+        const float s = std::min(h * 0.11f, w * 0.7f / (n + 1));
+        const int pw = (int)(s * (n + 1.2f)), ph = (int)(s * 2.2f), px = x + (w - pw) / 2, py = y + h - ph - (int)(h * 0.08f);
+        Glass::Round(c, px, py, pw, ph, ph * 0.5f, 0xC8101820);
+        for (int i = 0; i < n; i++) Glass::DrawIcon(c, Glass::I_CHEVRON_R, px + s * (1.1f + i), py + ph * 0.5f, s * 0.8f, 0xFFFFFFFF);
+        break;
+    }
+    case Menu::P_SOUND:    // (QUIET GAME MUSIC, FAST FORWARD SOUND, MUSIC THROUGH JINGLES: a speaker, sounding or not)
+    case Menu::P_FFON:     // (FAST FORWARD: on or off)
+    case Menu::P_AUTOSAVE: // (AUTO SAVE STATE)
+    case Menu::P_RESUME:   // (RESUME ON START)
+    {
+        Glass::Round(c, x, y, w, h, r, art == 1 ? 0xFF1C2A3A : 0xFF141A22);
+        const int icon = kind == Menu::P_SOUND ? Glass::I_SPEAKER : kind == Menu::P_FFON ? Glass::I_FAST : kind == Menu::P_AUTOSAVE ? Glass::I_SAVE : Glass::I_LOAD;
+        const float s = std::min(w, h) * 0.22f, cx = x + w * 0.5f, cy = y + h * 0.5f;
+        Glass::DrawIcon(c, icon, cx, cy, s, art == 1 ? 0xFFFFFFFF : 0x70FFFFFF);
+        if (art == 1 && kind == Menu::P_SOUND)
+            for (int i = 1; i <= 2; i++) // (its sound: two arcs' worth of dots to the right)
+                for (int a = -2; a <= 2; a++)
+                    Glass::Round(c, (int)(cx + s * (1.1f + 0.45f * i) - s * 0.05f * a * a), (int)(cy + a * s * 0.22f * i), (int)(s * 0.14f), (int)(s * 0.14f), s * 0.07f, 0xFFFFFFFF);
+        if (art != 1) // (off: struck through)
+            for (int i = 0; i < 24; i++)
+            {
+                const float t = i / 23.0f;
+                Glass::Round(c, (int)(cx - s * 1.2f + t * s * 2.4f - s * 0.08f), (int)(cy - s * 1.2f + t * s * 2.4f - s * 0.08f), (int)(s * 0.16f), (int)(s * 0.16f), s * 0.08f, 0xFFE2574C);
+            }
+        break;
+    }
+    case Menu::P_SLOW: // (SLOW MOTION: the game, and how much slower)
+    {
+        Whole(c, Frame(c), x, y, w, h, r);
+        static const char* const said[] = { "1X", "1/2", "1/4" };
+        const int px = std::max(8, (int)(h * 0.16f));
+        const std::string t = said[std::clamp(art, 0, 2)];
+        const int bw = W(t, px, true, false) + px, bh = px + px / 2, bx = x + (w - bw) / 2, by = y + h - bh - (int)(h * 0.08f);
+        Glass::Round(c, bx, by, bw, bh, bh * 0.5f, 0xC8101820);
+        T(c, bx + px / 2, by + bh - px / 3 - 1, t, px, 0xFFFFFFFF, true, false);
+        break;
+    }
+    case Menu::P_TURBO: // (TURBO A: the A button, pressed over and over while it's held when on)
+    {
+        Glass::Round(c, x, y, w, h, r, 0xFF16202C);
+        const float d = std::min(w, h) * 0.42f, cx = x + w * 0.5f, cy = y + h * 0.5f;
+        if (art == 1)
+            for (int i = 2; i >= 1; i--)
+                Glass::Round(c, (int)(cx - d * (0.5f + 0.22f * i)), (int)(cy - d * (0.5f + 0.22f * i)), (int)(d * (1 + 0.44f * i)), (int)(d * (1 + 0.44f * i)),
+                             d * (0.5f + 0.22f * i), 0, i == 1 ? 0xA0FFFFFF : 0x50FFFFFF, std::max(1.0f, 1.6f * k));
+        Glass::Round(c, (int)(cx - d / 2), (int)(cy - d / 2), (int)d, (int)d, d / 2, 0xFFE2574C);
+        const int px = std::max(8, (int)(d * 0.5f));
+        T(c, (int)cx - W("A", px, true, false) / 2, (int)(cy + px * 0.36f), "A", px, 0xFFFFFFFF, true, false);
+        break;
+    }
     case Menu::P_FPS:
         Whole(c, Frame(c), x, y, w, h, r);
         if (art == 1)
@@ -2541,7 +2607,7 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
     {
         // (FPS's film strips are wide: one above the other, each with its name beside it.)
         const bool side = it.preview == P_MOTION;
-        const int cols = side ? 1 : choices <= 3 ? choices : choices <= 6 ? 3 : 4, rows = (choices + cols - 1) / cols;
+        const int cols = side ? 1 : choices <= 3 ? choices : choices == 4 ? 2 : choices <= 6 ? 3 : 4, rows = (choices + cols - 1) / cols;
         const int gapX = K(14), gapY = K(12), labelH = K(28), labelGap = K(10), sideW = side ? K(58) : 0;
         const int captionH = side ? K(26) : 0; // (under the strips: what the white edge means)
         const int regionW = innerW, regionH = regionBottom - regionTop - captionH;
