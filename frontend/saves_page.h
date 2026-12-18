@@ -25,7 +25,7 @@ struct SavesState
     bool link = false;      // Black 2 or White 2: the Memory Link row
     bool hack = false;      // a ROM hack: the Hub's tools only read its save (its items and data may be its own)
     size_t dsBytes = 524288; // Named DS hacks may expand their cartridge flash.
-    size_t want = 0;        // the save's size when not a DS or GBA game's (a 3DS game's: X and Y 405 KB, Omega Ruby and Alpha Sapphire 472 KB, Ultra Sun and Ultra Moon 435 KB)
+    size_t want = 0;        // the save's size when not a DS or GBA game's (a 3DS game's: X and Y 405 KB, Omega Ruby and Alpha Sapphire 472 KB, Sun and Moon 431 KB, Ultra Sun and Ultra Moon 435 KB)
     int listFirst = 0;      // the first of the rows shown, when they do not all fit
     std::string deleted;    // the slot deleted last (kept as <slot>.deleted until Undo Delete)
     std::string gameSave;   // a 3DS game's own save (its folder's data/user/savedata/<title id>/main), "" for the others
@@ -56,7 +56,7 @@ inline SavesState& Saves() { static SavesState s; return s; }
 inline size_t SavesWant3ds(const Game& g)
 {
     if (g.platform != N3DS) return 0;
-    return (g.code == "EKJA" || g.code == "EK2A" ? 0x65600 : g.code == "A2AA" || g.code == "A2BA" ? 0x6CC00 : 0x76000);
+    return (g.code == "EKJA" || g.code == "EK2A" ? 0x65600 : g.code == "A2AA" || g.code == "A2BA" ? 0x6CC00 : g.code == "BNDA" || g.code == "BNEA" ? 0x6BE00 : 0x76000);
 }
 // A game's save size for the save checks: a DS game's (DsSaveBytes: 512 KB, Boundless Black 2's 1 MB), a 3DS
 // game's (SavesWant3ds), 0 a GBA game's (SaveHealthOfData's 128 KB). (PR #281)
@@ -267,7 +267,8 @@ inline void SavesFor(const Game& g, const std::string& save)
     if (g.platform == N3DS && !g.folder.empty())
     {
         static const char* const ids[][2] = { { "EKJA", "0004000000055D00" }, { "EK2A", "0004000000055E00" }, { "ECRA", "000400000011C400" },
-                                             { "ECLA", "000400000011C500" }, { "A2AA", "00040000001B5000" }, { "A2BA", "00040000001B5100" } };
+                                             { "ECLA", "000400000011C500" }, { "BNDA", "0004000000164800" },
+                                             { "BNEA", "0004000000175E00" }, { "A2AA", "00040000001B5000" }, { "A2BA", "00040000001B5100" } };
         for (const auto& id : ids)
             if (g.code == id[0]) s.gameSave = g.folder + "/data/user/savedata/" + id[1] + "/main";
     }

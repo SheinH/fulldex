@@ -739,7 +739,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copie a pasta {} para o seu celular, na mesma pasta das suas ROMs (cabo USB, Google Drive, qualquer meio).
 FullDex on your phone finds it by itself and the game runs at full speed.	O FullDex do seu celular o encontra sozinho e o jogo roda em velocidade total.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 2 GB): DEPOIS ELE COMPILA
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	ESSE ARQUIVO NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 4 GB): DEPOIS ELE COMPILA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 2 GB): INICIA QUANDO ESTIVER PRONTO

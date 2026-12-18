@@ -756,7 +756,8 @@ inline void AddComingSoon(std::vector<Game>& games)
     // (Every 3DS game, so players see them: a dump found takes the tile's place (N3ds::DropPlaceholders); where
     // the game plays and none is found, the tile says Add ROM; where it cannot play yet, Coming Soon.)
     static const char* const titles[][2] = { { "EKJA", "POKEMON X" }, { "EK2A", "POKEMON Y" }, { "ECRA", "POKEMON OMEGA RUBY" },
-                                             { "ECLA", "POKEMON ALPHA SAPPHIRE" }, { "A2AA", "POKEMON ULTRA SUN" }, { "A2BA", "POKEMON ULTRA MOON" } };
+                                             { "ECLA", "POKEMON ALPHA SAPPHIRE" }, { "BNDA", "POKEMON SUN" }, { "BNEA", "POKEMON MOON" },
+                                             { "A2AA", "POKEMON ULTRA SUN" }, { "A2BA", "POKEMON ULTRA MOON" } };
     for (const auto& t : titles)
     {
         Game g;

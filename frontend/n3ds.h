@@ -1,4 +1,4 @@
-// Pokemon X, Y, Omega Ruby, Alpha Sapphire, Ultra Sun and Ultra Moon (3DS) in FullDex's game list.
+// Pokemon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon (3DS) in FullDex's game list.
 //
 // The games are the omega-nx programs, each in a folder of its own with its saves and settings:
 // FullDex lists them and starts them, and they come back to the list when the player quits.
@@ -90,12 +90,15 @@ extern char** environ; // (macOS: unistd.h does not declare it; EnvWith reads it
 
 namespace N3ds
 {
-struct Title { const char* code; const char* id; const char* name; };
+// (since20: a game the 3DS program of 1.9.3 and before does not have: listed only where the program here has it.)
+struct Title { const char* code; const char* id; const char* name; bool since20 = false; };
 inline const Title kTitles[] = {
     { "EKJA", "0004000000055D00", "POKEMON X" },
     { "EK2A", "0004000000055E00", "POKEMON Y" },
     { "ECRA", "000400000011C400", "POKEMON OMEGA RUBY" },
     { "ECLA", "000400000011C500", "POKEMON ALPHA SAPPHIRE" },
+    { "BNDA", "0004000000164800", "POKEMON SUN", true },
+    { "BNEA", "0004000000175E00", "POKEMON MOON", true },
     { "A2AA", "00040000001B5000", "POKEMON ULTRA SUN" },
     { "A2BA", "00040000001B5100", "POKEMON ULTRA MOON" },
 };
@@ -418,7 +421,7 @@ inline const Title* Check(std::string& path, bool rename = true, Hack* hack = nu
     const Title* t = ById(id);
     Hack h;
     const Title* base = t ? nullptr : HackOf(path, id, h);
-    if (!t && !base) { Skip(path, "NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)"); return nullptr; }
+    if (!t && !base) { Skip(path, "NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)"); return nullptr; }
     if (crypt == 1) { Skip(path, "ENCRYPTED: DECRYPT IT FIRST (GODMODE9 ON YOUR 3DS)", 3); return nullptr; }
     // (An older hack that kept its game's title id: where hacks play, its own; elsewhere it is listed as its game, as before.)
     if (t && hack && SameIdHack(path, *t, h)) { *hack = h; return t; }
@@ -486,24 +489,24 @@ inline Launcher::Game Make(const Title& t, const std::string& rom, const std::st
 // of the player's own and cloud saves use. SyncSave makes the two the same: whichever was written last
 // wins (a game played, or a save brought in by Import Save or cloud saves), the one it replaces backed up first.
 // (beforePlay: a backup of the save the game is about to start with, as the DS games make.)
-// (X and Y: 0x65600 bytes; Omega Ruby and Alpha Sapphire: 0x76000; Ultra Sun and Ultra Moon: 0x6CC00.)
-inline bool SaveSizeOk(uintmax_t n) { return n == 0x65600 || n == 0x76000 || n == 0x6CC00; }
+// (X and Y: 0x65600 bytes; Omega Ruby and Alpha Sapphire: 0x76000; Sun and Moon: 0x6BE00; Ultra Sun and Ultra Moon: 0x6CC00.)
+inline bool SaveSizeOk(uintmax_t n) { return n == 0x65600 || n == 0x76000 || n == 0x6BE00 || n == 0x6CC00; }
 inline std::string SaveName(const std::string& code)
 {
-    return code == "EKJA" ? "pokemonx.sav" : code == "EK2A" ? "pokemony.sav" : code == "ECLA" ? "alphasapphire.sav" : code == "A2AA" ? "ultrasun.sav" : code == "A2BA" ? "ultramoon.sav" : "omegaruby.sav";
+    return code == "EKJA" ? "pokemonx.sav" : code == "EK2A" ? "pokemony.sav" : code == "ECLA" ? "alphasapphire.sav" : code == "BNDA" ? "pokemonsun.sav" : code == "BNEA" ? "pokemonmoon.sav" : code == "A2AA" ? "ultrasun.sav" : code == "A2BA" ? "ultramoon.sav" : "omegaruby.sav";
 }
 // (A ROM hack's save is its own, named after its file as a DS hack's is: hack-pokemon-x-legacy.sav.)
 inline std::string SaveName(const Launcher::Game& g) { return g.hack ? Launcher::HackSave(g.rom) : SaveName(g.code); }
 // The game's folder in /switch on a Switch (the FullDex Builder's), and its program's name.
 inline std::string SwitchFolder(const std::string& code)
 {
-    return code == "EKJA" ? "pokemon-x" : code == "EK2A" ? "pokemon-y" : code == "ECLA" ? "pokemon-alpha-sapphire" : code == "A2AA" ? "pokemon-ultra-sun" : code == "A2BA" ? "pokemon-ultra-moon" : "omega-nx";
+    return code == "EKJA" ? "pokemon-x" : code == "EK2A" ? "pokemon-y" : code == "ECLA" ? "pokemon-alpha-sapphire" : code == "BNDA" ? "pokemon-sun" : code == "BNEA" ? "pokemon-moon" : code == "A2AA" ? "pokemon-ultra-sun" : code == "A2BA" ? "pokemon-ultra-moon" : "omega-nx";
 }
-// (The dump's size, as the notes say it: X, Y, Omega Ruby and Alpha Sapphire 2 GB, Ultra Sun and Ultra Moon 4 GB.)
-inline std::string DumpGb(const Launcher::Game& g) { return g.code == "A2AA" || g.code == "A2BA" ? "4" : "2"; }
+// (The dump's size, as the notes say it: X, Y, Omega Ruby and Alpha Sapphire 2 GB, Sun, Moon, Ultra Sun and Ultra Moon 4 GB.)
+inline std::string DumpGb(const Launcher::Game& g) { return g.code == "A2AA" || g.code == "A2BA" || g.code == "BNDA" || g.code == "BNEA" ? "4" : "2"; }
 inline std::string ProgramName(const std::string& code)
 {
-    return code == "EKJA" ? "Pokemon X" : code == "EK2A" ? "Pokemon Y" : code == "ECLA" ? "Pokemon Alpha Sapphire" : code == "A2AA" ? "Pokemon Ultra Sun" : code == "A2BA" ? "Pokemon Ultra Moon" : "Pokemon Omega Ruby";
+    return code == "EKJA" ? "Pokemon X" : code == "EK2A" ? "Pokemon Y" : code == "ECLA" ? "Pokemon Alpha Sapphire" : code == "BNDA" ? "Pokemon Sun" : code == "BNEA" ? "Pokemon Moon" : code == "A2AA" ? "Pokemon Ultra Sun" : code == "A2BA" ? "Pokemon Ultra Moon" : "Pokemon Omega Ruby";
 }
 inline std::string GameSave(const Launcher::Game& g) { return g.folder + "/data/user/savedata/" + IdOf(g) + "/main"; }
 inline bool ReadSave(const std::string& p, std::vector<unsigned char>& d)
@@ -651,6 +654,18 @@ inline void SyncSave(const Launcher::Game& g, const std::string& copy, bool befo
 
 // Whether this download has the 3DS games' program (AddPc found it).
 inline bool& ProgramHere() { static bool b = false; return b; }
+// The since20 games (Sun and Moon) the program here has, by code: found with the program (AddPc, AddAndroid,
+// AddSwitch). Without it such a game is not listed and its tile says Coming Soon, as an older download's
+// program (1.9.3's tools, a phone's or Switch's) cannot prepare or play it.
+inline std::set<std::string>& NewTitlesHere() { static std::set<std::string> s; return s; }
+inline bool ProgramPlays(const Title& t) { return !t.since20 || NewTitlesHere().count(t.code) > 0; }
+inline bool ProgramPlays(const std::string& code)
+{
+    for (const Title& t : kTitles)
+        if (code == t.code) return ProgramPlays(t);
+    return true;
+}
+inline const char* kTooOld = "THIS GAME NEEDS A NEWER 3DS FOLDER FROM THE FULLDEX DOWNLOAD";
 
 // A real game takes the place of its COMING SOON tile; and once their day has come, the tiles of
 // games this program cannot play here go (a platform without the 3DS programs).
@@ -681,6 +696,8 @@ inline void DropPlaceholders(std::vector<Launcher::Game>& games)
 #elif defined(__linux__) && !defined(__ANDROID__)
             stays = !ProgramHere();
 #endif
+            // (Sun and Moon where the program here does not have them: Coming Soon, not Add ROM.)
+            if (!ProgramPlays(g.code)) stays = true;
             if (stays)
             {
                 if (real) continue;
@@ -734,6 +751,7 @@ inline void AddSwitchDumps(const std::vector<std::string>& dirs, std::vector<Lau
 // (an older test folder of the same game is left out of the list).
 inline void AddSwitch(std::vector<Launcher::Game>& games, const std::string& root = "sdmc:/switch")
 {
+    NewTitlesHere().clear();
     DIR* d = opendir(root.c_str());
     if (!d) return;
     std::vector<std::string> names;
@@ -765,6 +783,7 @@ inline void AddSwitch(std::vector<Launcher::Game>& games, const std::string& roo
                 closedir(f);
             }
             if (nro.empty()) continue;
+            if (t.since20) NewTitlesHere().insert(t.code);
             fprintf(stderr, "[3ds] %s in %s (%s)\n", t.name, folder.c_str(), nro.c_str());
             const bool builders = name == builderFolder;
             if (bestIsBuilders && !builders) continue;
@@ -789,6 +808,7 @@ inline void AddAndroid(const std::vector<std::string>& romDirs, const std::strin
     SkipNote().clear(); SkipRank() = 0;
     PhoneCodes().clear();
     PhoneTextures().clear();
+    NewTitlesHere().clear();
     for (const std::string& dir : romDirs)
         if (DIR* d = opendir(dir.c_str()))
         {
@@ -800,6 +820,8 @@ inline void AddAndroid(const std::vector<std::string>& romDirs, const std::strin
                 }
             closedir(d);
         }
+    for (const Title& t : kTitles)
+        if (t.since20 && PhoneCodes().count(t.id)) NewTitlesHere().insert(t.code); // (made on a PC that has it)
     auto have = [&](const Title& t) {
         for (const Launcher::Game& o : games) if (o.platform == Launcher::N3DS && o.code == t.code) return true;
         return false;
@@ -807,7 +829,7 @@ inline void AddAndroid(const std::vector<std::string>& romDirs, const std::strin
     for (const Title& t : kTitles)
     {
         const std::string folder = appDir + "/3ds/" + t.id;
-        if (IsFile(folder + "/game.3ds")) games.push_back(Make(t, folder + "/game.3ds", folder));
+        if (IsFile(folder + "/game.3ds") && ProgramPlays(t)) games.push_back(Make(t, folder + "/game.3ds", folder));
     }
     for (const std::string& dir : romDirs)
     {
@@ -821,6 +843,7 @@ inline void AddAndroid(const std::vector<std::string>& romDirs, const std::strin
             if (!IsFile(path)) continue;
             const Title* t = Check(path);
             if (!t || have(*t)) continue;
+            if (!ProgramPlays(*t)) { Skip(path, kTooOld, 3); continue; }
             games.push_back(Make(*t, path, appDir + "/3ds/" + t->id));
             if (SaidOnce(path)) fprintf(stderr, "[3ds] %s: %s\n", t->name, path.c_str());
         }
@@ -851,6 +874,14 @@ inline void AddPc(const std::vector<std::string>& romDirs, const std::string& ap
 {
     ProgramHere() = true;
     SkipNote().clear(); SkipRank() = 0;
+    NewTitlesHere().clear();
+    {
+        char* base = SDL_GetBasePath();
+        const std::string titles = std::string(base ? base : "./") + "3ds/titles/";
+        if (base) SDL_free(base);
+        for (const Title& t : kTitles)
+            if (t.since20 && IsDir(titles + t.id)) NewTitlesHere().insert(t.code);
+    }
     for (const std::string& dir : romDirs)
     {
         DIR* d = opendir(dir.c_str());
@@ -862,6 +893,7 @@ inline void AddPc(const std::vector<std::string>& romDirs, const std::string& ap
             if (!IsFile(path)) continue;
             const Title* t = Check(path);
             if (!t) continue;
+            if (!ProgramPlays(*t)) { Skip(path, kTooOld, 3); continue; }
             bool dup = false;
             for (const Launcher::Game& o : games) dup |= o.platform == Launcher::N3DS && o.code == t->code;
             if (dup) continue;
@@ -1152,6 +1184,12 @@ inline void AddPc(const std::vector<std::string>& romDirs, const std::string& ap
 {
     ProgramHere() = HaveProgram(appDir);
     SkipNote().clear(); SkipRank() = 0;
+    NewTitlesHere().clear();
+    for (const Title& t : kTitles)
+    {
+        std::error_code ec;
+        if (t.since20 && std::filesystem::is_directory(W(ProgramDir(appDir) + "/titles/" + t.id), ec)) NewTitlesHere().insert(t.code);
+    }
     for (const std::string& dir : romDirs)
     {
         std::error_code ec;
@@ -1169,6 +1207,7 @@ inline void AddPc(const std::vector<std::string>& romDirs, const std::string& ap
 #endif
                 continue;
             }
+            if (!ProgramPlays(*t)) { Skip(path, kTooOld, 3); continue; }
             // (One tile a folder: a game's dump found twice is listed once; a hack beside its game is its own.)
             const std::string folder = appDir + "/3ds/" + FolderId(*t, &hack);
             bool dup = false;
@@ -1188,7 +1227,7 @@ inline void AddPc(const std::vector<std::string>& romDirs, const std::string& ap
             if (!it->is_directory(e2)) continue;
             const std::string path = it->path().u8string();
             const Title* t = ModsHackOf(path);
-            if (!t || !ProgramHere()) continue;
+            if (!t || !ProgramHere() || !ProgramPlays(*t)) continue;
             std::string dump;
             for (const Launcher::Game& o : games)
                 if (o.platform == Launcher::N3DS && !o.hack && o.code == t->code) { dump = o.rom; break; }

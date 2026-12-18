@@ -768,7 +768,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Kopiere den Ordner {} auf dein Handy, in denselben Ordner wie deine ROMs (USB-Kabel, Google Drive, egal wie).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex auf deinem Handy findet sie von selbst und das Spiel läuft mit voller Geschwindigkeit.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	{} WIRD ZU FULLDEX HINZUGEFÜGT (EINMALIG, ETWA 2 GB): DANACH WIRD ES ERSTELLT
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: KEIN VON FULLDEX UNTERSTÜTZTES 3DS-SPIEL (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: KEIN VON FULLDEX UNTERSTÜTZTES 3DS-SPIEL (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	DIESE DATEI IST KEIN VON FULLDEX UNTERSTÜTZTES 3DS-SPIEL
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	{} WIRD ZU FULLDEX HINZUGEFÜGT (EINMALIG, ETWA 4 GB): DANACH WIRD ES ERSTELLT
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	{} WIRD ZU FULLDEX HINZUGEFÜGT (EINMALIG, ETWA 2 GB): ES STARTET, SOBALD ES BEREIT IST
@@ -834,7 +834,6 @@ Add Your Games	Deine Spiele hinzufügen
 Done	Fertig
 Add ROMs	ROMs hinzufügen
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Lege deine ROMs (.nds-, .gba- und .3ds-Dateien) in einen Ordner auf diesem Gerät und wähle dann diesen Ordner. Sie erscheinen hier von selbst.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Lege deine ROMs in die Dateien-App: Auf meinem iPhone (oder iPad) > Pokemon DS Widescreen > roms. Sie erscheinen hier von selbst.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Lege deine ROMs in den roms-Ordner neben FullDex auf deiner SD-Karte. Sie erscheinen hier von selbst.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Lege deine ROMs (.nds-, .gba- und .3ds-Dateien) in deinen ROM-Ordner oder wähle einen anderen. Sie erscheinen hier von selbst.
 SET UP AGAIN	NEU EINRICHTEN
@@ -1001,6 +1000,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	DER PATCH IST ZU GROSS
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	KEINE IHRER ROMS IST DER DUMP, FÜR DEN DIESER PATCH ERSTELLT WURDE
 Patch: {}	PATCH: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Wähle deine ROMs (.nds, .gba, .gb oder .zip) aus Dateien, iCloud Drive oder einer anderen App, oder öffne eine mit FullDex. Sie können auch in die Dateien-App: Auf meinem iPhone (oder iPad) > Pokemon Fulldex > roms.
+Choose ROMs	ROMs auswählen
+Add Games To This Tab From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu diesem Tab hinzu (auf ein Spiel tippen)
+Add Games To Home From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu Start hinzu (auf ein Spiel tippen)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Ein Link, der dieses Spiel startet, ist kopiert. Erstelle in der Kurzbefehle-App einen neuen Kurzbefehl mit der Aktion „URLs öffnen“, füge den Link ein und wähle dann im Menü des Kurzbefehls „Zum Home-Bildschirm“.
+Open Shortcuts	Kurzbefehle öffnen
+Tap a row to change it, or drag its slider.	Tippe auf eine Zeile, um sie zu ändern, oder ziehe ihren Regler.
+Tap Picture to choose one of your photos.	Tippe auf Bild, um eines deiner Fotos zu wählen.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Der Code ist kopiert und Googles Seite ist offen: füge den Code dort ein, erlaube Fulldex und komm dann zurück.
+Save Folder	Spielstand-Ordner
+No Other Game Folders	Keine anderen Spielordner
+Save Folder Changed	Spielstand-Ordner geändert
+Bank	Bank
+Boxes	Boxen
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	Die Bank bewahrt deine Pokémon außerhalb deiner Spiele im Spielstand-Ordner auf. Ein Pokémon verlässt sie nur in ein Spiel seiner Generation oder einer neueren.
+{} moved to {} ({}). The game's save was backed up first.	{} wurde nach {} verschoben ({}). Der Spielstand wurde vorher gesichert.
+{} moved to {} ({}). Both saves were backed up first.	{} wurde nach {} verschoben ({}). Beide Spielstände wurden vorher gesichert.
+THERE IS NO ROOM IN THE BANK	IN DER BANK IST KEIN PLATZ MEHR
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	POKÉMON ENTWICKELN SICH IM SPIEL, NICHT IN DER BANK
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	DIE BANK BEWAHRT POKÉMON AUF: SIE TAUSCHT SIE NICHT
+Summary	Übersicht
+Close Summary	Übersicht schließen
+Copy As Showdown Text	Als Showdown-Text kopieren
+Nature	Wesen
+Ability	Fähigkeit
+Item	Item
+Met	Getroffen
+Stats	Werte
+Moves	Attacken
+IV	DV
+EV	FP
+Lv	Lv.
+Shiny	Schillernd
+Sort By Number	Nach Nummer sortieren
+Sort By Level	Nach Level sortieren
+Sort By IVs	Nach DV sortieren
+Sort By Type	Nach Typ sortieren
+The box is sorted.	Die Box ist sortiert.
+The box is sorted. The save was backed up first.	Die Box ist sortiert. Der Spielstand wurde vorher gesichert.
+Could not sort the box. {}	Die Box konnte nicht sortiert werden. {}
+Copied as Showdown text, and saved in the showdown folder.	Als Showdown-Text kopiert und im Ordner showdown gespeichert.
+Saved as Showdown text in the showdown folder.	Als Showdown-Text im Ordner showdown gespeichert.
+Could not save the Showdown text.	Der Showdown-Text konnte nicht gespeichert werden.
+An egg has no Showdown text.	Ein Ei hat keinen Showdown-Text.
+CHOOSE A BOX TO SORT	WÄHLE EINE BOX ZUM SORTIEREN
+IVs / EVs	DV / FP
+Sort This Box	Diese Box sortieren
+Select	Auswählen
+Unselect	Abwählen
+Clear Selection	Auswahl aufheben
+Selected	Ausgewählt
+Move {} Selected To {}	{} ausgewählte nach {} verschieben
+{} Pokémon moved to {}. Both saves were backed up first.	{} Pokémon nach {} verschoben. Beide Spielstände wurden vorher gesichert.
+{} Pokémon moved to {}. The game's save was backed up first.	{} Pokémon nach {} verschoben. Der Spielstand wurde vorher gesichert.
+{} could not move.	{} konnten nicht verschoben werden.
+None of them could move there.	Keines konnte dorthin verschoben werden.
+Could not move them. {}	Sie konnten nicht verschoben werden. {}
+Owned	Im Besitz
+Not Owned	Nicht im Besitz
+Edit	Bearbeiten
+Turn On Editing	Bearbeiten einschalten
+Turn Off Editing	Bearbeiten ausschalten
+Max IVs	DV maximieren
+Clear EVs	FP zurücksetzen
+Level 100	Level 100
+Max Friendship	Freundschaft maximieren
+Next Nature	Nächstes Wesen
+Other Ability	Andere Fähigkeit
+Nothing Looks Wrong	Nichts sieht falsch aus
+Changed.	Geändert.
+Changed. The save was backed up first.	Geändert. Der Spielstand wurde vorher gesichert.
+Could not change it. {}	Es konnte nicht geändert werden. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	Bearbeiten ist aus. Hier geänderte Pokémon sind in Online-Kämpfen oder -Tauschen eventuell nicht erlaubt.
+Editing is on. The save is backed up before each change.	Bearbeiten ist an. Der Spielstand wird vor jeder Änderung gesichert.
+Editing is off.	Bearbeiten ist aus.
+An IV above 31	Ein DV über 31
+An EV above 255	Ein FP über 255
+More than 510 EVs in all	Mehr als 510 FP insgesamt
+A level outside 1 to 100	Ein Level außerhalb von 1 bis 100
+A level below the one it was met at	Ein Level unter dem beim Treffen
+The same move twice	Dieselbe Attacke zweimal
+No first move	Keine erste Attacke
+A Pokémon this game does not have	Ein Pokémon, das es in diesem Spiel nicht gibt
+Mystery Gift	Geheimgeschehen
+Wonder Cards from the mystery-gift folder beside your saves	Wunderkarten aus dem Ordner mystery-gift neben deinen Spielständen
+Open Mystery Gift Folder	Ordner für Geheimgeschehen öffnen
+There is no save for {} yet: play it and save once, then add a gift.	Für {} gibt es noch keinen Spielstand: spiele und speichere einmal, dann füge ein Geschenk hinzu.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Im Ordner mystery-gift neben deinen Spielständen ist keine Wunderkarte für dieses Spiel. Lege dort Wunderkarten-Dateien ab (.pcd oder .wc4 für Diamant, Perl, Platin, HeartGold und SoulSilver; .pgf für Schwarz, Weiß, Schwarz 2 und Weiß 2) und wähle dann erneut Geheimgeschehen.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Wähle eine Wunderkarte. {} bekommt sie wie per Geheimgeschehen: der Bote überreicht sie. Dein Spielstand wird vorher gesichert.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Wähle eine Wunderkarte. {} bekommt sie wie per Geheimgeschehen: der Bote überreicht sie. Dein Spielstand wird vorher gesichert und in die Cloud geladen.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} wartet auf dich: der Bote überreicht es. Dein Spielstand von vorher ist in den Sicherungen.
+No gift added: {}	Kein Geschenk hinzugefügt: {}
+Rename Box	Box umbenennen
+Nickname	Spitzname
+BOX NAME	BOXNAME
+The Box's Name	Der Name der Box
+The Pokémon's Nickname	Der Spitzname des Pokémon
+The box is renamed.	Die Box ist umbenannt.
+Could not rename it. {}	Es konnte nicht umbenannt werden. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Nächste Box und Vorherige Box blättern durch die Boxen der Bank; am Ende ist immer eine leere.
+Nuzlocke Report	Nuzlocke-Bericht
+Where each Pokémon was met: the first in each place, and the rest	Wo jedes Pokémon getroffen wurde: das erste an jedem Ort und die übrigen
+Saved as {}	Gespeichert als {}
+Could not save the report.	Der Bericht konnte nicht gespeichert werden.
+The Hub cannot read this save's Pokémon, or it has none yet.	Der Hub kann die Pokémon dieses Spielstands nicht lesen, oder er hat noch keine.
+{} Pokémon met in {} places.	{} Pokémon an {} Orten getroffen.
+Trainer Card	Trainerpass
+Name, ID, money, badges and time played; money and items with editing on	Name, ID, Geld, Orden und Spielzeit; Geld und Items mit eingeschaltetem Bearbeiten
+ID {}	ID {}
+Money {}	Geld {}
+Badges {}	Orden {}
+Played {}	Gespielt {}
+{} items of {} kinds	{} Items von {} Arten
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Um Geld oder Items zu ändern, schalte Bearbeiten ein: Pokémon verschieben, die Übersicht eines Pokémon, Bearbeiten.
+Max Money	Geld maximieren
+Refill Items	Items auffüllen
+Money set to the most. Your save before it is in the backups.	Geld auf das Maximum gesetzt. Dein Spielstand von vorher ist in den Sicherungen.
+{} items refilled to 99. Your save before it is in the backups.	{} Items auf 99 aufgefüllt. Dein Spielstand von vorher ist in den Sicherungen.
+Every item is at 99 already.	Alle Items sind schon bei 99.
+Not changed: {}	Nicht geändert: {}
+The Hub cannot read this save's trainer card.	Der Hub kann den Trainerpass dieses Spielstands nicht lesen.
+Pick Up	Aufnehmen
+Put Here	Hier ablegen
+Put Back	Zurücklegen
+Holding {}: choose where it goes.	Du hältst {}: wähle, wohin es kommt.
+{} moved.	{} verschoben.
+{} moved. The saves were backed up first.	{} verschoben. Die Spielstände wurden vorher gesichert.
+Enter: put it here	Enter: hier ablegen
+Esc: put it back	Esc: zurücklegen
+Enter: pick up	Enter: aufnehmen
+Right: more	Rechts: mehr
+Right Box	Rechte Box
+Left Box	Linke Box
+An Empty Place	Ein freier Platz
+Enter puts {} here.	Enter legt {} hier ab.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Nimm ein Pokémon mit Enter auf und lege es hier ab, in diesem Spiel oder im anderen.
+THE PARTY IS ARRANGED IN THE GAME	DAS TEAM WIRD IM SPIEL SORTIERT
+Looks Right	Sieht richtig aus
+Check It	Prüfen
+Game Tools	Spielwerkzeuge
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	Geheimgeschehen, Trainerpass, Nuzlocke-Bericht und Sicherungen
+{} Games	{} Spiele
+{} Game	{} Spiel
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	Die Werkzeuge jedes Spiels: gib ihm ein Geheimgeschehen aus deinen Wunderkarten-Dateien, sieh dir seinen Trainerpass an, erstelle einen Nuzlocke-Bericht, wo jedes Pokémon getroffen wurde, und kehre zu einer Sicherung zurück.
+Open it to choose a game.	Öffne es, um ein Spiel zu wählen.
+No game has a save yet	Noch kein Spiel hat einen Spielstand
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Wähle ein Spiel für seine Werkzeuge: Geheimgeschehen, den Trainerpass, den Nuzlocke-Bericht und seine Sicherungen, Exporte und Importe.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Geld oder Items ändern braucht eingeschaltetes Bearbeiten (Pokémon verschieben, ein Pokémon, Bearbeiten). Jeder Spielstand wird vorher gesichert.
+A ROM hack's save is only read here: its items and data can be its own.	Der Spielstand eines ROM-Hacks wird hier nur gelesen: seine Items und Daten können eigene sein.
+Your Pokémon in every game and the Bank: move, sort, check and edit	Deine Pokémon aus jedem Spiel und der Bank: verschieben, sortieren, prüfen und bearbeiten
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	Deine Pokémon aus jedem Spiel und der Bank, Box für Box: nimm eins auf und lege es in einem anderen Spiel, der Bank oder einer anderen Box ab; sieh dir seine Übersicht an; sortiere und bearbeite.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Geld oder Items ändern braucht eingeschaltetes Bearbeiten (Bank, ein Pokémon, Bearbeiten). Jeder Spielstand wird vorher gesichert.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	Um Geld oder Items zu ändern, schalte Bearbeiten ein: Bank, ein Pokémon, Bearbeiten.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Der Spielstand eines ROM-Hacks wird hier nur angesehen: seine Pokémon können nicht aufgenommen werden.
+The save did not read back as written, so it was put back as it was	Der Spielstand ließ sich nicht wie geschrieben zurücklesen und wurde deshalb wiederhergestellt
+The save did not read back as written: restore its backup	Der Spielstand ließ sich nicht wie geschrieben zurücklesen: Stelle seine Sicherung wieder her
+Snapshots	Schnappschüsse
+None yet: copies you keep until you delete them	Noch keine: Kopien, die bleiben, bis du sie löschst
+1 kept	1 behalten
+{} kept	{} behalten
+Take A Snapshot	Schnappschuss machen
+Go Back To {}	Zurück zu {}
+Go Back To {}?	Zurück zu {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Ein Schnappschuss ist eine Kopie dieses Spielstands, die bleibt, bis du sie löschst, während Sicherungen kommen und gehen. Mach einen vor einer großen Entscheidung und kehre jederzeit dahin zurück.
+There is no save to take a snapshot of yet.	Es gibt noch keinen Spielstand für einen Schnappschuss.
+Could not take a snapshot.	Schnappschuss nicht möglich.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Schnappschuss gemacht. Er bleibt im Ordner snapshots neben deinen Spielständen, bis du ihn löschst.
+That snapshot is not there any more.	Dieser Schnappschuss ist nicht mehr da.
+The snapshot cannot be read.	Der Schnappschuss kann nicht gelesen werden.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Dein jetziger Spielstand kommt zuerst in die Sicherungen, damit „Sicherung wiederherstellen“ ihn zurückholen kann.
+Not restored: your save could not be backed up first.	Nicht wiederhergestellt: Dein Spielstand konnte vorher nicht gesichert werden.
+Not restored: {}	Nicht wiederhergestellt: {}
+Back to the snapshot from {}. Your save before it is in the backups.	Zurück beim Schnappschuss vom {}. Dein Spielstand davor ist in den Sicherungen.
+Copy {} Selected To {}	{} ausgewählte nach {} kopieren
+{} Pokémon copied to {}.	{} Pokémon nach {} kopiert.
+{} Pokémon copied to {}. The save there was backed up first.	{} Pokémon nach {} kopiert. Der Spielstand dort wurde vorher gesichert.
+Could not copy them. {}	Sie konnten nicht kopiert werden. {}
+None of them could be copied there.	Keines konnte dorthin kopiert werden.
+{} could not be copied.	{} konnten nicht kopiert werden.
+Release {} Selected	{} ausgewählte freilassen
+Yes, Release {}	Ja, {} freilassen
+Keep Them	Behalten
+Leaves its {} behind	Lässt {} zurück
+Forgets {}	Vergisst {}
+Move it anyway?	Trotzdem verschieben?
+Yes, Move It	Ja, verschieben
+Keep It Here	Hier lassen
+Released Pokémon are gone from the save for good. It is backed up first.	Freigelassene Pokémon sind endgültig aus dem Spielstand verschwunden. Er wird vorher gesichert.
+{} Pokémon released.	{} Pokémon freigelassen.
+{} Pokémon released. The save was backed up first.	{} Pokémon freigelassen. Der Spielstand wurde vorher gesichert.
+{} could not be released.	{} konnten nicht freigelassen werden.
+Could not release them. {}	Sie konnten nicht freigelassen werden. {}
+None of them could be released. {}	Keines konnte freigelassen werden. {}
+The last Pokémon in the party cannot be released	Das letzte Pokémon im Team kann nicht freigelassen werden
+Lock This Box	Diese Box sperren
+Unlock This Box	Diese Box entsperren
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Box gesperrt. Nichts darin kann verschoben, freigelassen, bearbeitet oder sortiert werden, und nichts Neues kommt hinein, bis du sie entsperrst.
+Box unlocked.	Box entsperrt.
+That box is locked	Diese Box ist gesperrt
+{} (Locked)	{} (gesperrt)
+Next Wallpaper	Nächster Hintergrund
+Previous Wallpaper	Vorheriger Hintergrund
+Wallpaper {} of {}. The save was backed up first.	Hintergrund {} von {}. Der Spielstand wurde vorher gesichert.
+Could not change the wallpaper. {}	Der Hintergrund konnte nicht geändert werden. {}
+Choose A Game On The Main Screen	Wähle ein Spiel auf dem Hauptbildschirm
+Ball	Ball
+Never	Nie
+Import Showdown Text	Showdown-Text importieren
+From The Clipboard	Aus der Zwischenablage
+{} added to {}. The save was backed up first.	{} wurde zu {} hinzugefügt. Der Spielstand wurde vorher gesichert.
+Could not import it. {}	Import nicht möglich. {}
+Could not import it: {} is not known.	Import nicht möglich: {} ist unbekannt.
+Could not import it: {} is not in this game.	Import nicht möglich: {} gibt es in diesem Spiel nicht.
+Could not import it: {} is not one of its abilities.	Import nicht möglich: {} ist keine seiner Fähigkeiten.
+Choose one of your games to import into	Wähle eines deiner Spiele für den Import
+No Pokémon is named in that text	Der Text nennt kein Pokémon
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Kein Showdown-Text gefunden. Kopiere zuerst ein Set oder lege .txt-Dateien in den Ordner showdown.
+Change A Move	Attacke ändern
+Held Item	Getragenes Item
+Set Level	Level festlegen
+No Held Item	Kein Item
+Search Again	Erneut suchen
+Move {}: {}	Attacke {}: {}
+Nothing matches {}.	Nichts passt zu {}.
+Move	Attacke
+Part Of A Move's Name	Teil des Attackennamens
+Part Of An Item's Name	Teil des Itemnamens
+A Level From 1 To 100	Ein Level von 1 bis 100
+It already knows that move	Es kennt diese Attacke schon
+A level is 1 to 100	Ein Level liegt zwischen 1 und 100
+That move is not in this game	Diese Attacke gibt es in diesem Spiel nicht
+That item is not in this game	Dieses Item gibt es in diesem Spiel nicht
+Set IVs	DV festlegen
+Set EVs	FP festlegen
+IVs	DV
+EVs	FP
+Six Numbers In Stat Order, Or One For All	Sechs Zahlen in Statuswert-Reihenfolge oder eine für alle
+Type one number or six	Geben Sie eine Zahl oder sechs ein
+Each number is 0 to 31	Jede Zahl liegt zwischen 0 und 31
+Each number is at most 255	Jede Zahl ist höchstens 255
+Each number is at most 252	Jede Zahl ist höchstens 252
+The six add up to at most 510	Die sechs ergeben zusammen höchstens 510
+IVs And EVs	DV und FP
+Space	Leerzeichen
+Shiny, Ball And More	Schillernd, Ball und mehr
+Make It Shiny	Schillernd machen
+Make It Not Shiny	Nicht schillernd machen
+Next Ball	Nächster Ball
+Give Pokérus	Pokérus geben
+Remove Pokérus	Pokérus entfernen
+Trainer Name	Trainername
+Met Level	Fanglevel
+The Original Trainer's Name	Der Name des ursprünglichen Trainers
+The Level It Was Met At, 0 To 100	Das Level beim Fang, 0 bis 100
+A name is 1 to 7 letters	Ein Name hat 1 bis 7 Zeichen
+A name is 1 to 12 letters	Ein Name hat 1 bis 12 Zeichen
+A met level is 0 to 100	Das Fanglevel liegt zwischen 0 und 100
+This game has no balls to choose	Dieses Spiel hat keine Bälle zur Auswahl
+Met Place	Fangort
+Met Date	Fangdatum
+Part Of A Place's Name	Teil eines Ortsnamens
+Year, Month And Day, Like 2008-03-15	Jahr, Monat und Tag, etwa 2008-03-15
+That place is not in this game	Diesen Ort gibt es in diesem Spiel nicht
+This game keeps no met date	Dieses Spiel speichert kein Fangdatum
+A date is a real day from 2000 to 2099	Ein Datum ist ein echter Tag zwischen 2000 und 2099
+Check Its Moves	Attacken prüfen
+The Bank has no game to check its moves against. Check it in a game's box.	Die Bank hat kein Spiel, an dem sich die Attacken prüfen lassen. Prüfen Sie es in der Box eines Spiels.
+The Bank has no game to check its moves against.	Die Bank hat kein Spiel, an dem sich die Attacken prüfen lassen.
+Check it in a game's box.	Prüfen Sie es in der Box eines Spiels.
+The move check reads a DS game of Gen 4 or 5 for now.	Die Attackenprüfung liest vorerst ein DS-Spiel der 4. oder 5. Generation.
+Could not read the game's data from its ROM.	Die Spieldaten konnten nicht aus dem ROM gelesen werden.
+Every move it knows can be learned in this game.	Alle seine Attacken können in diesem Spiel erlernt werden.
+No way found to learn {}. An event or a trade may have taught it.	Kein Weg gefunden, {} zu erlernen. Ein Event oder ein Tausch kann es erklären.
+No way found to learn {}.	Kein Weg gefunden, {} zu erlernen.
+An event or a trade may have taught it.	Ein Event oder ein Tausch kann es erklären.
+Held Item: {}	Getragenes Item: {}
+Level: {}	Level: {}
+Ball: {}	Ball: {}
+Trainer Name: {}	Trainer: {}
+Met Place: {}	Fangort: {}
+Met Date: {}	Fangdatum: {}
+Met Level: {}	Fanglevel: {}
+IVs: {}	DV: {}
+EVs: {}	FP: {}
+No way found to learn {}	Kein Weg gefunden, {} zu erlernen
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	KP, Ang, Ver, SpA, SpV, Ini, oder eine für alle
+An ability this Pokémon cannot have	Eine Fähigkeit, die dieses Pokémon nicht haben kann
+A gender this Pokémon cannot have	Ein Geschlecht, das dieses Pokémon nicht haben kann
+A gender its personality value does not give	Ein Geschlecht, das sein Persönlichkeitswert nicht ergibt
+A ball its game does not have	Ein Ball, den sein Spiel nicht hat
+A met place its game does not have	Ein Fangort, den sein Spiel nicht hat
+Fix It	Beheben
+Fixed 1 thing.	1 Sache behoben.
+Fixed {} things.	{} Sachen behoben.
+Nothing here can be fixed for you	Hier kann nichts für Sie behoben werden
+About It	Allgemein
+Where It Came From	Herkunft
+Friendship	Freundschaft
+Pokérus	Pokérus
+Move 1	Attacke 1
+Move 2	Attacke 2
+Move 3	Attacke 3
+Move 4	Attacke 4
+Yes	Ja
+No	Nein
+Type a new nickname.	Geben Sie einen neuen Spitznamen ein.
+Type a new value. What it can be is shown beside the box.	Geben Sie einen neuen Wert ein. Was er sein kann, steht neben dem Feld.
+Type a new value.	Geben Sie einen neuen Wert ein.
+What it can be is shown beside the box.	Was er sein kann, steht neben dem Feld.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	Das nächste Wesen. In Gen 3 und 4 ergibt es sich aus dem Persönlichkeitswert und wird dort nicht geändert.
+Its other ability, from Gen 5 on.	Seine andere Fähigkeit, ab Gen 5.
+Search by part of its name, then choose one of those found.	Suchen Sie nach einem Teil des Namens und wählen Sie dann einen Treffer.
+Sets friendship to the most, 255.	Setzt die Freundschaft auf das Maximum, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Schaltet Schillern an oder aus; Wesen, Geschlecht und Fähigkeit bleiben.
+Gives Pokérus or takes it away.	Gibt Pokérus oder nimmt ihn weg.
+The next ball its game has.	Der nächste Ball seines Spiels.
+Every IV to 31.	Alle DV auf 31.
+Every EV to 0.	Alle FP auf 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Behebt Fähigkeit, Geschlecht und Ball. Attacken und den Rest entscheiden Sie.
+Stops changes until you turn editing on again.	Sperrt Änderungen, bis Sie das Bearbeiten wieder einschalten.
+Back to the Summary.	Zurück zur Übersicht.
+Change Many	Mehrere ändern
+Max IVs For Each	DV für alle maximieren
+Clear EVs For Each	FP aller zurücksetzen
+Max Friendship For Each	Freundschaft aller maximieren
+Set Level For Each	Level für alle festlegen
+Fix Each One It Can	Alles Behebbare beheben
+Changes go to every Pokémon in this box.	Die Änderungen gelten für alle Pokémon in dieser Box.
+Changes go to the {} selected.	Die Änderungen gelten für die {} ausgewählten.
+Changed 1 Pokémon.	1 Pokémon geändert.
+Changed {} Pokémon.	{} Pokémon geändert.
+Nothing needed changing.	Nichts musste geändert werden.
+{} could not change.	{} konnten nicht geändert werden.
+The move check reads a GBA or DS game for now.	Die Attackenprüfung liest vorerst ein GBA- oder DS-Spiel.
+Find A Pokémon	Pokémon finden
+Find A Pokemon	Pokémon finden
+A Name, A Move, A Trainer Or Shiny	Ein Name, eine Attacke, ein Trainer oder schillernd
+Found it.	Gefunden.
+shiny	schillernd
+Open The Bag	Beutel öffnen
+Items	Items
+Key Items	Basis-Items
+TMs And HMs	TM und VM
+Mail	Briefe
+Medicine	Medizin
+Berries	Beeren
+Poké Balls	Pokébälle
+Battle Items	Kampf-Items
+Candies	Bonbons
+Z-Crystals	Kristalle Z
+Treasures	Schätze
+PC Items	PC-Items
+Other Items	Andere Items
+Items Bank	Item-Bank
+Next Page	Nächste Seite
+Previous Page	Vorherige Seite
+Add An Item	Item hinzufügen
+Change The Number	Anzahl ändern
+Put In The Items Bank	In die Item-Bank legen
+HOW MANY	WIE VIELE
+How Many	Wie viele
+A Number; 0 Takes It Away	Eine Zahl; 0 entfernt es
+Added.	Hinzugefügt.
+Put in the Items Bank.	In die Item-Bank gelegt.
+Taken into this game.	In dieses Spiel geholt.
+Could not write the Items Bank.	Die Item-Bank konnte nicht geschrieben werden.
+Turn on editing to change the bag.	Schalten Sie das Bearbeiten ein, um den Beutel zu ändern.
+That is more than the pocket holds	Das ist mehr, als die Tasche fasst
+That pocket is full	Diese Tasche ist voll
+There is nothing there	Dort ist nichts
+Type a number	Geben Sie eine Zahl ein
+Bag	Beutel
+Pockets	Taschen
+Items kept here can go into any of your games that has them.	Items hier können in jedes Ihrer Spiele, das sie hat.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Wählen Sie eine Tasche, dann ein Item, um die Anzahl zu ändern oder es in die Item-Bank zu legen.
+Lay Out A Living Dex	Lebenden Pokédex anlegen
+Yes, Lay It Out	Ja, anlegen
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Das ordnet die ganze Bank nach dem Pokédex: eins von jeder Art an seinem Platz, alle anderen danach. Die Bank wird vorher gesichert.
+Laid out {} kinds in Pokédex order.	{} Arten nach dem Pokédex geordnet.
+Nothing is missing.	Es fehlt nichts.
+Missing {}: {}.	Es fehlen {}: {}.
+{} more after them.	{} weitere danach.
+Could not lay it out.	Konnte nicht angelegt werden.
+The Bank is empty	Die Bank ist leer
+The move check reads a GBA, DS or 3DS game for now.	Die Attackenprüfung liest vorerst ein GBA-, DS- oder 3DS-Spiel.
+Missing {}: {} and more.	Es fehlen {}: {} und weitere.
+The save was backed up first.	Der Spielstand wurde vorher gesichert.
+Both saves were backed up first.	Beide Spielstände wurden vorher gesichert.
+The saves were backed up first.	Die Spielstände wurden vorher gesichert.
+The game's save was backed up first.	Der Spielstand wurde vorher gesichert.
+Placed {} Pokémon in Pokédex order.	{} Pokémon nach dem Pokédex geordnet.
+{} did not fit and are still in the Items Bank.	{} passten nicht hinein und bleiben in der Item-Bank.
+THE POCKET HOLDS NO MORE OF IT	DIE TASCHE FASST NICHT MEHR DAVON
+Most In A Stack	Höchstens pro Platz
+This pocket is empty.	Diese Tasche ist leer.
+Nothing is in the Items Bank yet.	In der Item-Bank ist noch nichts.
+Nothing matches.	Nichts gefunden.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Anzahl ändern legt fest, wie viele (0 nimmt es heraus). In die Item-Bank legen bewahrt es für deine anderen Spiele auf.
+Items kept here can go into any of your games that has them. A: take it into this game.	Items hier können in jedes deiner Spiele, das sie hat. A: in dieses Spiel übernehmen.
+A: add one to its pocket.	A: eins in seine Tasche legen.
+Choose a pocket, or the Items Bank.	Wähle eine Tasche oder die Item-Bank.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: Anzahl ändern oder in die Item-Bank legen. B: zurück zu den Taschen.
+Turn on editing to change the bag. B: back to the pockets.	Schalte Bearbeiten ein, um den Beutel zu ändern. B: zurück zu den Taschen.
+Saves found in other emulators are listed first, the newest at the top.	Spielstände aus anderen Emulatoren stehen zuerst, der neueste oben.
+A file you choose, the import folder, or another emulator's save	Eine gewählte Datei, der Importordner oder ein anderer Emulator
+From the import folder, or another emulator's save	Aus dem Importordner oder einem anderen Emulator
+Import {}?	{} importieren?
+It replaces {}'s save.	Er ersetzt den Spielstand von {}.
+Yours is backed up first, so Restore A Backup can bring it back.	Deiner wird vorher gesichert, damit „Sicherung wiederherstellen“ ihn zurückholen kann.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	Deiner wird vorher gesichert, damit „Sicherung wiederherstellen“ ihn zurückholen kann, und der neue kommt in die Cloud.
+Imported {}.	{} importiert.
+Not imported: {}.	Nicht importiert: {}.
+It cannot be read.	Er kann nicht gelesen werden.
+Not imported: your save could not be backed up first.	Nicht importiert: Dein Spielstand konnte vorher nicht gesichert werden.
+Choose the save to bring in.	Wähle den Spielstand, den du übernehmen willst.
+Your save as it is now is backed up first.	Dein jetziger Spielstand wird vorher gesichert.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	Dein jetziger Spielstand wird vorher gesichert, und der neue kommt in die Cloud.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Lege eine .sav (oder eine .dsv von DeSmuME) in den Importordner neben deinen Spielständen und wähle sie hier.
+Your save before it is in the backups.	Dein vorheriger Spielstand ist in den Sicherungen.
+Where To Catch	Fundorte
+Reading your games...	Deine Spiele werden gelesen...
+Not in the wild in your games.	In deinen Spielen nicht in freier Wildbahn.
+Grass	Gras
+Dark Grass	Hohes Gras
+Rustling Grass	Raschelndes Gras
+Surf	Surfer
+Rippling Water	Wellendes Wasser
+Fishing	Angeln
+Rippling Fishing	Angeln im wellenden Wasser
+Morning Grass	Gras (Morgen)
+Day Grass	Gras (Tag)
+Night Grass	Gras (Nacht)
+Rock Smash	Zertrümmerer
+Old Rod	Angel
+Good Rod	Profiangel
+Super Rod	Superangel
+Grass / Cave	Gras / Höhle
+Night Fishing Replacement	Angeln bei Nacht
+Poké Radar	Pokéradar
+With A GBA Game	Mit GBA-Spiel
+Swarm	Massenauftreten
+more place	weiterer Ort
+more places	weitere Orte
+Met at {} at Lv {}, where it lives in this game.	Getroffen: {} mit Lv. {}, wo es in diesem Spiel lebt.
+It is not in the wild in this game, so its met place was left as it was.	Es lebt in diesem Spiel nicht in freier Wildbahn, daher blieb sein Fundort unverändert.
+{} added to {}.	{} zu {} hinzugefügt.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	Persönlichkeitswert und IVs wurden wie bei einem wilden Pokémon gesetzt (IVs insgesamt um {} Punkte gesenkt).
+Its personality was set as a wild one's would be; its IVs stayed the same.	Der Persönlichkeitswert wurde wie bei einem wilden Pokémon gesetzt; die IVs blieben gleich.
+Hatch Eggs Soon	Eier Bald Schlüpfen Lassen
+Eggs ready to hatch: {}.	Eier kurz vor dem Schlüpfen: {}.
+There are no eggs in your boxes to hatch.	In deinen Boxen sind keine Eier zum Ausbrüten.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	Persönlichkeitswert und IVs wurden wie bei einem wilden Pokémon gesetzt (IVs um 1 Punkt gesenkt).
+Horde	Horde
+Wild	Wild
+SOS Battle	SOS-Kampf
+Hall Of Fame	Ruhmeshalle
+The teams that became Champion	Die Teams, die Champ wurden
+No team has entered the Hall of Fame yet.	Noch kein Team ist in der Ruhmeshalle.
+Teams in the Hall of Fame: {}.	Teams in der Ruhmeshalle: {}.
+The latest: {}.	Das letzte: {}.
+The first: {}.	Das erste: {}.
+Roaming Pokémon	Umherstreifendes Pokémon
+The legendary Pokémon that roams the region	Das legendäre Pokémon, das durch die Region streift
+No Pokémon roams in this game yet.	In diesem Spiel streift noch kein Pokémon umher.
+{} roams the region at Lv {}.	{} streift auf Level {} durch die Region.
+{} no longer roams: it was caught or defeated.	{} streift nicht mehr umher: Es wurde gefangen oder besiegt.
+Day Care	Pension
+Who is in the Day Care, and its egg; an egg made ready with editing on	Wer in der Pension ist und ihr Ei; ein Ei bereit mit eingeschaltetem Bearbeiten
+Event Flags	Ereignis-Flags
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Geschichte, Geschenke und legendäre Pokémon, mit den Namen von PKHeX; änderbar mit eingeschaltetem Bearbeiten
+Nobody is in the Day Care.	Niemand ist in der Pension.
+{} Lv {}, left at Lv {}	{} Lv. {}, abgegeben mit Lv. {}
+{} Lv {}	{} Lv. {}
+An egg is waiting at the Day Care.	In der Pension wartet ein Ei.
+These two can have an egg.	Diese beiden können ein Ei bekommen.
+These two cannot have an egg together.	Diese beiden können zusammen kein Ei bekommen.
+Egg Ready Now	Ei jetzt bereit
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Um ein Ei bereitzumachen, schalte Bearbeiten ein: Bank, ein Pokémon, Bearbeiten.
+An egg is waiting: take it from the Day Care man.	Ein Ei wartet: Hol es beim Pensionsleiter ab.
+Legendary Pokémon	Legendäre Pokémon
+Story	Geschichte
+Gifts And Trades	Geschenke und Tausche
+Events	Ereignisse
+Useful	Nützliches
+Named flags: {#}, {#} of them on.	Benannte Flags: {}, davon {} an.
+Choose one to turn it on or off.	Wähle eines, um es ein- oder auszuschalten.
+Changing one can confuse the story: your save is backed up first.	Eines zu ändern kann die Geschichte durcheinanderbringen: Dein Spielstand wird zuerst gesichert.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Um eines zu ändern, schalte Bearbeiten ein: Bank, ein Pokémon, Bearbeiten.
+Page {#} of {#}.	Seite {} von {}.
+Turned on: {}.	Eingeschaltet: {}.
+Turned off: {}.	Ausgeschaltet: {}.
+These two cannot have an egg together	Diese beiden können zusammen kein Ei bekommen
+No such flag in this game	Dieses Spiel hat dieses Flag nicht
+Teams: {#}, the newest first.	Teams: {}, das neueste zuerst.
+Entry {#}	Eintrag {}
+Newest	Neuestes
+Roaming	Streift umher
+Caught Or Defeated	Gefangen oder besiegt
+Left at Lv {}	Abgegeben mit Lv. {}
+Male	Männlich
+Female	Weiblich
+Leave a second Pokémon to have an egg.	Gib ein zweites Pokémon ab, um ein Ei zu bekommen.
+A: turn it on or off.	A: ein- oder ausschalten.
+This game has no named flags.	Dieses Spiel hat keine benannten Flags.
+Find A Flag	Flag finden
+Part Of A Flag's Name, Or Nothing For All	Teil eines Flag-Namens, oder nichts für alle
+Route 117	Route 117
+Battle Resort	Kampfresort
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	POKEMON DER ERSTEN BEIDEN GENERATIONEN GEHEN NUR IN SPIELE DER 7. GENERATION, WIE IN DEN ORIGINALSPIELEN
+Each number is 0 to 15	Jede Zahl liegt zwischen 0 und 15
+Each number is at most 65535	Jede Zahl ist höchstens 65535
+This game keeps no friendship	Dieses Spiel speichert keine Freundschaft
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -1769,7 +2280,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copia la carpeta {} a tu móvil, en la misma carpeta que tus ROMs (cable USB, Google Drive, lo que sea).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex en tu móvil lo encuentra solo y el juego va a toda velocidad.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	AÑADIENDO {} A FULLDEX (UNA VEZ, UNOS 2 GB): DESPUÉS SE CREA
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NO ES UN JUEGO DE 3DS COMPATIBLE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NO ES UN JUEGO DE 3DS COMPATIBLE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	ESE ARCHIVO NO ES UN JUEGO DE 3DS COMPATIBLE CON FULLDEX
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	AÑADIENDO {} A FULLDEX (UNA VEZ, UNOS 4 GB): DESPUÉS SE CREA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	AÑADIENDO {} A FULLDEX (UNA VEZ, UNOS 2 GB): EMPIEZA CUANDO ESTÉ LISTO
@@ -1835,7 +2346,6 @@ Add Your Games	Añade tus juegos
 Done	Hecho
 Add ROMs	Añadir ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Pon tus ROMs (archivos .nds, .gba y .3ds) en una carpeta de este dispositivo y luego elige esa carpeta. Aparecerán aquí solas.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Pon tus ROMs en la app Archivos: En mi iPhone (o iPad) > Pokemon DS Widescreen > roms. Aparecerán aquí solas.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Pon tus ROMs en la carpeta roms junto a FullDex en tu tarjeta SD. Aparecerán aquí solas.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Pon tus ROMs (archivos .nds, .gba y .3ds) en tu carpeta de ROMs o elige otra. Aparecerán aquí solas.
 SET UP AGAIN	CONFIGURAR DE NUEVO
@@ -2002,6 +2512,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	EL PARCHE ES DEMASIADO GRANDE
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NINGUNA DE TUS ROMS ES EL VOLCADO PARA EL QUE SE HIZO ESTE PARCHE
 Patch: {}	PARCHE: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Elige tus ROMs (.nds, .gba, .gb o .zip) desde Archivos, iCloud Drive u otra app, o abre una con FullDex. También pueden ir en la app Archivos: En mi iPhone (o iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Elegir ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Añade juegos a esta pestaña desde el menú de un juego (toca un juego)
+Add Games To Home From A Game's Menu (Tap A Game)	Añade juegos al inicio desde el menú de un juego (toca un juego)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Se ha copiado un enlace que abre este juego. En la app Atajos, crea un atajo nuevo con la acción Abrir URL, pega el enlace y elige Añadir a pantalla de inicio en el menú del atajo.
+Open Shortcuts	Abrir Atajos
+Tap a row to change it, or drag its slider.	Toca una fila para cambiarla o arrastra su control deslizante.
+Tap Picture to choose one of your photos.	Toca Imagen para elegir una de tus fotos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	El código está copiado y la página de Google está abierta: pega el código allí, permite Fulldex y vuelve.
+Save Folder	Carpeta de partida
+No Other Game Folders	No hay otras carpetas de juego
+Save Folder Changed	Carpeta de partida cambiada
+Bank	Banco
+Boxes	Cajas
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	El Banco guarda tus Pokémon fuera de tus juegos, en la carpeta de partidas. Un Pokémon solo sale hacia un juego de su misma generación o de una más nueva.
+{} moved to {} ({}). The game's save was backed up first.	{} se ha movido a {} ({}). Antes se hizo una copia de la partida del juego.
+{} moved to {} ({}). Both saves were backed up first.	{} se ha movido a {} ({}). Antes se hizo una copia de ambas partidas.
+THERE IS NO ROOM IN THE BANK	NO HAY SITIO EN EL BANCO
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	LOS POKÉMON EVOLUCIONAN EN UN JUEGO, NO EN EL BANCO
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	EL BANCO GUARDA POKÉMON: NO LOS INTERCAMBIA
+Summary	Resumen
+Close Summary	Cerrar resumen
+Copy As Showdown Text	Copiar como texto de Showdown
+Nature	Naturaleza
+Ability	Habilidad
+Item	Objeto
+Met	Conocido en
+Stats	Estadísticas
+Moves	Movimientos
+IV	IV
+EV	EV
+Lv	Nv
+Shiny	Variocolor
+Sort By Number	Ordenar por número
+Sort By Level	Ordenar por nivel
+Sort By IVs	Ordenar por IV
+Sort By Type	Ordenar por tipo
+The box is sorted.	La caja está ordenada.
+The box is sorted. The save was backed up first.	La caja está ordenada. Antes se hizo una copia de la partida.
+Could not sort the box. {}	No se pudo ordenar la caja. {}
+Copied as Showdown text, and saved in the showdown folder.	Copiado como texto de Showdown y guardado en la carpeta showdown.
+Saved as Showdown text in the showdown folder.	Guardado como texto de Showdown en la carpeta showdown.
+Could not save the Showdown text.	No se pudo guardar el texto de Showdown.
+An egg has no Showdown text.	Un huevo no tiene texto de Showdown.
+CHOOSE A BOX TO SORT	ELIGE UNA CAJA PARA ORDENAR
+IVs / EVs	IV / EV
+Sort This Box	Ordenar esta caja
+Select	Seleccionar
+Unselect	Quitar selección
+Clear Selection	Borrar selección
+Selected	Seleccionado
+Move {} Selected To {}	Mover {} seleccionados a {}
+{} Pokémon moved to {}. Both saves were backed up first.	{} Pokémon movidos a {}. Antes se hizo una copia de ambas partidas.
+{} Pokémon moved to {}. The game's save was backed up first.	{} Pokémon movidos a {}. Antes se hizo una copia de la partida del juego.
+{} could not move.	{} no se pudieron mover.
+None of them could move there.	Ninguno se pudo mover allí.
+Could not move them. {}	No se pudieron mover. {}
+Owned	En tu poder
+Not Owned	No en tu poder
+Edit	Editar
+Turn On Editing	Activar edición
+Turn Off Editing	Desactivar edición
+Max IVs	IV al máximo
+Clear EVs	Borrar EV
+Level 100	Nivel 100
+Max Friendship	Amistad al máximo
+Next Nature	Siguiente naturaleza
+Other Ability	Otra habilidad
+Nothing Looks Wrong	Nada parece incorrecto
+Changed.	Cambiado.
+Changed. The save was backed up first.	Cambiado. Antes se hizo una copia de la partida.
+Could not change it. {}	No se pudo cambiar. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	La edición está desactivada. Los Pokémon cambiados aquí podrían no admitirse en combates o intercambios en línea.
+Editing is on. The save is backed up before each change.	La edición está activada. La partida se copia antes de cada cambio.
+Editing is off.	La edición está desactivada.
+An IV above 31	Un IV mayor que 31
+An EV above 255	Un EV mayor que 255
+More than 510 EVs in all	Más de 510 EV en total
+A level outside 1 to 100	Un nivel fuera de 1 a 100
+A level below the one it was met at	Un nivel menor que el de su encuentro
+The same move twice	El mismo movimiento dos veces
+No first move	Sin primer movimiento
+A Pokémon this game does not have	Un Pokémon que este juego no tiene
+Mystery Gift	Regalo Misterioso
+Wonder Cards from the mystery-gift folder beside your saves	Cartas Misteriosas de la carpeta mystery-gift junto a tus partidas
+Open Mystery Gift Folder	Abrir carpeta de Regalo Misterioso
+There is no save for {} yet: play it and save once, then add a gift.	Aún no hay partida de {}: juega y guarda una vez, luego añade un regalo.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	No hay Cartas Misteriosas para este juego en la carpeta mystery-gift junto a tus partidas. Pon allí archivos de Cartas Misteriosas (.pcd o .wc4 para Diamante, Perla, Platino, Oro HeartGold y Plata SoulSilver; .pgf para Negro, Blanco, Negro 2 y Blanco 2) y vuelve a elegir Regalo Misterioso.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Elige una Carta Misteriosa. {} la recibe como con Regalo Misterioso: el repartidor te la entrega. Antes se hace una copia de tu partida.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Elige una Carta Misteriosa. {} la recibe como con Regalo Misterioso: el repartidor te la entrega. Antes se hace una copia de tu partida, que se sube a la nube.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} te está esperando: el repartidor te lo entrega. Tu partida anterior está en las copias.
+No gift added: {}	No se añadió el regalo: {}
+Rename Box	Renombrar caja
+Nickname	Mote
+BOX NAME	NOMBRE DE LA CAJA
+The Box's Name	El nombre de la caja
+The Pokémon's Nickname	El mote del Pokémon
+The box is renamed.	La caja tiene nuevo nombre.
+Could not rename it. {}	No se pudo renombrar. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Caja siguiente y Caja anterior recorren las cajas del Banco; al final siempre hay una vacía.
+Nuzlocke Report	Informe Nuzlocke
+Where each Pokémon was met: the first in each place, and the rest	Dónde se conoció a cada Pokémon: el primero de cada lugar y el resto
+Saved as {}	Guardado como {}
+Could not save the report.	No se pudo guardar el informe.
+The Hub cannot read this save's Pokémon, or it has none yet.	El Hub no puede leer los Pokémon de esta partida, o aún no tiene.
+{} Pokémon met in {} places.	{} Pokémon conocidos en {} lugares.
+Trainer Card	Ficha de Entrenador
+Name, ID, money, badges and time played; money and items with editing on	Nombre, ID, dinero, medallas y tiempo de juego; dinero y objetos con la edición activada
+ID {}	ID {}
+Money {}	Dinero {}
+Badges {}	Medallas {}
+Played {}	Jugado {}
+{} items of {} kinds	{} objetos de {} tipos
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Para cambiar el dinero o los objetos, activa la edición: Mover Pokémon, el Resumen de un Pokémon, Editar.
+Max Money	Dinero al máximo
+Refill Items	Rellenar objetos
+Money set to the most. Your save before it is in the backups.	Dinero al máximo. Tu partida anterior está en las copias.
+{} items refilled to 99. Your save before it is in the backups.	{} objetos rellenados a 99. Tu partida anterior está en las copias.
+Every item is at 99 already.	Todos los objetos ya están a 99.
+Not changed: {}	Sin cambios: {}
+The Hub cannot read this save's trainer card.	El Hub no puede leer la ficha de entrenador de esta partida.
+Pick Up	Coger
+Put Here	Dejar aquí
+Put Back	Devolver
+Holding {}: choose where it goes.	Llevas a {}: elige dónde va.
+{} moved.	{} movido.
+{} moved. The saves were backed up first.	{} movido. Antes se hizo una copia de las partidas.
+Enter: put it here	Intro: dejar aquí
+Esc: put it back	Esc: devolver
+Enter: pick up	Intro: coger
+Right: more	Derecha: más
+Right Box	Caja derecha
+Left Box	Caja izquierda
+An Empty Place	Un hueco libre
+Enter puts {} here.	Intro deja a {} aquí.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Coge un Pokémon con Intro y déjalo aquí, en este juego o en el otro.
+THE PARTY IS ARRANGED IN THE GAME	EL EQUIPO SE ORDENA EN EL JUEGO
+Looks Right	Parece correcto
+Check It	Revísalo
+Game Tools	Herramientas del juego
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	Regalo Misterioso, Ficha de Entrenador, Informe Nuzlocke y copias
+{} Games	{} juegos
+{} Game	{} juego
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	Las herramientas de cada juego: dale un Regalo Misterioso de tus archivos de Cartas Misteriosas, mira su Ficha de Entrenador, haz un Informe Nuzlocke de dónde se conoció a cada Pokémon y vuelve a una copia.
+Open it to choose a game.	Ábrelo para elegir un juego.
+No game has a save yet	Ningún juego tiene partida aún
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Elige un juego para sus herramientas: Regalo Misterioso, la Ficha de Entrenador, el Informe Nuzlocke y sus copias, exportaciones e importaciones.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Cambiar el dinero o los objetos requiere activar la edición (Mover Pokémon, un Pokémon, Editar). Cada partida se copia antes de escribir nada.
+A ROM hack's save is only read here: its items and data can be its own.	Aquí la partida de un hack solo se lee: sus objetos y datos pueden ser propios.
+Your Pokémon in every game and the Bank: move, sort, check and edit	Tus Pokémon de cada juego y del Banco: mueve, ordena, revisa y edita
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	Tus Pokémon de cada juego y del Banco, caja por caja: coge uno y déjalo en otro juego, el Banco u otra caja; mira su resumen; ordena y edita.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Cambiar el dinero o los objetos requiere activar la edición (Banco, un Pokémon, Editar). Cada partida se copia antes de escribir nada.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	Para cambiar el dinero o los objetos, activa la edición: Banco, un Pokémon, Editar.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Aquí la partida de un hack solo se mira: sus Pokémon no se pueden coger.
+The save did not read back as written, so it was put back as it was	El guardado no se leyó igual que se escribió, así que se dejó como estaba
+The save did not read back as written: restore its backup	El guardado no se leyó igual que se escribió: restaura su copia de seguridad
+Snapshots	Instantáneas
+None yet: copies you keep until you delete them	Ninguna aún: copias que guardas hasta que las borres
+1 kept	1 guardada
+{} kept	{} guardadas
+Take A Snapshot	Tomar una instantánea
+Go Back To {}	Volver a {}
+Go Back To {}?	¿Volver a {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Una instantánea es una copia de este guardado que se queda hasta que la borres, mientras las copias de seguridad van y vienen. Toma una antes de una gran decisión y vuelve a ella cuando quieras.
+There is no save to take a snapshot of yet.	Aún no hay guardado del que tomar una instantánea.
+Could not take a snapshot.	No se pudo tomar la instantánea.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Instantánea tomada. Se queda en la carpeta snapshots junto a tus guardados hasta que la borres.
+That snapshot is not there any more.	Esa instantánea ya no está.
+The snapshot cannot be read.	No se puede leer la instantánea.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Tu guardado actual va primero a las copias de seguridad, así que Restaurar una copia puede recuperarlo.
+Not restored: your save could not be backed up first.	No restaurado: no se pudo hacer copia de tu guardado antes.
+Not restored: {}	No restaurado: {}
+Back to the snapshot from {}. Your save before it is in the backups.	De vuelta a la instantánea del {}. Tu guardado anterior está en las copias de seguridad.
+Copy {} Selected To {}	Copiar {} seleccionados a {}
+{} Pokémon copied to {}.	{} Pokémon copiados a {}.
+{} Pokémon copied to {}. The save there was backed up first.	{} Pokémon copiados a {}. Antes se hizo copia de seguridad de ese guardado.
+Could not copy them. {}	No se pudieron copiar. {}
+None of them could be copied there.	Ninguno se pudo copiar allí.
+{} could not be copied.	{} no se pudieron copiar.
+Release {} Selected	Liberar {} seleccionados
+Yes, Release {}	Sí, liberar {}
+Keep Them	Conservarlos
+Leaves its {} behind	Deja atrás su {}
+Forgets {}	Olvida {}
+Move it anyway?	¿Moverlo de todos modos?
+Yes, Move It	Sí, moverlo
+Keep It Here	Dejarlo aquí
+Released Pokémon are gone from the save for good. It is backed up first.	Los Pokémon liberados desaparecen del guardado para siempre. Antes se hace una copia de seguridad.
+{} Pokémon released.	{} Pokémon liberados.
+{} Pokémon released. The save was backed up first.	{} Pokémon liberados. Antes se hizo copia de seguridad del guardado.
+{} could not be released.	{} no se pudieron liberar.
+Could not release them. {}	No se pudieron liberar. {}
+None of them could be released. {}	No se pudo liberar ninguno. {}
+The last Pokémon in the party cannot be released	No se puede liberar el último Pokémon del equipo
+Lock This Box	Bloquear esta caja
+Unlock This Box	Desbloquear esta caja
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Caja bloqueada. No se puede mover, liberar, editar ni ordenar nada de ella, ni entra nada nuevo, hasta que la desbloquees.
+Box unlocked.	Caja desbloqueada.
+That box is locked	Esa caja está bloqueada
+{} (Locked)	{} (bloqueada)
+Next Wallpaper	Siguiente fondo
+Previous Wallpaper	Fondo anterior
+Wallpaper {} of {}. The save was backed up first.	Fondo {} de {}. Antes se hizo copia de seguridad del guardado.
+Could not change the wallpaper. {}	No se pudo cambiar el fondo. {}
+Choose A Game On The Main Screen	Elige un juego en la pantalla principal
+Ball	Ball
+Never	Nunca
+Import Showdown Text	Importar texto de Showdown
+From The Clipboard	Desde el portapapeles
+{} added to {}. The save was backed up first.	{} se añadió a {}. Antes se hizo una copia de la partida.
+Could not import it. {}	No se pudo importar. {}
+Could not import it: {} is not known.	No se pudo importar: {} no se reconoce.
+Could not import it: {} is not in this game.	No se pudo importar: {} no está en este juego.
+Could not import it: {} is not one of its abilities.	No se pudo importar: {} no es una de sus habilidades.
+Choose one of your games to import into	Elige uno de tus juegos para importar
+No Pokémon is named in that text	Ese texto no nombra ningún Pokémon
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	No se encontró texto de Showdown. Copia un set primero o pon archivos .txt en la carpeta showdown.
+Change A Move	Cambiar un movimiento
+Held Item	Objeto equipado
+Set Level	Fijar nivel
+No Held Item	Sin objeto
+Search Again	Buscar de nuevo
+Move {}: {}	Movimiento {}: {}
+Nothing matches {}.	Nada coincide con {}.
+Move	Movimiento
+Part Of A Move's Name	Parte del nombre del movimiento
+Part Of An Item's Name	Parte del nombre del objeto
+A Level From 1 To 100	Un nivel del 1 al 100
+It already knows that move	Ya conoce ese movimiento
+A level is 1 to 100	El nivel va del 1 al 100
+That move is not in this game	Ese movimiento no está en este juego
+That item is not in this game	Ese objeto no está en este juego
+Set IVs	Elegir IVs
+Set EVs	Elegir EVs
+IVs	IVs
+EVs	EVs
+Six Numbers In Stat Order, Or One For All	Seis números en orden de estadísticas, o uno para todas
+Type one number or six	Escribe un número o seis
+Each number is 0 to 31	Cada número va del 0 al 31
+Each number is at most 255	Cada número es como máximo 255
+Each number is at most 252	Cada número es como máximo 252
+The six add up to at most 510	Los seis suman como máximo 510
+IVs And EVs	IVs y EVs
+Space	Espacio
+Shiny, Ball And More	Variocolor, Ball y más
+Make It Shiny	Hacerlo variocolor
+Make It Not Shiny	Quitar variocolor
+Next Ball	Siguiente Ball
+Give Pokérus	Dar Pokérus
+Remove Pokérus	Quitar Pokérus
+Trainer Name	Nombre del Entrenador
+Met Level	Nivel de encuentro
+The Original Trainer's Name	El nombre del Entrenador original
+The Level It Was Met At, 0 To 100	El nivel en que se encontró, de 0 a 100
+A name is 1 to 7 letters	Un nombre tiene de 1 a 7 letras
+A name is 1 to 12 letters	Un nombre tiene de 1 a 12 letras
+A met level is 0 to 100	El nivel de encuentro va del 0 al 100
+This game has no balls to choose	Este juego no tiene Balls para elegir
+Met Place	Lugar de encuentro
+Met Date	Fecha de encuentro
+Part Of A Place's Name	Parte del nombre de un lugar
+Year, Month And Day, Like 2008-03-15	Año, mes y día, como 2008-03-15
+That place is not in this game	Ese lugar no está en este juego
+This game keeps no met date	Este juego no guarda fecha de encuentro
+A date is a real day from 2000 to 2099	Una fecha es un día real entre 2000 y 2099
+Check Its Moves	Revisar sus movimientos
+The Bank has no game to check its moves against. Check it in a game's box.	El Banco no tiene un juego con el que revisar sus movimientos. Revísalo en la caja de un juego.
+The Bank has no game to check its moves against.	El Banco no tiene un juego con el que revisar sus movimientos.
+Check it in a game's box.	Revísalo en la caja de un juego.
+The move check reads a DS game of Gen 4 or 5 for now.	Por ahora la revisión de movimientos lee un juego de DS de la 4.ª o 5.ª generación.
+Could not read the game's data from its ROM.	No se pudieron leer los datos del juego de su ROM.
+Every move it knows can be learned in this game.	Todos sus movimientos se pueden aprender en este juego.
+No way found to learn {}. An event or a trade may have taught it.	No se encontró cómo aprender {}. Puede venir de un evento o un intercambio.
+No way found to learn {}.	No se encontró cómo aprender {}.
+An event or a trade may have taught it.	Puede venir de un evento o un intercambio.
+Held Item: {}	Objeto: {}
+Level: {}	Nivel: {}
+Ball: {}	Ball: {}
+Trainer Name: {}	Entrenador: {}
+Met Place: {}	Lugar de encuentro: {}
+Met Date: {}	Fecha de encuentro: {}
+Met Level: {}	Nivel de encuentro: {}
+IVs: {}	IVs: {}
+EVs: {}	EVs: {}
+No way found to learn {}	No se encontró cómo aprender {}
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	PS, Ata, Def, AtE, DfE, Vel, o uno para todas
+An ability this Pokémon cannot have	Una habilidad que este Pokémon no puede tener
+A gender this Pokémon cannot have	Un sexo que este Pokémon no puede tener
+A gender its personality value does not give	Un sexo que su valor de personalidad no da
+A ball its game does not have	Una Ball que su juego no tiene
+A met place its game does not have	Un lugar de encuentro que su juego no tiene
+Fix It	Arreglarlo
+Fixed 1 thing.	Se arregló 1 cosa.
+Fixed {} things.	Se arreglaron {} cosas.
+Nothing here can be fixed for you	Aquí no hay nada que se pueda arreglar por ti
+About It	General
+Where It Came From	Origen
+Friendship	Amistad
+Pokérus	Pokérus
+Move 1	Mov. 1
+Move 2	Mov. 2
+Move 3	Mov. 3
+Move 4	Mov. 4
+Yes	Sí
+No	No
+Type a new nickname.	Escribe un mote nuevo.
+Type a new value. What it can be is shown beside the box.	Escribe un valor nuevo. Lo que puede ser aparece junto a la casilla.
+Type a new value.	Escribe un valor nuevo.
+What it can be is shown beside the box.	Lo que puede ser aparece junto a la casilla.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	La siguiente naturaleza. En la 3.ª y 4.ª generación viene del valor de personalidad, así que no se cambia.
+Its other ability, from Gen 5 on.	Su otra habilidad, desde la 5.ª generación.
+Search by part of its name, then choose one of those found.	Busca por parte del nombre y elige uno de los encontrados.
+Sets friendship to the most, 255.	Pone la amistad al máximo, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Activa o quita el variocolor, conservando naturaleza, sexo y habilidad.
+Gives Pokérus or takes it away.	Da o quita el Pokérus.
+The next ball its game has.	La siguiente Ball de su juego.
+Every IV to 31.	Todos los IVs a 31.
+Every EV to 0.	Todos los EVs a 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Arregla la habilidad, el sexo y la Ball. Los movimientos y lo demás los decides tú.
+Stops changes until you turn editing on again.	Detiene los cambios hasta que vuelvas a activar la edición.
+Back to the Summary.	Volver al resumen.
+Change Many	Cambiar varios
+Max IVs For Each	IVs al máximo para todos
+Clear EVs For Each	Quitar EVs a todos
+Max Friendship For Each	Amistad al máximo para todos
+Set Level For Each	Nivel para todos
+Fix Each One It Can	Arreglar todo lo que se pueda
+Changes go to every Pokémon in this box.	Los cambios se aplican a todos los Pokémon de esta caja.
+Changes go to the {} selected.	Los cambios se aplican a los {} seleccionados.
+Changed 1 Pokémon.	Se cambió 1 Pokémon.
+Changed {} Pokémon.	Se cambiaron {} Pokémon.
+Nothing needed changing.	No hacía falta cambiar nada.
+{} could not change.	{} no se pudieron cambiar.
+The move check reads a GBA or DS game for now.	Por ahora la revisión de movimientos lee un juego de GBA o DS.
+Find A Pokémon	Buscar un Pokémon
+Find A Pokemon	Buscar un Pokémon
+A Name, A Move, A Trainer Or Shiny	Un nombre, un movimiento, un Entrenador o variocolor
+Found it.	Encontrado.
+shiny	variocolor
+Open The Bag	Abrir la Mochila
+Items	Objetos
+Key Items	Objetos clave
+TMs And HMs	MT y MO
+Mail	Cartas
+Medicine	Botiquín
+Berries	Bayas
+Poké Balls	Poké Balls
+Battle Items	Objetos de combate
+Candies	Caramelos
+Z-Crystals	Cristales Z
+Treasures	Tesoros
+PC Items	Objetos del PC
+Other Items	Otros objetos
+Items Bank	Banco de objetos
+Next Page	Página siguiente
+Previous Page	Página anterior
+Add An Item	Añadir un objeto
+Change The Number	Cambiar la cantidad
+Put In The Items Bank	Guardar en el banco de objetos
+HOW MANY	CUÁNTOS
+How Many	Cuántos
+A Number; 0 Takes It Away	Un número; 0 lo quita
+Added.	Añadido.
+Put in the Items Bank.	Guardado en el banco de objetos.
+Taken into this game.	Traído a este juego.
+Could not write the Items Bank.	No se pudo escribir el banco de objetos.
+Turn on editing to change the bag.	Activa la edición para cambiar la Mochila.
+That is more than the pocket holds	Es más de lo que cabe en el bolsillo
+That pocket is full	Ese bolsillo está lleno
+There is nothing there	No hay nada ahí
+Type a number	Escribe un número
+Bag	Mochila
+Pockets	Bolsillos
+Items kept here can go into any of your games that has them.	Los objetos guardados aquí pueden ir a cualquiera de tus juegos que los tenga.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Elige un bolsillo y luego un objeto para cambiar la cantidad o guardarlo en el banco de objetos.
+Lay Out A Living Dex	Ordenar una Pokédex viva
+Yes, Lay It Out	Sí, ordenarla
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Esto ordena todo el Banco según la Pokédex: uno de cada especie en su sitio y los demás después. Se hace una copia del Banco antes.
+Laid out {} kinds in Pokédex order.	{} especies ordenadas según la Pokédex.
+Nothing is missing.	No falta nada.
+Missing {}: {}.	Faltan {}: {}.
+{} more after them.	{} más después.
+Could not lay it out.	No se pudo ordenar.
+The Bank is empty	El Banco está vacío
+The move check reads a GBA, DS or 3DS game for now.	Por ahora la revisión de movimientos lee un juego de GBA, DS o 3DS.
+Missing {}: {} and more.	Faltan {}: {} y más.
+The save was backed up first.	Antes se hizo una copia de la partida.
+Both saves were backed up first.	Antes se hizo una copia de ambas partidas.
+The saves were backed up first.	Antes se hizo una copia de las partidas.
+The game's save was backed up first.	Antes se hizo una copia de la partida del juego.
+Placed {} Pokémon in Pokédex order.	{} Pokémon colocados en el orden de la Pokédex.
+{} did not fit and are still in the Items Bank.	{} no cabían y siguen en el Banco de Objetos.
+THE POCKET HOLDS NO MORE OF IT	EL BOLSILLO NO ADMITE MÁS
+Most In A Stack	Máximo por casilla
+This pocket is empty.	Este bolsillo está vacío.
+Nothing is in the Items Bank yet.	Aún no hay nada en el Banco de Objetos.
+Nothing matches.	No hay coincidencias.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Cambiar la cantidad fija cuántos hay (0 lo quita). Guardar en el Banco de Objetos lo guarda para tus otros juegos.
+Items kept here can go into any of your games that has them. A: take it into this game.	Los objetos guardados aquí pueden ir a cualquiera de tus juegos que los tenga. A: llevarlo a este juego.
+A: add one to its pocket.	A: añadir uno a su bolsillo.
+Choose a pocket, or the Items Bank.	Elige un bolsillo o el Banco de Objetos.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: cambiar la cantidad o guardarlo en el Banco de Objetos. B: volver a los bolsillos.
+Turn on editing to change the bag. B: back to the pockets.	Activa la edición para cambiar la mochila. B: volver a los bolsillos.
+Saves found in other emulators are listed first, the newest at the top.	Las partidas encontradas en otros emuladores aparecen primero, la más reciente arriba.
+A file you choose, the import folder, or another emulator's save	Un archivo que elijas, la carpeta de importación u otro emulador
+From the import folder, or another emulator's save	De la carpeta de importación u otro emulador
+Import {}?	¿Importar {}?
+It replaces {}'s save.	Reemplaza la partida de {}.
+Yours is backed up first, so Restore A Backup can bring it back.	La tuya se copia antes, así que «Restaurar una copia» puede recuperarla.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	La tuya se copia antes, así que «Restaurar una copia» puede recuperarla, y la nueva se sube a la nube.
+Imported {}.	{} importada.
+Not imported: {}.	No importada: {}.
+It cannot be read.	No se puede leer.
+Not imported: your save could not be backed up first.	No importada: tu partida no se pudo copiar antes.
+Choose the save to bring in.	Elige la partida que quieres traer.
+Your save as it is now is backed up first.	Tu partida actual se copia antes.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	Tu partida actual se copia antes, y la nueva se sube a la nube.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Pon un .sav (o un .dsv de DeSmuME) en la carpeta de importación junto a tus partidas y elígelo aquí.
+Your save before it is in the backups.	Tu partida anterior está en las copias.
+Where To Catch	Dónde capturarlo
+Reading your games...	Leyendo tus juegos...
+Not in the wild in your games.	No aparece en estado salvaje en tus juegos.
+Grass	Hierba
+Dark Grass	Hierba alta
+Rustling Grass	Hierba que se mueve
+Surf	Surf
+Rippling Water	Agua que burbujea
+Fishing	Pesca
+Rippling Fishing	Pesca en agua que burbujea
+Morning Grass	Hierba (mañana)
+Day Grass	Hierba (día)
+Night Grass	Hierba (noche)
+Rock Smash	Golpe roca
+Old Rod	Caña vieja
+Good Rod	Caña buena
+Super Rod	Supercaña
+Grass / Cave	Hierba / cueva
+Night Fishing Replacement	Pesca de noche
+Poké Radar	Pokéradar
+With A GBA Game	Con un juego de GBA
+Swarm	Aparición masiva
+more place	lugar más
+more places	lugares más
+Met at {} at Lv {}, where it lives in this game.	Encontrado en {} al Nv. {}, donde vive en este juego.
+It is not in the wild in this game, so its met place was left as it was.	No aparece en estado salvaje en este juego, así que su lugar de encuentro no se cambió.
+{} added to {}.	{} añadido a {}.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	Su personalidad y sus IV se ajustaron como los de uno salvaje (IV rebajados {} puntos en total).
+Its personality was set as a wild one's would be; its IVs stayed the same.	Su personalidad se ajustó como la de uno salvaje; sus IV no cambiaron.
+Hatch Eggs Soon	Eclosionar Huevos Pronto
+Eggs ready to hatch: {}.	Huevos listos para eclosionar: {}.
+There are no eggs in your boxes to hatch.	No hay huevos en tus cajas para eclosionar.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	Su personalidad y sus IV se ajustaron como los de uno salvaje (IV rebajados 1 punto).
+Horde	Horda
+Wild	Salvaje
+SOS Battle	Combate SOS
+Hall Of Fame	Salón de la Fama
+The teams that became Champion	Los equipos que llegaron a Campeón
+No team has entered the Hall of Fame yet.	Ningún equipo ha entrado aún en el Salón de la Fama.
+Teams in the Hall of Fame: {}.	Equipos en el Salón de la Fama: {}.
+The latest: {}.	El último: {}.
+The first: {}.	El primero: {}.
+Roaming Pokémon	Pokémon errante
+The legendary Pokémon that roams the region	El Pokémon legendario que vaga por la región
+No Pokémon roams in this game yet.	Aún no vaga ningún Pokémon en este juego.
+{} roams the region at Lv {}.	{} vaga por la región con nivel {}.
+{} no longer roams: it was caught or defeated.	{} ya no vaga: fue capturado o derrotado.
+Day Care	Guardería
+Who is in the Day Care, and its egg; an egg made ready with editing on	Quién está en la Guardería y su huevo; un huevo listo con la edición activada
+Event Flags	Indicadores de eventos
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Historia, regalos y Pokémon legendarios, con los nombres de PKHeX; se cambian con la edición activada
+Nobody is in the Day Care.	No hay nadie en la Guardería.
+{} Lv {}, left at Lv {}	{} Nv {}, dejado con Nv {}
+{} Lv {}	{} Nv {}
+An egg is waiting at the Day Care.	Hay un huevo esperando en la Guardería.
+These two can have an egg.	Estos dos pueden tener un huevo.
+These two cannot have an egg together.	Estos dos no pueden tener un huevo juntos.
+Egg Ready Now	Huevo listo ya
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Para tener un huevo listo, activa la edición: Banco, un Pokémon, Editar.
+An egg is waiting: take it from the Day Care man.	Hay un huevo esperando: recógelo del encargado de la Guardería.
+Legendary Pokémon	Pokémon legendarios
+Story	Historia
+Gifts And Trades	Regalos e intercambios
+Events	Eventos
+Useful	Útiles
+Named flags: {#}, {#} of them on.	Indicadores con nombre: {}, {} activados.
+Choose one to turn it on or off.	Elige uno para activarlo o desactivarlo.
+Changing one can confuse the story: your save is backed up first.	Cambiar uno puede confundir la historia: antes se hace una copia de tu partida.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Para cambiar uno, activa la edición: Banco, un Pokémon, Editar.
+Page {#} of {#}.	Página {} de {}.
+Turned on: {}.	Activado: {}.
+Turned off: {}.	Desactivado: {}.
+These two cannot have an egg together	Estos dos no pueden tener un huevo juntos
+No such flag in this game	Este juego no tiene ese indicador
+Teams: {#}, the newest first.	Equipos: {}, el más reciente primero.
+Entry {#}	Registro {}
+Newest	Más reciente
+Roaming	Vagando
+Caught Or Defeated	Capturado o derrotado
+Left at Lv {}	Dejado con Nv {}
+Male	Macho
+Female	Hembra
+Leave a second Pokémon to have an egg.	Deja un segundo Pokémon para tener un huevo.
+A: turn it on or off.	A: activarlo o desactivarlo.
+This game has no named flags.	Este juego no tiene indicadores con nombre.
+Find A Flag	Buscar un indicador
+Part Of A Flag's Name, Or Nothing For All	Parte del nombre de un indicador, o nada para ver todos
+Route 117	Ruta 117
+Battle Resort	Complejo Batalla
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	LOS POKEMON DE LAS DOS PRIMERAS GENERACIONES SOLO PASAN A JUEGOS DE LA GENERACIÓN 7, COMO EN LOS JUEGOS ORIGINALES
+Each number is 0 to 15	Cada número va del 0 al 15
+Each number is at most 65535	Cada número es como máximo 65535
+This game keeps no friendship	Este juego no guarda la amistad
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -2770,7 +3792,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copie le dossier {} sur ton téléphone, dans le même dossier que tes ROMs (câble USB, Google Drive, peu importe).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex sur ton téléphone le trouve tout seul et le jeu tourne à pleine vitesse.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	AJOUT DE {} À FULLDEX (UNE FOIS, ENVIRON 2 GO) : ENSUITE IL EST CRÉÉ
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: CE N'EST PAS UN JEU 3DS PRIS EN CHARGE PAR FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: CE N'EST PAS UN JEU 3DS PRIS EN CHARGE PAR FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	CE FICHIER N'EST PAS UN JEU 3DS PRIS EN CHARGE PAR FULLDEX
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	AJOUT DE {} À FULLDEX (UNE FOIS, ENVIRON 4 GO) : ENSUITE IL EST CRÉÉ
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	AJOUT DE {} À FULLDEX (UNE FOIS, ENVIRON 2 GO) : IL DÉMARRE QUAND IL EST PRÊT
@@ -2836,7 +3858,6 @@ Add Your Games	Ajoutez vos jeux
 Done	Terminé
 Add ROMs	Ajouter des ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Mettez vos ROMs (fichiers .nds, .gba et .3ds) dans un dossier de cet appareil, puis choisissez ce dossier. Elles apparaissent ici toutes seules.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Mettez vos ROMs dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon DS Widescreen > roms. Elles apparaissent ici toutes seules.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Mettez vos ROMs dans le dossier roms à côté de FullDex sur votre carte SD. Elles apparaissent ici toutes seules.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Mettez vos ROMs (fichiers .nds, .gba et .3ds) dans votre dossier de ROMs, ou choisissez-en un autre. Elles apparaissent ici toutes seules.
 SET UP AGAIN	RECONFIGURER
@@ -3003,6 +4024,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	LE PATCH EST TROP VOLUMINEUX
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	AUCUNE DE VOS ROMS N'EST LE DUMP POUR LEQUEL CE PATCH A ÉTÉ CRÉÉ
 Patch: {}	PATCH : {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Choisissez vos ROMs (.nds, .gba, .gb ou .zip) dans Fichiers, iCloud Drive ou une autre app, ou ouvrez-en une avec FullDex. Elles peuvent aussi aller dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Choisir des ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Ajoutez des jeux à cet onglet depuis le menu d'un jeu (touchez un jeu)
+Add Games To Home From A Game's Menu (Tap A Game)	Ajoutez des jeux à l'accueil depuis le menu d'un jeu (touchez un jeu)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Un lien qui lance ce jeu est copié. Dans l'app Raccourcis, créez un raccourci avec l'action Ouvrir les URL, collez le lien, puis choisissez Sur l'écran d'accueil dans le menu du raccourci.
+Open Shortcuts	Ouvrir Raccourcis
+Tap a row to change it, or drag its slider.	Touchez une ligne pour la modifier, ou faites glisser son curseur.
+Tap Picture to choose one of your photos.	Touchez Image pour choisir une de vos photos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Le code est copié et la page de Google est ouverte : collez-y le code, autorisez Fulldex, puis revenez.
+Save Folder	Dossier de sauvegarde
+No Other Game Folders	Aucun autre dossier de jeu
+Save Folder Changed	Dossier de sauvegarde changé
+Bank	Banque
+Boxes	Boîtes
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	La Banque garde vos Pokémon hors de vos jeux, dans le dossier des sauvegardes. Un Pokémon n'en sort que vers un jeu de sa génération ou d'une plus récente.
+{} moved to {} ({}). The game's save was backed up first.	{} déplacé vers {} ({}). La sauvegarde du jeu a été copiée avant.
+{} moved to {} ({}). Both saves were backed up first.	{} déplacé vers {} ({}). Les deux sauvegardes ont été copiées avant.
+THERE IS NO ROOM IN THE BANK	IL N'Y A PLUS DE PLACE DANS LA BANQUE
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	LES POKÉMON ÉVOLUENT DANS UN JEU, PAS DANS LA BANQUE
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	LA BANQUE GARDE LES POKÉMON : ELLE NE LES ÉCHANGE PAS
+Summary	Résumé
+Close Summary	Fermer le résumé
+Copy As Showdown Text	Copier en texte Showdown
+Nature	Nature
+Ability	Talent
+Item	Objet
+Met	Rencontré
+Stats	Statistiques
+Moves	Capacités
+IV	IV
+EV	EV
+Lv	N.
+Shiny	Chromatique
+Sort By Number	Trier par numéro
+Sort By Level	Trier par niveau
+Sort By IVs	Trier par IV
+Sort By Type	Trier par type
+The box is sorted.	La boîte est triée.
+The box is sorted. The save was backed up first.	La boîte est triée. La sauvegarde a été copiée avant.
+Could not sort the box. {}	Impossible de trier la boîte. {}
+Copied as Showdown text, and saved in the showdown folder.	Copié en texte Showdown et enregistré dans le dossier showdown.
+Saved as Showdown text in the showdown folder.	Enregistré en texte Showdown dans le dossier showdown.
+Could not save the Showdown text.	Impossible d'enregistrer le texte Showdown.
+An egg has no Showdown text.	Un œuf n'a pas de texte Showdown.
+CHOOSE A BOX TO SORT	CHOISISSEZ UNE BOÎTE À TRIER
+IVs / EVs	IV / EV
+Sort This Box	Trier cette boîte
+Select	Sélectionner
+Unselect	Désélectionner
+Clear Selection	Effacer la sélection
+Selected	Sélectionné
+Move {} Selected To {}	Déplacer {} sélectionnés vers {}
+{} Pokémon moved to {}. Both saves were backed up first.	{} Pokémon déplacés vers {}. Les deux sauvegardes ont été copiées avant.
+{} Pokémon moved to {}. The game's save was backed up first.	{} Pokémon déplacés vers {}. La sauvegarde du jeu a été copiée avant.
+{} could not move.	{} n'ont pas pu être déplacés.
+None of them could move there.	Aucun n'a pu y être déplacé.
+Could not move them. {}	Impossible de les déplacer. {}
+Owned	Possédés
+Not Owned	Non possédés
+Edit	Modifier
+Turn On Editing	Activer la modification
+Turn Off Editing	Désactiver la modification
+Max IVs	IV au maximum
+Clear EVs	Effacer les EV
+Level 100	Niveau 100
+Max Friendship	Amitié au maximum
+Next Nature	Nature suivante
+Other Ability	Autre talent
+Nothing Looks Wrong	Rien ne semble anormal
+Changed.	Modifié.
+Changed. The save was backed up first.	Modifié. La sauvegarde a été copiée avant.
+Could not change it. {}	Impossible de le modifier. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	La modification est désactivée. Les Pokémon modifiés ici peuvent être refusés en combat ou en échange en ligne.
+Editing is on. The save is backed up before each change.	La modification est activée. La sauvegarde est copiée avant chaque changement.
+Editing is off.	La modification est désactivée.
+An IV above 31	Un IV au-dessus de 31
+An EV above 255	Un EV au-dessus de 255
+More than 510 EVs in all	Plus de 510 EV au total
+A level outside 1 to 100	Un niveau hors de 1 à 100
+A level below the one it was met at	Un niveau inférieur à celui de la rencontre
+The same move twice	La même capacité deux fois
+No first move	Pas de première capacité
+A Pokémon this game does not have	Un Pokémon absent de ce jeu
+Mystery Gift	Cadeau Mystère
+Wonder Cards from the mystery-gift folder beside your saves	Cartes Mystère du dossier mystery-gift à côté de vos sauvegardes
+Open Mystery Gift Folder	Ouvrir le dossier Cadeau Mystère
+There is no save for {} yet: play it and save once, then add a gift.	Il n'y a pas encore de sauvegarde de {} : jouez et sauvegardez une fois, puis ajoutez un cadeau.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Aucune Carte Mystère pour ce jeu dans le dossier mystery-gift à côté de vos sauvegardes. Placez-y des fichiers de Cartes Mystère (.pcd ou .wc4 pour Diamant, Perle, Platine, HeartGold et SoulSilver ; .pgf pour Noir, Blanc, Noir 2 et Blanc 2), puis choisissez à nouveau Cadeau Mystère.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Choisissez une Carte Mystère. {} la reçoit comme avec Cadeau Mystère : le livreur vous la remet. Votre sauvegarde est copiée avant.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Choisissez une Carte Mystère. {} la reçoit comme avec Cadeau Mystère : le livreur vous la remet. Votre sauvegarde est copiée avant et envoyée dans le cloud.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} vous attend : le livreur vous le remet. Votre sauvegarde d'avant est dans les copies.
+No gift added: {}	Aucun cadeau ajouté : {}
+Rename Box	Renommer la boîte
+Nickname	Surnom
+BOX NAME	NOM DE LA BOÎTE
+The Box's Name	Le nom de la boîte
+The Pokémon's Nickname	Le surnom du Pokémon
+The box is renamed.	La boîte est renommée.
+Could not rename it. {}	Impossible de le renommer. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Boîte suivante et Boîte précédente parcourent les boîtes de la Banque ; il y en a toujours une vide à la fin.
+Nuzlocke Report	Rapport Nuzlocke
+Where each Pokémon was met: the first in each place, and the rest	Où chaque Pokémon a été rencontré : le premier de chaque lieu, puis les autres
+Saved as {}	Enregistré sous {}
+Could not save the report.	Impossible d'enregistrer le rapport.
+The Hub cannot read this save's Pokémon, or it has none yet.	Le Hub ne peut pas lire les Pokémon de cette sauvegarde, ou elle n'en a pas encore.
+{} Pokémon met in {} places.	{} Pokémon rencontrés dans {} lieux.
+Trainer Card	Carte Dresseur
+Name, ID, money, badges and time played; money and items with editing on	Nom, ID, argent, badges et temps de jeu ; argent et objets avec la modification activée
+ID {}	ID {}
+Money {}	Argent {}
+Badges {}	Badges {}
+Played {}	Joué {}
+{} items of {} kinds	{} objets de {} sortes
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Pour changer l'argent ou les objets, activez la modification : Déplacer des Pokémon, le Résumé d'un Pokémon, Modifier.
+Max Money	Argent au maximum
+Refill Items	Remplir les objets
+Money set to the most. Your save before it is in the backups.	Argent au maximum. Votre sauvegarde d'avant est dans les copies.
+{} items refilled to 99. Your save before it is in the backups.	{} objets remplis à 99. Votre sauvegarde d'avant est dans les copies.
+Every item is at 99 already.	Tous les objets sont déjà à 99.
+Not changed: {}	Non modifié : {}
+The Hub cannot read this save's trainer card.	Le Hub ne peut pas lire la carte dresseur de cette sauvegarde.
+Pick Up	Prendre
+Put Here	Poser ici
+Put Back	Remettre
+Holding {}: choose where it goes.	Vous tenez {} : choisissez où le poser.
+{} moved.	{} déplacé.
+{} moved. The saves were backed up first.	{} déplacé. Les sauvegardes ont été copiées avant.
+Enter: put it here	Entrée : poser ici
+Esc: put it back	Échap : remettre
+Enter: pick up	Entrée : prendre
+Right: more	Droite : plus
+Right Box	Boîte de droite
+Left Box	Boîte de gauche
+An Empty Place	Une place libre
+Enter puts {} here.	Entrée pose {} ici.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Prenez un Pokémon avec Entrée et posez-le ici, dans ce jeu ou dans l'autre.
+THE PARTY IS ARRANGED IN THE GAME	L'ÉQUIPE SE RANGE DANS LE JEU
+Looks Right	Semble correct
+Check It	À vérifier
+Game Tools	Outils de jeu
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	Cadeau Mystère, Carte Dresseur, Rapport Nuzlocke et copies
+{} Games	{} jeux
+{} Game	{} jeu
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	Les outils de chaque jeu : offrez-lui un Cadeau Mystère depuis vos fichiers de Cartes Mystère, voyez sa Carte Dresseur, faites un Rapport Nuzlocke des lieux de rencontre et revenez à une copie.
+Open it to choose a game.	Ouvrez-le pour choisir un jeu.
+No game has a save yet	Aucun jeu n'a encore de sauvegarde
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Choisissez un jeu pour ses outils : Cadeau Mystère, la Carte Dresseur, le Rapport Nuzlocke, et ses copies, exports et imports.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Changer l'argent ou les objets demande d'activer la modification (Déplacer des Pokémon, un Pokémon, Modifier). Chaque sauvegarde est copiée avant toute écriture.
+A ROM hack's save is only read here: its items and data can be its own.	Ici, la sauvegarde d'un hack est seulement lue : ses objets et données peuvent lui être propres.
+Your Pokémon in every game and the Bank: move, sort, check and edit	Vos Pokémon de chaque jeu et de la Banque : déplacer, trier, vérifier et modifier
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	Vos Pokémon de chaque jeu et de la Banque, boîte par boîte : prenez-en un et posez-le dans un autre jeu, la Banque ou une autre boîte ; voyez son résumé ; triez et modifiez.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Changer l'argent ou les objets demande d'activer la modification (Banque, un Pokémon, Modifier). Chaque sauvegarde est copiée avant toute écriture.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	Pour changer l'argent ou les objets, activez la modification : Banque, un Pokémon, Modifier.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Ici, la sauvegarde d'un hack se consulte seulement : ses Pokémon ne peuvent pas être pris.
+The save did not read back as written, so it was put back as it was	La sauvegarde ne se relisait pas comme écrite, elle a donc été remise comme avant
+The save did not read back as written: restore its backup	La sauvegarde ne se relisait pas comme écrite : restaurez sa copie
+Snapshots	Instantanés
+None yet: copies you keep until you delete them	Aucun pour l'instant : des copies gardées jusqu'à ce que vous les supprimiez
+1 kept	1 gardé
+{} kept	{} gardés
+Take A Snapshot	Prendre un instantané
+Go Back To {}	Revenir au {}
+Go Back To {}?	Revenir au {} ?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Un instantané est une copie de cette sauvegarde qui reste jusqu'à ce que vous la supprimiez, alors que les copies de secours vont et viennent. Prenez-en un avant un grand choix et revenez-y quand vous voulez.
+There is no save to take a snapshot of yet.	Il n'y a pas encore de sauvegarde à prendre en instantané.
+Could not take a snapshot.	Impossible de prendre l'instantané.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Instantané pris. Il reste dans le dossier snapshots à côté de vos sauvegardes jusqu'à ce que vous le supprimiez.
+That snapshot is not there any more.	Cet instantané n'est plus là.
+The snapshot cannot be read.	L'instantané ne peut pas être lu.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Votre sauvegarde actuelle part d'abord dans les copies de secours, donc Restaurer une copie peut la ramener.
+Not restored: your save could not be backed up first.	Non restauré : votre sauvegarde n'a pas pu être copiée d'abord.
+Not restored: {}	Non restauré : {}
+Back to the snapshot from {}. Your save before it is in the backups.	Retour à l'instantané du {}. Votre sauvegarde d'avant est dans les copies de secours.
+Copy {} Selected To {}	Copier {} sélectionnés vers {}
+{} Pokémon copied to {}.	{} Pokémon copiés vers {}.
+{} Pokémon copied to {}. The save there was backed up first.	{} Pokémon copiés vers {}. Cette sauvegarde a d'abord été copiée.
+Could not copy them. {}	Impossible de les copier. {}
+None of them could be copied there.	Aucun n'a pu y être copié.
+{} could not be copied.	{} n'ont pas pu être copiés.
+Release {} Selected	Relâcher {} sélectionnés
+Yes, Release {}	Oui, relâcher {}
+Keep Them	Les garder
+Leaves its {} behind	Laisse derrière lui : {}
+Forgets {}	Oublie {}
+Move it anyway?	Le déplacer quand même ?
+Yes, Move It	Oui, le déplacer
+Keep It Here	Le laisser ici
+Released Pokémon are gone from the save for good. It is backed up first.	Les Pokémon relâchés quittent la sauvegarde pour de bon. Elle est d'abord copiée.
+{} Pokémon released.	{} Pokémon relâchés.
+{} Pokémon released. The save was backed up first.	{} Pokémon relâchés. La sauvegarde a d'abord été copiée.
+{} could not be released.	{} n'ont pas pu être relâchés.
+Could not release them. {}	Impossible de les relâcher. {}
+None of them could be released. {}	Aucun n'a pu être relâché. {}
+The last Pokémon in the party cannot be released	Le dernier Pokémon de l'équipe ne peut pas être relâché
+Lock This Box	Verrouiller cette boîte
+Unlock This Box	Déverrouiller cette boîte
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Boîte verrouillée. Rien ne peut y être déplacé, relâché, modifié ou trié, et rien de nouveau n'y entre, tant que vous ne la déverrouillez pas.
+Box unlocked.	Boîte déverrouillée.
+That box is locked	Cette boîte est verrouillée
+{} (Locked)	{} (verrouillée)
+Next Wallpaper	Fond suivant
+Previous Wallpaper	Fond précédent
+Wallpaper {} of {}. The save was backed up first.	Fond {} sur {}. La sauvegarde a d'abord été copiée.
+Could not change the wallpaper. {}	Impossible de changer le fond. {}
+Choose A Game On The Main Screen	Choisissez un jeu sur l'écran principal
+Ball	Ball
+Never	Jamais
+Import Showdown Text	Importer un texte Showdown
+From The Clipboard	Depuis le presse-papiers
+{} added to {}. The save was backed up first.	{} ajouté à {}. La sauvegarde a d'abord été copiée.
+Could not import it. {}	Impossible de l'importer. {}
+Could not import it: {} is not known.	Impossible de l'importer : {} est inconnu.
+Could not import it: {} is not in this game.	Impossible de l'importer : {} n'existe pas dans ce jeu.
+Could not import it: {} is not one of its abilities.	Impossible de l'importer : {} n'est pas l'un de ses talents.
+Choose one of your games to import into	Choisissez l'un de vos jeux pour l'importation
+No Pokémon is named in that text	Ce texte ne nomme aucun Pokémon
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Aucun texte Showdown trouvé. Copiez d'abord un set ou placez des fichiers .txt dans le dossier showdown.
+Change A Move	Changer une capacité
+Held Item	Objet tenu
+Set Level	Définir le niveau
+No Held Item	Aucun objet
+Search Again	Chercher à nouveau
+Move {}: {}	Capacité {} : {}
+Nothing matches {}.	Aucun résultat pour {}.
+Move	Capacité
+Part Of A Move's Name	Une partie du nom de la capacité
+Part Of An Item's Name	Une partie du nom de l'objet
+A Level From 1 To 100	Un niveau de 1 à 100
+It already knows that move	Il connaît déjà cette capacité
+A level is 1 to 100	Le niveau va de 1 à 100
+That move is not in this game	Cette capacité n'existe pas dans ce jeu
+That item is not in this game	Cet objet n'existe pas dans ce jeu
+Set IVs	Définir les IV
+Set EVs	Définir les EV
+IVs	IV
+EVs	EV
+Six Numbers In Stat Order, Or One For All	Six nombres dans l'ordre des stats, ou un seul pour toutes
+Type one number or six	Saisissez un nombre ou six
+Each number is 0 to 31	Chaque nombre va de 0 à 31
+Each number is at most 255	Chaque nombre vaut au plus 255
+Each number is at most 252	Chaque nombre vaut au plus 252
+The six add up to at most 510	Les six totalisent au plus 510
+IVs And EVs	IV et EV
+Space	Espace
+Shiny, Ball And More	Chromatique, Ball et plus
+Make It Shiny	Le rendre chromatique
+Make It Not Shiny	Retirer chromatique
+Next Ball	Ball suivante
+Give Pokérus	Donner le Pokérus
+Remove Pokérus	Retirer le Pokérus
+Trainer Name	Nom du Dresseur
+Met Level	Niveau de rencontre
+The Original Trainer's Name	Le nom du Dresseur d'origine
+The Level It Was Met At, 0 To 100	Le niveau de rencontre, de 0 à 100
+A name is 1 to 7 letters	Un nom compte de 1 à 7 lettres
+A name is 1 to 12 letters	Un nom compte de 1 à 12 lettres
+A met level is 0 to 100	Le niveau de rencontre va de 0 à 100
+This game has no balls to choose	Ce jeu n'a pas de Ball à choisir
+Met Place	Lieu de rencontre
+Met Date	Date de rencontre
+Part Of A Place's Name	Une partie du nom d'un lieu
+Year, Month And Day, Like 2008-03-15	Année, mois et jour, comme 2008-03-15
+That place is not in this game	Ce lieu n'existe pas dans ce jeu
+This game keeps no met date	Ce jeu ne garde pas de date de rencontre
+A date is a real day from 2000 to 2099	Une date est un vrai jour entre 2000 et 2099
+Check Its Moves	Vérifier ses capacités
+The Bank has no game to check its moves against. Check it in a game's box.	La Banque n'a pas de jeu pour vérifier ses capacités. Vérifiez-le dans la boîte d'un jeu.
+The Bank has no game to check its moves against.	La Banque n'a pas de jeu pour vérifier ses capacités.
+Check it in a game's box.	Vérifiez-le dans la boîte d'un jeu.
+The move check reads a DS game of Gen 4 or 5 for now.	Pour l'instant, la vérification lit un jeu DS de 4e ou 5e génération.
+Could not read the game's data from its ROM.	Impossible de lire les données du jeu dans sa ROM.
+Every move it knows can be learned in this game.	Toutes ses capacités peuvent être apprises dans ce jeu.
+No way found to learn {}. An event or a trade may have taught it.	Aucun moyen trouvé d'apprendre {}. Un événement ou un échange a pu l'apprendre.
+No way found to learn {}.	Aucun moyen trouvé d'apprendre {}.
+An event or a trade may have taught it.	Un événement ou un échange a pu l'apprendre.
+Held Item: {}	Objet : {}
+Level: {}	Niveau : {}
+Ball: {}	Ball : {}
+Trainer Name: {}	Dresseur : {}
+Met Place: {}	Lieu de rencontre : {}
+Met Date: {}	Date de rencontre : {}
+Met Level: {}	Niveau de rencontre : {}
+IVs: {}	IV : {}
+EVs: {}	EV : {}
+No way found to learn {}	Aucun moyen trouvé d'apprendre {}
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	PV, Atq, Déf, AtS, DéS, Vit, ou un pour toutes
+An ability this Pokémon cannot have	Un talent que ce Pokémon ne peut pas avoir
+A gender this Pokémon cannot have	Un sexe que ce Pokémon ne peut pas avoir
+A gender its personality value does not give	Un sexe que sa valeur de personnalité ne donne pas
+A ball its game does not have	Une Ball que son jeu n'a pas
+A met place its game does not have	Un lieu de rencontre que son jeu n'a pas
+Fix It	Corriger
+Fixed 1 thing.	1 chose corrigée.
+Fixed {} things.	{} choses corrigées.
+Nothing here can be fixed for you	Rien ici ne peut être corrigé pour vous
+About It	Général
+Where It Came From	Origine
+Friendship	Amitié
+Pokérus	Pokérus
+Move 1	Capacité 1
+Move 2	Capacité 2
+Move 3	Capacité 3
+Move 4	Capacité 4
+Yes	Oui
+No	Non
+Type a new nickname.	Saisissez un nouveau surnom.
+Type a new value. What it can be is shown beside the box.	Saisissez une nouvelle valeur. Ce qu'elle peut être est indiqué à côté de la case.
+Type a new value.	Saisissez une nouvelle valeur.
+What it can be is shown beside the box.	Ce qu'elle peut être est indiqué à côté de la case.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	La nature suivante. En 3e et 4e génération, elle vient de la valeur de personnalité : elle ne change pas.
+Its other ability, from Gen 5 on.	Son autre talent, à partir de la 5e génération.
+Search by part of its name, then choose one of those found.	Cherchez par une partie du nom, puis choisissez parmi les résultats.
+Sets friendship to the most, 255.	Met l'amitié au maximum, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Active ou retire le chromatique, en gardant nature, sexe et talent.
+Gives Pokérus or takes it away.	Donne ou retire le Pokérus.
+The next ball its game has.	La Ball suivante de son jeu.
+Every IV to 31.	Tous les IV à 31.
+Every EV to 0.	Tous les EV à 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Corrige le talent, le sexe et la Ball. Les capacités et le reste sont à vous de décider.
+Stops changes until you turn editing on again.	Bloque les changements jusqu'à ce que vous réactiviez la modification.
+Back to the Summary.	Retour au résumé.
+Change Many	Modifier plusieurs
+Max IVs For Each	IV au maximum pour chacun
+Clear EVs For Each	Remettre les EV à zéro pour chacun
+Max Friendship For Each	Amitié au maximum pour chacun
+Set Level For Each	Niveau pour chacun
+Fix Each One It Can	Corriger tout ce qui peut l'être
+Changes go to every Pokémon in this box.	Les changements touchent tous les Pokémon de cette boîte.
+Changes go to the {} selected.	Les changements touchent les {} sélectionnés.
+Changed 1 Pokémon.	1 Pokémon modifié.
+Changed {} Pokémon.	{} Pokémon modifiés.
+Nothing needed changing.	Rien ne devait changer.
+{} could not change.	{} n'ont pas pu changer.
+The move check reads a GBA or DS game for now.	Pour l'instant, la vérification lit un jeu GBA ou DS.
+Find A Pokémon	Trouver un Pokémon
+Find A Pokemon	Trouver un Pokémon
+A Name, A Move, A Trainer Or Shiny	Un nom, une capacité, un Dresseur ou chromatique
+Found it.	Trouvé.
+shiny	chromatique
+Open The Bag	Ouvrir le Sac
+Items	Objets
+Key Items	Objets rares
+TMs And HMs	CT et CS
+Mail	Lettres
+Medicine	Soins
+Berries	Baies
+Poké Balls	Poké Balls
+Battle Items	Objets de combat
+Candies	Bonbons
+Z-Crystals	Cristaux Z
+Treasures	Trésors
+PC Items	Objets du PC
+Other Items	Autres objets
+Items Bank	Banque d'objets
+Next Page	Page suivante
+Previous Page	Page précédente
+Add An Item	Ajouter un objet
+Change The Number	Changer le nombre
+Put In The Items Bank	Mettre dans la banque d'objets
+HOW MANY	COMBIEN
+How Many	Combien
+A Number; 0 Takes It Away	Un nombre ; 0 le retire
+Added.	Ajouté.
+Put in the Items Bank.	Mis dans la banque d'objets.
+Taken into this game.	Pris dans ce jeu.
+Could not write the Items Bank.	Impossible d'écrire la banque d'objets.
+Turn on editing to change the bag.	Activez la modification pour changer le Sac.
+That is more than the pocket holds	C'est plus que la poche ne contient
+That pocket is full	Cette poche est pleine
+There is nothing there	Il n'y a rien là
+Type a number	Saisissez un nombre
+Bag	Sac
+Pockets	Poches
+Items kept here can go into any of your games that has them.	Les objets gardés ici peuvent aller dans n'importe lequel de vos jeux qui les a.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Choisissez une poche, puis un objet pour changer le nombre ou le mettre dans la banque d'objets.
+Lay Out A Living Dex	Ranger un Pokédex vivant
+Yes, Lay It Out	Oui, ranger
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Cela range toute la Banque dans l'ordre du Pokédex : un de chaque espèce à sa place, les autres ensuite. La Banque est sauvegardée avant.
+Laid out {} kinds in Pokédex order.	{} espèces rangées dans l'ordre du Pokédex.
+Nothing is missing.	Il ne manque rien.
+Missing {}: {}.	Il en manque {} : {}.
+{} more after them.	{} de plus ensuite.
+Could not lay it out.	Impossible de ranger.
+The Bank is empty	La Banque est vide
+The move check reads a GBA, DS or 3DS game for now.	Pour l'instant, la vérification lit un jeu GBA, DS ou 3DS.
+Missing {}: {} and more.	Il en manque {} : {} et d'autres.
+The save was backed up first.	La sauvegarde a d'abord été copiée.
+Both saves were backed up first.	Les deux sauvegardes ont d'abord été copiées.
+The saves were backed up first.	Les sauvegardes ont d'abord été copiées.
+The game's save was backed up first.	La sauvegarde du jeu a d'abord été copiée.
+Placed {} Pokémon in Pokédex order.	{} Pokémon placés dans l'ordre du Pokédex.
+{} did not fit and are still in the Items Bank.	{} ne rentraient pas et restent dans la Banque d'objets.
+THE POCKET HOLDS NO MORE OF IT	LA POCHE N'EN CONTIENT PAS PLUS
+Most In A Stack	Maximum par case
+This pocket is empty.	Cette poche est vide.
+Nothing is in the Items Bank yet.	La Banque d'objets est encore vide.
+Nothing matches.	Aucun résultat.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Changer le nombre fixe combien (0 le retire). Mettre dans la Banque d'objets le garde pour tes autres jeux.
+Items kept here can go into any of your games that has them. A: take it into this game.	Les objets gardés ici peuvent aller dans tout jeu qui les a. A : le mettre dans ce jeu.
+A: add one to its pocket.	A : en ajouter un à sa poche.
+Choose a pocket, or the Items Bank.	Choisis une poche ou la Banque d'objets.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A : changer combien ou le mettre dans la Banque d'objets. B : retour aux poches.
+Turn on editing to change the bag. B: back to the pockets.	Active l'édition pour changer le sac. B : retour aux poches.
+Saves found in other emulators are listed first, the newest at the top.	Les sauvegardes trouvées dans d'autres émulateurs sont en premier, la plus récente en haut.
+A file you choose, the import folder, or another emulator's save	Un fichier choisi, le dossier d'import ou un autre émulateur
+From the import folder, or another emulator's save	Du dossier d'import ou d'un autre émulateur
+Import {}?	Importer {} ?
+It replaces {}'s save.	Elle remplace la sauvegarde de {}.
+Yours is backed up first, so Restore A Backup can bring it back.	La tienne est d'abord sauvegardée, pour que « Restaurer une sauvegarde » puisse la ramener.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	La tienne est d'abord sauvegardée, pour que « Restaurer une sauvegarde » puisse la ramener, et la nouvelle part dans le cloud.
+Imported {}.	{} importée.
+Not imported: {}.	Non importée : {}.
+It cannot be read.	Elle est illisible.
+Not imported: your save could not be backed up first.	Non importée : ta sauvegarde n'a pas pu être copiée avant.
+Choose the save to bring in.	Choisis la sauvegarde à importer.
+Your save as it is now is backed up first.	Ta sauvegarde actuelle est copiée avant.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	Ta sauvegarde actuelle est copiée avant, et la nouvelle part dans le cloud.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Mets un .sav (ou un .dsv de DeSmuME) dans le dossier d'import à côté de tes sauvegardes, puis choisis-le ici.
+Your save before it is in the backups.	Ta sauvegarde d'avant est dans les sauvegardes.
+Where To Catch	Où l'attraper
+Reading your games...	Lecture de tes jeux...
+Not in the wild in your games.	Introuvable à l'état sauvage dans tes jeux.
+Grass	Herbes
+Dark Grass	Hautes herbes
+Rustling Grass	Herbes qui bougent
+Surf	Surf
+Rippling Water	Eau agitée
+Fishing	Pêche
+Rippling Fishing	Pêche en eau agitée
+Morning Grass	Herbes (matin)
+Day Grass	Herbes (jour)
+Night Grass	Herbes (nuit)
+Rock Smash	Éclate-Roc
+Old Rod	Canne
+Good Rod	Super Canne
+Super Rod	Méga Canne
+Grass / Cave	Herbes / grotte
+Night Fishing Replacement	Pêche de nuit
+Poké Radar	Poké Radar
+With A GBA Game	Avec un jeu GBA
+Swarm	Essaim
+more place	autre lieu
+more places	autres lieux
+Met at {} at Lv {}, where it lives in this game.	Rencontré à {} au N. {}, là où il vit dans ce jeu.
+It is not in the wild in this game, so its met place was left as it was.	Il n'est pas sauvage dans ce jeu, donc son lieu de rencontre reste inchangé.
+{} added to {}.	{} ajouté à {}.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	Sa personnalité et ses IV ont été réglés comme ceux d'un Pokémon sauvage (IV baissés de {} points au total).
+Its personality was set as a wild one's would be; its IVs stayed the same.	Sa personnalité a été réglée comme celle d'un Pokémon sauvage ; ses IV n'ont pas changé.
+Hatch Eggs Soon	Faire Éclore Bientôt
+Eggs ready to hatch: {}.	Œufs prêts à éclore : {}.
+There are no eggs in your boxes to hatch.	Il n'y a pas d'Œuf à faire éclore dans tes boîtes.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	Sa personnalité et ses IV ont été réglés comme ceux d'un Pokémon sauvage (IV baissés d'1 point).
+Horde	Horde
+Wild	Sauvage
+SOS Battle	Combat SOS
+Hall Of Fame	Panthéon
+The teams that became Champion	Les équipes devenues Maître
+No team has entered the Hall of Fame yet.	Aucune équipe n'est encore entrée au Panthéon.
+Teams in the Hall of Fame: {}.	Équipes au Panthéon : {}.
+The latest: {}.	La dernière : {}.
+The first: {}.	La première : {}.
+Roaming Pokémon	Pokémon errant
+The legendary Pokémon that roams the region	Le Pokémon légendaire qui erre dans la région
+No Pokémon roams in this game yet.	Aucun Pokémon n'erre encore dans ce jeu.
+{} roams the region at Lv {}.	{} erre dans la région au niveau {}.
+{} no longer roams: it was caught or defeated.	{} n'erre plus : il a été capturé ou vaincu.
+Day Care	Pension
+Who is in the Day Care, and its egg; an egg made ready with editing on	Qui est à la Pension et son Œuf ; un Œuf prêt avec la modification activée
+Event Flags	Drapeaux d'événements
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Histoire, cadeaux et Pokémon légendaires, avec les noms de PKHeX ; modifiables avec la modification activée
+Nobody is in the Day Care.	Il n'y a personne à la Pension.
+{} Lv {}, left at Lv {}	{} Niv. {}, laissé au Niv. {}
+{} Lv {}	{} Niv. {}
+An egg is waiting at the Day Care.	Un Œuf attend à la Pension.
+These two can have an egg.	Ces deux-là peuvent avoir un Œuf.
+These two cannot have an egg together.	Ces deux-là ne peuvent pas avoir d'Œuf ensemble.
+Egg Ready Now	Œuf prêt maintenant
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Pour qu'un Œuf soit prêt, activez la modification : Banque, un Pokémon, Modifier.
+An egg is waiting: take it from the Day Care man.	Un Œuf attend : récupérez-le auprès du responsable de la Pension.
+Legendary Pokémon	Pokémon légendaires
+Story	Histoire
+Gifts And Trades	Cadeaux et échanges
+Events	Événements
+Useful	Utiles
+Named flags: {#}, {#} of them on.	Drapeaux nommés : {}, dont {} activés.
+Choose one to turn it on or off.	Choisissez-en un pour l'activer ou le désactiver.
+Changing one can confuse the story: your save is backed up first.	En changer un peut perturber l'histoire : votre sauvegarde est d'abord copiée.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Pour en changer un, activez la modification : Banque, un Pokémon, Modifier.
+Page {#} of {#}.	Page {} sur {}.
+Turned on: {}.	Activé : {}.
+Turned off: {}.	Désactivé : {}.
+These two cannot have an egg together	Ces deux-là ne peuvent pas avoir d'Œuf ensemble
+No such flag in this game	Ce jeu n'a pas ce drapeau
+Teams: {#}, the newest first.	Équipes : {}, la plus récente d'abord.
+Entry {#}	Entrée {}
+Newest	Plus récente
+Roaming	En liberté
+Caught Or Defeated	Capturé ou vaincu
+Left at Lv {}	Laissé au Niv. {}
+Male	Mâle
+Female	Femelle
+Leave a second Pokémon to have an egg.	Laissez un second Pokémon pour avoir un Œuf.
+A: turn it on or off.	A : l'activer ou le désactiver.
+This game has no named flags.	Ce jeu n'a pas de drapeaux nommés.
+Find A Flag	Trouver un drapeau
+Part Of A Flag's Name, Or Nothing For All	Une partie du nom d'un drapeau, ou rien pour tout voir
+Route 117	Route 117
+Battle Resort	Resort de Combat
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	LES POKEMON DES DEUX PREMIÈRES GÉNÉRATIONS NE PASSENT QU'AUX JEUX DE LA GÉNÉRATION 7, COMME DANS LES JEUX ORIGINAUX
+Each number is 0 to 15	Chaque nombre va de 0 à 15
+Each number is at most 65535	Chaque nombre vaut au plus 65535
+This game keeps no friendship	Ce jeu ne garde pas l'amitié
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -3771,7 +5304,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copia la cartella {} sul telefono, nella stessa cartella delle tue ROM (cavo USB, Google Drive, come vuoi).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex sul telefono lo trova da solo e il gioco va alla massima velocità.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	AGGIUNTA DI {} A FULLDEX (UNA VOLTA, CIRCA 2 GB): POI VIENE CREATO
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NON È UN GIOCO 3DS COMPATIBILE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NON È UN GIOCO 3DS COMPATIBILE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	QUEL FILE NON È UN GIOCO 3DS COMPATIBILE CON FULLDEX
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	AGGIUNTA DI {} A FULLDEX (UNA VOLTA, CIRCA 4 GB): POI VIENE CREATO
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	AGGIUNTA DI {} A FULLDEX (UNA VOLTA, CIRCA 2 GB): PARTE QUANDO È PRONTO
@@ -3837,7 +5370,6 @@ Add Your Games	Aggiungi i tuoi giochi
 Done	Fatto
 Add ROMs	Aggiungi ROM
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Metti le tue ROM (file .nds, .gba e .3ds) in una cartella di questo dispositivo, poi scegli quella cartella. Appaiono qui da sole.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Metti le tue ROM nell'app File: Sul mio iPhone (o iPad) > Pokemon DS Widescreen > roms. Appaiono qui da sole.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Metti le tue ROM nella cartella roms accanto a FullDex sulla scheda SD. Appaiono qui da sole.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Metti le tue ROM (file .nds, .gba e .3ds) nella tua cartella delle ROM, o scegline un'altra. Appaiono qui da sole.
 SET UP AGAIN	CONFIGURA DI NUOVO
@@ -4004,6 +5536,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	LA PATCH È TROPPO GRANDE
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NESSUNA DELLE TUE ROM È IL DUMP PER CUI È STATA FATTA QUESTA PATCH
 Patch: {}	PATCH: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Scegli le tue ROM (.nds, .gba, .gb o .zip) da File, iCloud Drive o un'altra app, oppure aprine una con FullDex. Possono anche andare nell'app File: Sul mio iPhone (o iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Scegli ROM
+Add Games To This Tab From A Game's Menu (Tap A Game)	Aggiungi giochi a questa scheda dal menu di un gioco (tocca un gioco)
+Add Games To Home From A Game's Menu (Tap A Game)	Aggiungi giochi alla Home dal menu di un gioco (tocca un gioco)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	È stato copiato un link che avvia questo gioco. Nell'app Comandi crea un nuovo comando con l'azione Apri URL, incolla il link, poi scegli Aggiungi a schermata Home dal menu del comando.
+Open Shortcuts	Apri Comandi
+Tap a row to change it, or drag its slider.	Tocca una riga per cambiarla, o trascina il suo cursore.
+Tap Picture to choose one of your photos.	Tocca Immagine per scegliere una delle tue foto.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Il codice è copiato e la pagina di Google è aperta: incolla lì il codice, consenti Fulldex, poi torna qui.
+Save Folder	Cartella salvataggio
+No Other Game Folders	Nessun'altra cartella di gioco
+Save Folder Changed	Cartella salvataggio cambiata
+Bank	Banca
+Boxes	Box
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	La Banca conserva i tuoi Pokémon fuori dai giochi, nella cartella dei salvataggi. Un Pokémon ne esce solo verso un gioco della sua generazione o di una più recente.
+{} moved to {} ({}). The game's save was backed up first.	{} spostato in {} ({}). Prima è stata fatta una copia del salvataggio del gioco.
+{} moved to {} ({}). Both saves were backed up first.	{} spostato in {} ({}). Prima è stata fatta una copia di entrambi i salvataggi.
+THERE IS NO ROOM IN THE BANK	NON C'È SPAZIO NELLA BANCA
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	I POKÉMON SI EVOLVONO IN UN GIOCO, NON NELLA BANCA
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	LA BANCA CONSERVA I POKÉMON: NON LI SCAMBIA
+Summary	Riepilogo
+Close Summary	Chiudi riepilogo
+Copy As Showdown Text	Copia come testo Showdown
+Nature	Natura
+Ability	Abilità
+Item	Strumento
+Met	Incontrato
+Stats	Statistiche
+Moves	Mosse
+IV	IV
+EV	EV
+Lv	Lv
+Shiny	Cromatico
+Sort By Number	Ordina per numero
+Sort By Level	Ordina per livello
+Sort By IVs	Ordina per IV
+Sort By Type	Ordina per tipo
+The box is sorted.	Il box è ordinato.
+The box is sorted. The save was backed up first.	Il box è ordinato. Prima è stata fatta una copia del salvataggio.
+Could not sort the box. {}	Impossibile ordinare il box. {}
+Copied as Showdown text, and saved in the showdown folder.	Copiato come testo Showdown e salvato nella cartella showdown.
+Saved as Showdown text in the showdown folder.	Salvato come testo Showdown nella cartella showdown.
+Could not save the Showdown text.	Impossibile salvare il testo Showdown.
+An egg has no Showdown text.	Un uovo non ha testo Showdown.
+CHOOSE A BOX TO SORT	SCEGLI UN BOX DA ORDINARE
+IVs / EVs	IV / EV
+Sort This Box	Ordina questo box
+Select	Seleziona
+Unselect	Deseleziona
+Clear Selection	Annulla selezione
+Selected	Selezionato
+Move {} Selected To {}	Sposta {} selezionati in {}
+{} Pokémon moved to {}. Both saves were backed up first.	{} Pokémon spostati in {}. Prima è stata fatta una copia di entrambi i salvataggi.
+{} Pokémon moved to {}. The game's save was backed up first.	{} Pokémon spostati in {}. Prima è stata fatta una copia del salvataggio del gioco.
+{} could not move.	{} non si sono potuti spostare.
+None of them could move there.	Nessuno ha potuto spostarsi lì.
+Could not move them. {}	Impossibile spostarli. {}
+Owned	Posseduti
+Not Owned	Non posseduti
+Edit	Modifica
+Turn On Editing	Attiva modifica
+Turn Off Editing	Disattiva modifica
+Max IVs	IV al massimo
+Clear EVs	Azzera EV
+Level 100	Livello 100
+Max Friendship	Amicizia al massimo
+Next Nature	Natura seguente
+Other Ability	Altra abilità
+Nothing Looks Wrong	Niente sembra sbagliato
+Changed.	Modificato.
+Changed. The save was backed up first.	Modificato. Prima è stata fatta una copia del salvataggio.
+Could not change it. {}	Impossibile modificarlo. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	La modifica è disattivata. I Pokémon modificati qui potrebbero non essere ammessi nelle lotte o negli scambi online.
+Editing is on. The save is backed up before each change.	La modifica è attiva. Il salvataggio viene copiato prima di ogni modifica.
+Editing is off.	La modifica è disattivata.
+An IV above 31	Un IV sopra 31
+An EV above 255	Un EV sopra 255
+More than 510 EVs in all	Più di 510 EV in totale
+A level outside 1 to 100	Un livello fuori da 1 a 100
+A level below the one it was met at	Un livello inferiore a quello dell'incontro
+The same move twice	La stessa mossa due volte
+No first move	Nessuna prima mossa
+A Pokémon this game does not have	Un Pokémon che questo gioco non ha
+Mystery Gift	Dono Segreto
+Wonder Cards from the mystery-gift folder beside your saves	Cartoline Dono dalla cartella mystery-gift accanto ai salvataggi
+Open Mystery Gift Folder	Apri cartella Dono Segreto
+There is no save for {} yet: play it and save once, then add a gift.	Non c'è ancora un salvataggio di {}: gioca e salva una volta, poi aggiungi un dono.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Non ci sono Cartoline Dono per questo gioco nella cartella mystery-gift accanto ai salvataggi. Mettici dei file di Cartoline Dono (.pcd o .wc4 per Diamante, Perla, Platino, HeartGold e SoulSilver; .pgf per Nero, Bianco, Nero 2 e Bianco 2), poi scegli di nuovo Dono Segreto.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Scegli una Cartolina Dono. {} la riceve come con Dono Segreto: te la consegna il fattorino. Prima viene fatta una copia del salvataggio.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Scegli una Cartolina Dono. {} la riceve come con Dono Segreto: te la consegna il fattorino. Prima viene fatta una copia del salvataggio, che va nel cloud.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} ti aspetta: te lo consegna il fattorino. Il salvataggio di prima è nelle copie.
+No gift added: {}	Nessun dono aggiunto: {}
+Rename Box	Rinomina box
+Nickname	Soprannome
+BOX NAME	NOME DEL BOX
+The Box's Name	Il nome del box
+The Pokémon's Nickname	Il soprannome del Pokémon
+The box is renamed.	Il box è stato rinominato.
+Could not rename it. {}	Impossibile rinominarlo. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Box successivo e Box precedente scorrono i box della Banca; alla fine ce n'è sempre uno vuoto.
+Nuzlocke Report	Resoconto Nuzlocke
+Where each Pokémon was met: the first in each place, and the rest	Dove è stato incontrato ogni Pokémon: il primo in ogni luogo e gli altri
+Saved as {}	Salvato come {}
+Could not save the report.	Impossibile salvare il resoconto.
+The Hub cannot read this save's Pokémon, or it has none yet.	L'Hub non riesce a leggere i Pokémon di questo salvataggio, o non ne ha ancora.
+{} Pokémon met in {} places.	{} Pokémon incontrati in {} luoghi.
+Trainer Card	Scheda Allenatore
+Name, ID, money, badges and time played; money and items with editing on	Nome, ID, soldi, medaglie e tempo di gioco; soldi e strumenti con la modifica attiva
+ID {}	ID {}
+Money {}	Soldi {}
+Badges {}	Medaglie {}
+Played {}	Giocato {}
+{} items of {} kinds	{} strumenti di {} tipi
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Per cambiare soldi o strumenti, attiva la modifica: Sposta Pokémon, il Riepilogo di un Pokémon, Modifica.
+Max Money	Soldi al massimo
+Refill Items	Ricarica strumenti
+Money set to the most. Your save before it is in the backups.	Soldi al massimo. Il salvataggio di prima è nelle copie.
+{} items refilled to 99. Your save before it is in the backups.	{} strumenti ricaricati a 99. Il salvataggio di prima è nelle copie.
+Every item is at 99 already.	Tutti gli strumenti sono già a 99.
+Not changed: {}	Non modificato: {}
+The Hub cannot read this save's trainer card.	L'Hub non riesce a leggere la scheda allenatore di questo salvataggio.
+Pick Up	Prendi
+Put Here	Metti qui
+Put Back	Rimetti a posto
+Holding {}: choose where it goes.	Tieni {}: scegli dove va.
+{} moved.	{} spostato.
+{} moved. The saves were backed up first.	{} spostato. Prima è stata fatta una copia dei salvataggi.
+Enter: put it here	Invio: metti qui
+Esc: put it back	Esc: rimetti a posto
+Enter: pick up	Invio: prendi
+Right: more	Destra: altro
+Right Box	Box a destra
+Left Box	Box a sinistra
+An Empty Place	Un posto libero
+Enter puts {} here.	Invio mette {} qui.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Prendi un Pokémon con Invio e mettilo qui, in questo gioco o nell'altro.
+THE PARTY IS ARRANGED IN THE GAME	LA SQUADRA SI ORDINA NEL GIOCO
+Looks Right	Sembra a posto
+Check It	Da controllare
+Game Tools	Strumenti di gioco
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	Dono Segreto, Scheda Allenatore, Resoconto Nuzlocke e copie
+{} Games	{} giochi
+{} Game	{} gioco
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	Gli strumenti di ogni gioco: dagli un Dono Segreto dai tuoi file di Cartoline Dono, guarda la sua Scheda Allenatore, fai un Resoconto Nuzlocke di dove è stato incontrato ogni Pokémon e torna a una copia.
+Open it to choose a game.	Aprilo per scegliere un gioco.
+No game has a save yet	Nessun gioco ha ancora un salvataggio
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Scegli un gioco per i suoi strumenti: Dono Segreto, la Scheda Allenatore, il Resoconto Nuzlocke e le sue copie, esportazioni e importazioni.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Per cambiare soldi o strumenti serve la modifica attiva (Sposta Pokémon, un Pokémon, Modifica). Ogni salvataggio viene copiato prima di scrivere.
+A ROM hack's save is only read here: its items and data can be its own.	Qui il salvataggio di un hack viene solo letto: strumenti e dati possono essere suoi.
+Your Pokémon in every game and the Bank: move, sort, check and edit	I tuoi Pokémon in ogni gioco e nella Banca: sposta, ordina, controlla e modifica
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	I tuoi Pokémon in ogni gioco e nella Banca, box per box: prendine uno e mettilo in un altro gioco, nella Banca o in un altro box; guarda il riepilogo; ordina e modifica.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Per cambiare soldi o strumenti serve la modifica attiva (Banca, un Pokémon, Modifica). Ogni salvataggio viene copiato prima di scrivere.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	Per cambiare soldi o strumenti, attiva la modifica: Banca, un Pokémon, Modifica.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Qui il salvataggio di un hack si può solo guardare: i suoi Pokémon non si possono prendere.
+The save did not read back as written, so it was put back as it was	Il salvataggio non si rileggeva come scritto, quindi è stato rimesso com'era
+The save did not read back as written: restore its backup	Il salvataggio non si rileggeva come scritto: ripristina il suo backup
+Snapshots	Istantanee
+None yet: copies you keep until you delete them	Nessuna per ora: copie che tieni finché non le elimini
+1 kept	1 conservata
+{} kept	{} conservate
+Take A Snapshot	Crea un'istantanea
+Go Back To {}	Torna a {}
+Go Back To {}?	Tornare a {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Un'istantanea è una copia di questo salvataggio che resta finché non la elimini, mentre i backup vanno e vengono. Creane una prima di una scelta importante e tornaci quando vuoi.
+There is no save to take a snapshot of yet.	Non c'è ancora un salvataggio di cui creare un'istantanea.
+Could not take a snapshot.	Impossibile creare l'istantanea.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Istantanea creata. Resta nella cartella snapshots accanto ai salvataggi finché non la elimini.
+That snapshot is not there any more.	Quell'istantanea non c'è più.
+The snapshot cannot be read.	Impossibile leggere l'istantanea.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Il salvataggio attuale va prima nei backup, così Ripristina un backup può riportarlo.
+Not restored: your save could not be backed up first.	Non ripristinato: prima non è stato possibile fare il backup del salvataggio.
+Not restored: {}	Non ripristinato: {}
+Back to the snapshot from {}. Your save before it is in the backups.	Tornato all'istantanea del {}. Il salvataggio precedente è nei backup.
+Copy {} Selected To {}	Copia {} selezionati in {}
+{} Pokémon copied to {}.	{} Pokémon copiati in {}.
+{} Pokémon copied to {}. The save there was backed up first.	{} Pokémon copiati in {}. Prima è stato fatto il backup di quel salvataggio.
+Could not copy them. {}	Impossibile copiarli. {}
+None of them could be copied there.	Nessuno poteva essere copiato lì.
+{} could not be copied.	{} non sono stati copiati.
+Release {} Selected	Libera {} selezionati
+Yes, Release {}	Sì, libera {}
+Keep Them	Tienili
+Leaves its {} behind	Lascia indietro: {}
+Forgets {}	Dimentica {}
+Move it anyway?	Spostarlo comunque?
+Yes, Move It	Sì, spostalo
+Keep It Here	Lascialo qui
+Released Pokémon are gone from the save for good. It is backed up first.	I Pokémon liberati spariscono dal salvataggio per sempre. Prima viene fatto un backup.
+{} Pokémon released.	{} Pokémon liberati.
+{} Pokémon released. The save was backed up first.	{} Pokémon liberati. Prima è stato fatto il backup del salvataggio.
+{} could not be released.	{} non sono stati liberati.
+Could not release them. {}	Impossibile liberarli. {}
+None of them could be released. {}	Non è stato possibile liberarne nessuno. {}
+The last Pokémon in the party cannot be released	L'ultimo Pokémon della squadra non può essere liberato
+Lock This Box	Blocca questo box
+Unlock This Box	Sblocca questo box
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Box bloccato. Niente al suo interno può essere spostato, liberato, modificato o ordinato, e non entra nulla di nuovo, finché non lo sblocchi.
+Box unlocked.	Box sbloccato.
+That box is locked	Quel box è bloccato
+{} (Locked)	{} (bloccato)
+Next Wallpaper	Sfondo successivo
+Previous Wallpaper	Sfondo precedente
+Wallpaper {} of {}. The save was backed up first.	Sfondo {} di {}. Prima è stato fatto il backup del salvataggio.
+Could not change the wallpaper. {}	Impossibile cambiare lo sfondo. {}
+Choose A Game On The Main Screen	Scegli un gioco sullo schermo principale
+Ball	Ball
+Never	Mai
+Import Showdown Text	Importa testo Showdown
+From The Clipboard	Dagli appunti
+{} added to {}. The save was backed up first.	{} aggiunto a {}. Prima è stato fatto un backup del salvataggio.
+Could not import it. {}	Impossibile importarlo. {}
+Could not import it: {} is not known.	Impossibile importarlo: {} non è riconosciuto.
+Could not import it: {} is not in this game.	Impossibile importarlo: {} non è in questo gioco.
+Could not import it: {} is not one of its abilities.	Impossibile importarlo: {} non è una delle sue abilità.
+Choose one of your games to import into	Scegli uno dei tuoi giochi in cui importare
+No Pokémon is named in that text	Quel testo non nomina nessun Pokémon
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Nessun testo Showdown trovato. Copia prima un set o metti file .txt nella cartella showdown.
+Change A Move	Cambia una mossa
+Held Item	Strumento tenuto
+Set Level	Imposta livello
+No Held Item	Nessuno strumento
+Search Again	Cerca di nuovo
+Move {}: {}	Mossa {}: {}
+Nothing matches {}.	Nessun risultato per {}.
+Move	Mossa
+Part Of A Move's Name	Parte del nome della mossa
+Part Of An Item's Name	Parte del nome dello strumento
+A Level From 1 To 100	Un livello da 1 a 100
+It already knows that move	Conosce già quella mossa
+A level is 1 to 100	Il livello va da 1 a 100
+That move is not in this game	Quella mossa non è in questo gioco
+That item is not in this game	Quello strumento non è in questo gioco
+Set IVs	Imposta IV
+Set EVs	Imposta EV
+IVs	IV
+EVs	EV
+Six Numbers In Stat Order, Or One For All	Sei numeri nell'ordine delle statistiche, o uno per tutte
+Type one number or six	Scrivi un numero o sei
+Each number is 0 to 31	Ogni numero va da 0 a 31
+Each number is at most 255	Ogni numero è al massimo 255
+Each number is at most 252	Ogni numero è al massimo 252
+The six add up to at most 510	I sei sommano al massimo 510
+IVs And EVs	IV ed EV
+Space	Spazio
+Shiny, Ball And More	Cromatico, Ball e altro
+Make It Shiny	Rendilo cromatico
+Make It Not Shiny	Togli cromatico
+Next Ball	Ball successiva
+Give Pokérus	Dai Pokérus
+Remove Pokérus	Togli Pokérus
+Trainer Name	Nome Allenatore
+Met Level	Livello di incontro
+The Original Trainer's Name	Il nome dell'Allenatore originale
+The Level It Was Met At, 0 To 100	Il livello di incontro, da 0 a 100
+A name is 1 to 7 letters	Un nome ha da 1 a 7 lettere
+A name is 1 to 12 letters	Un nome ha da 1 a 12 lettere
+A met level is 0 to 100	Il livello di incontro va da 0 a 100
+This game has no balls to choose	Questo gioco non ha Ball da scegliere
+Met Place	Luogo di incontro
+Met Date	Data di incontro
+Part Of A Place's Name	Parte del nome di un luogo
+Year, Month And Day, Like 2008-03-15	Anno, mese e giorno, come 2008-03-15
+That place is not in this game	Quel luogo non è in questo gioco
+This game keeps no met date	Questo gioco non salva la data di incontro
+A date is a real day from 2000 to 2099	Una data è un giorno reale tra il 2000 e il 2099
+Check Its Moves	Controlla le sue mosse
+The Bank has no game to check its moves against. Check it in a game's box.	La Banca non ha un gioco con cui controllare le mosse. Controllalo nel box di un gioco.
+The Bank has no game to check its moves against.	La Banca non ha un gioco con cui controllare le mosse.
+Check it in a game's box.	Controllalo nel box di un gioco.
+The move check reads a DS game of Gen 4 or 5 for now.	Per ora il controllo delle mosse legge un gioco DS di 4ª o 5ª generazione.
+Could not read the game's data from its ROM.	Impossibile leggere i dati del gioco dalla sua ROM.
+Every move it knows can be learned in this game.	Tutte le sue mosse si possono imparare in questo gioco.
+No way found to learn {}. An event or a trade may have taught it.	Nessun modo trovato per imparare {}. Può venire da un evento o uno scambio.
+No way found to learn {}.	Nessun modo trovato per imparare {}.
+An event or a trade may have taught it.	Può venire da un evento o uno scambio.
+Held Item: {}	Strumento: {}
+Level: {}	Livello: {}
+Ball: {}	Ball: {}
+Trainer Name: {}	Allenatore: {}
+Met Place: {}	Luogo di incontro: {}
+Met Date: {}	Data di incontro: {}
+Met Level: {}	Livello di incontro: {}
+IVs: {}	IV: {}
+EVs: {}	EV: {}
+No way found to learn {}	Nessun modo trovato per imparare {}
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	PS, Att, Dif, AtS, DiS, Vel, o uno per tutte
+An ability this Pokémon cannot have	Un'abilità che questo Pokémon non può avere
+A gender this Pokémon cannot have	Un sesso che questo Pokémon non può avere
+A gender its personality value does not give	Un sesso che il suo valore di personalità non dà
+A ball its game does not have	Una Ball che il suo gioco non ha
+A met place its game does not have	Un luogo di incontro che il suo gioco non ha
+Fix It	Correggi
+Fixed 1 thing.	Corretta 1 cosa.
+Fixed {} things.	Corrette {} cose.
+Nothing here can be fixed for you	Qui non c'è nulla da correggere per te
+About It	Generale
+Where It Came From	Origine
+Friendship	Amicizia
+Pokérus	Pokérus
+Move 1	Mossa 1
+Move 2	Mossa 2
+Move 3	Mossa 3
+Move 4	Mossa 4
+Yes	Sì
+No	No
+Type a new nickname.	Scrivi un nuovo soprannome.
+Type a new value. What it can be is shown beside the box.	Scrivi un nuovo valore. Cosa può essere è indicato accanto alla casella.
+Type a new value.	Scrivi un nuovo valore.
+What it can be is shown beside the box.	Cosa può essere è indicato accanto alla casella.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	La natura successiva. Nella 3ª e 4ª generazione deriva dal valore di personalità, quindi non si cambia.
+Its other ability, from Gen 5 on.	La sua altra abilità, dalla 5ª generazione.
+Search by part of its name, then choose one of those found.	Cerca per parte del nome, poi scegli tra quelli trovati.
+Sets friendship to the most, 255.	Porta l'amicizia al massimo, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Attiva o toglie il cromatico, mantenendo natura, sesso e abilità.
+Gives Pokérus or takes it away.	Dà o toglie il Pokérus.
+The next ball its game has.	La Ball successiva del suo gioco.
+Every IV to 31.	Tutti gli IV a 31.
+Every EV to 0.	Tutti gli EV a 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Corregge abilità, sesso e Ball. Le mosse e il resto li decidi tu.
+Stops changes until you turn editing on again.	Ferma le modifiche finché non riattivi la modifica.
+Back to the Summary.	Torna al riepilogo.
+Change Many	Modifica più Pokémon
+Max IVs For Each	IV al massimo per tutti
+Clear EVs For Each	Azzera gli EV di tutti
+Max Friendship For Each	Amicizia al massimo per tutti
+Set Level For Each	Livello per tutti
+Fix Each One It Can	Correggi quelli che può
+Changes go to every Pokémon in this box.	Le modifiche valgono per tutti i Pokémon di questo box.
+Changes go to the {} selected.	Le modifiche valgono per i {} selezionati.
+Changed 1 Pokémon.	Modificato 1 Pokémon.
+Changed {} Pokémon.	Modificati {} Pokémon.
+Nothing needed changing.	Non c'era nulla da modificare.
+{} could not change.	{} non si sono potuti modificare.
+The move check reads a GBA or DS game for now.	Per ora il controllo delle mosse legge un gioco GBA o DS.
+Find A Pokémon	Trova un Pokémon
+Find A Pokemon	Trova un Pokémon
+A Name, A Move, A Trainer Or Shiny	Un nome, una mossa, un Allenatore o cromatico
+Found it.	Trovato.
+shiny	cromatico
+Open The Bag	Apri la Borsa
+Items	Strumenti
+Key Items	Strumenti base
+TMs And HMs	MT e MN
+Mail	Messaggi
+Medicine	Medicine
+Berries	Bacche
+Poké Balls	Poké Ball
+Battle Items	Strumenti lotta
+Candies	Caramelle
+Z-Crystals	Cristalli Z
+Treasures	Tesori
+PC Items	Strumenti nel PC
+Other Items	Altri strumenti
+Items Bank	Banca strumenti
+Next Page	Pagina successiva
+Previous Page	Pagina precedente
+Add An Item	Aggiungi uno strumento
+Change The Number	Cambia il numero
+Put In The Items Bank	Metti nella banca strumenti
+HOW MANY	QUANTI
+How Many	Quanti
+A Number; 0 Takes It Away	Un numero; 0 lo toglie
+Added.	Aggiunto.
+Put in the Items Bank.	Messo nella banca strumenti.
+Taken into this game.	Portato in questo gioco.
+Could not write the Items Bank.	Impossibile scrivere la banca strumenti.
+Turn on editing to change the bag.	Attiva la modifica per cambiare la Borsa.
+That is more than the pocket holds	È più di quanto contenga la tasca
+That pocket is full	Quella tasca è piena
+There is nothing there	Non c'è niente lì
+Type a number	Scrivi un numero
+Bag	Borsa
+Pockets	Tasche
+Items kept here can go into any of your games that has them.	Gli strumenti tenuti qui possono andare in qualunque tuo gioco che li abbia.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Scegli una tasca, poi uno strumento per cambiarne il numero o metterlo nella banca strumenti.
+Lay Out A Living Dex	Disponi un Pokédex vivente
+Yes, Lay It Out	Sì, disponilo
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Questo mette tutta la Banca in ordine di Pokédex: uno per specie al suo posto, tutti gli altri dopo. Prima si fa una copia della Banca.
+Laid out {} kinds in Pokédex order.	{} specie disposte in ordine di Pokédex.
+Nothing is missing.	Non manca nulla.
+Missing {}: {}.	Mancano {}: {}.
+{} more after them.	Altri {} dopo.
+Could not lay it out.	Impossibile disporlo.
+The Bank is empty	La Banca è vuota
+The move check reads a GBA, DS or 3DS game for now.	Per ora il controllo delle mosse legge un gioco GBA, DS o 3DS.
+Missing {}: {} and more.	Mancano {}: {} e altri.
+The save was backed up first.	Prima è stato fatto un backup del salvataggio.
+Both saves were backed up first.	Prima è stato fatto un backup di entrambi i salvataggi.
+The saves were backed up first.	Prima è stato fatto un backup dei salvataggi.
+The game's save was backed up first.	Prima è stato fatto un backup del salvataggio del gioco.
+Placed {} Pokémon in Pokédex order.	{} Pokémon messi in ordine di Pokédex.
+{} did not fit and are still in the Items Bank.	{} non entravano e restano nella Banca Strumenti.
+THE POCKET HOLDS NO MORE OF IT	LA TASCA NON NE CONTIENE ALTRI
+Most In A Stack	Massimo per casella
+This pocket is empty.	Questa tasca è vuota.
+Nothing is in the Items Bank yet.	Nella Banca Strumenti non c'è ancora nulla.
+Nothing matches.	Nessun risultato.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Cambia il numero imposta quanti (0 lo toglie). Metti nella Banca Strumenti lo tiene per gli altri giochi.
+Items kept here can go into any of your games that has them. A: take it into this game.	Gli strumenti qui possono andare in ogni tuo gioco che li ha. A: portalo in questo gioco.
+A: add one to its pocket.	A: aggiungine uno alla sua tasca.
+Choose a pocket, or the Items Bank.	Scegli una tasca o la Banca Strumenti.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: cambia quanti o mettilo nella Banca Strumenti. B: torna alle tasche.
+Turn on editing to change the bag. B: back to the pockets.	Attiva la modifica per cambiare la borsa. B: torna alle tasche.
+Saves found in other emulators are listed first, the newest at the top.	I salvataggi trovati in altri emulatori sono elencati per primi, il più recente in alto.
+A file you choose, the import folder, or another emulator's save	Un file a tua scelta, la cartella di importazione o un altro emulatore
+From the import folder, or another emulator's save	Dalla cartella di importazione o da un altro emulatore
+Import {}?	Importare {}?
+It replaces {}'s save.	Sostituisce il salvataggio di {}.
+Yours is backed up first, so Restore A Backup can bring it back.	Il tuo viene prima salvato, così «Ripristina un backup» può riportarlo.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	Il tuo viene prima salvato, così «Ripristina un backup» può riportarlo, e il nuovo va nel cloud.
+Imported {}.	{} importato.
+Not imported: {}.	Non importato: {}.
+It cannot be read.	Non si può leggere.
+Not imported: your save could not be backed up first.	Non importato: non è stato possibile salvare prima il tuo salvataggio.
+Choose the save to bring in.	Scegli il salvataggio da portare.
+Your save as it is now is backed up first.	Il tuo salvataggio attuale viene salvato prima.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	Il tuo salvataggio attuale viene salvato prima, e il nuovo va nel cloud.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Metti un .sav (o un .dsv di DeSmuME) nella cartella di importazione accanto ai salvataggi, poi sceglilo qui.
+Your save before it is in the backups.	Il salvataggio di prima è nei backup.
+Where To Catch	Dove catturarlo
+Reading your games...	Lettura dei tuoi giochi...
+Not in the wild in your games.	Non si trova allo stato selvatico nei tuoi giochi.
+Grass	Erba
+Dark Grass	Erba alta
+Rustling Grass	Erba che si muove
+Surf	Surf
+Rippling Water	Acqua increspata
+Fishing	Pesca
+Rippling Fishing	Pesca in acqua increspata
+Morning Grass	Erba (mattina)
+Day Grass	Erba (giorno)
+Night Grass	Erba (notte)
+Rock Smash	Spaccaroccia
+Old Rod	Amo vecchio
+Good Rod	Amo buono
+Super Rod	Superamo
+Grass / Cave	Erba / grotta
+Night Fishing Replacement	Pesca notturna
+Poké Radar	Poké Radar
+With A GBA Game	Con un gioco GBA
+Swarm	Sciame
+more place	altro luogo
+more places	altri luoghi
+Met at {} at Lv {}, where it lives in this game.	Incontrato in {} al Lv. {}, dove vive in questo gioco.
+It is not in the wild in this game, so its met place was left as it was.	Non si trova allo stato selvatico in questo gioco, quindi il luogo d'incontro resta com'era.
+{} added to {}.	{} aggiunto a {}.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	La sua personalità e i suoi IV sono stati impostati come quelli di uno selvatico (IV abbassati di {} punti in tutto).
+Its personality was set as a wild one's would be; its IVs stayed the same.	La sua personalità è stata impostata come quella di uno selvatico; i suoi IV sono rimasti uguali.
+Hatch Eggs Soon	Schiudi Presto Le Uova
+Eggs ready to hatch: {}.	Uova pronte a schiudersi: {}.
+There are no eggs in your boxes to hatch.	Non ci sono uova da schiudere nei tuoi box.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	La sua personalità e i suoi IV sono stati impostati come quelli di uno selvatico (IV abbassati di 1 punto).
+Horde	Orda
+Wild	Selvatico
+SOS Battle	Lotta SOS
+Hall Of Fame	Albo d'Oro
+The teams that became Champion	Le squadre che sono diventate Campione
+No team has entered the Hall of Fame yet.	Nessuna squadra è ancora entrata nell'Albo d'Oro.
+Teams in the Hall of Fame: {}.	Squadre nell'Albo d'Oro: {}.
+The latest: {}.	L'ultima: {}.
+The first: {}.	La prima: {}.
+Roaming Pokémon	Pokémon vagante
+The legendary Pokémon that roams the region	Il Pokémon leggendario che vaga per la regione
+No Pokémon roams in this game yet.	Nessun Pokémon vaga ancora in questo gioco.
+{} roams the region at Lv {}.	{} vaga per la regione al livello {}.
+{} no longer roams: it was caught or defeated.	{} non vaga più: è stato catturato o sconfitto.
+Day Care	Pensione
+Who is in the Day Care, and its egg; an egg made ready with editing on	Chi c'è nella Pensione e il suo uovo; un uovo pronto con la modifica attiva
+Event Flags	Flag degli eventi
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Storia, regali e Pokémon leggendari, con i nomi di PKHeX; si cambiano con la modifica attiva
+Nobody is in the Day Care.	Non c'è nessuno nella Pensione.
+{} Lv {}, left at Lv {}	{} Lv {}, lasciato al Lv {}
+{} Lv {}	{} Lv {}
+An egg is waiting at the Day Care.	C'è un uovo che aspetta alla Pensione.
+These two can have an egg.	Questi due possono avere un uovo.
+These two cannot have an egg together.	Questi due non possono avere un uovo insieme.
+Egg Ready Now	Uovo pronto ora
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Per avere un uovo pronto, attiva la modifica: Banca, un Pokémon, Modifica.
+An egg is waiting: take it from the Day Care man.	C'è un uovo che aspetta: ritiralo dal gestore della Pensione.
+Legendary Pokémon	Pokémon leggendari
+Story	Storia
+Gifts And Trades	Regali e scambi
+Events	Eventi
+Useful	Utili
+Named flags: {#}, {#} of them on.	Flag con nome: {}, {} attivi.
+Choose one to turn it on or off.	Scegline uno per attivarlo o disattivarlo.
+Changing one can confuse the story: your save is backed up first.	Cambiarne uno può confondere la storia: prima viene fatto un backup del salvataggio.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Per cambiarne uno, attiva la modifica: Banca, un Pokémon, Modifica.
+Page {#} of {#}.	Pagina {} di {}.
+Turned on: {}.	Attivato: {}.
+Turned off: {}.	Disattivato: {}.
+These two cannot have an egg together	Questi due non possono avere un uovo insieme
+No such flag in this game	Questo gioco non ha questo flag
+Teams: {#}, the newest first.	Squadre: {}, la più recente prima.
+Entry {#}	Voce {}
+Newest	Più recente
+Roaming	In giro
+Caught Or Defeated	Catturato o sconfitto
+Left at Lv {}	Lasciato al Lv {}
+Male	Maschio
+Female	Femmina
+Leave a second Pokémon to have an egg.	Lascia un secondo Pokémon per avere un uovo.
+A: turn it on or off.	A: attivarlo o disattivarlo.
+This game has no named flags.	Questo gioco non ha flag con nome.
+Find A Flag	Trova un flag
+Part Of A Flag's Name, Or Nothing For All	Parte del nome di un flag, o niente per tutti
+Route 117	Percorso 117
+Battle Resort	Resort Lotta
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	I POKEMON DELLE PRIME DUE GENERAZIONI PASSANO SOLO AI GIOCHI DELLA GENERAZIONE 7, COME NEI GIOCHI ORIGINALI
+Each number is 0 to 15	Ogni numero va da 0 a 15
+Each number is at most 65535	Ogni numero è al massimo 65535
+This game keeps no friendship	Questo gioco non tiene l'amicizia
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -4772,7 +6816,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	フォルダー {}をスマホのROMと同じフォルダにコピーしてください（USBケーブル、Googleドライブなど何でも）。
 FullDex on your phone finds it by itself and the game runs at full speed.	スマホのFullDexが自動で見つけ、ゲームがフルスピードで動きます。
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	{}をFULLDEXに追加中（初回のみ、約2 GB）：その後作成します
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: FULLDEX で遊べる 3DS ソフトではありません（X、Y、オメガルビー、アルファサファイア、ウルトラサン、ウルトラムーン）
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: FULLDEX で遊べる 3DS ソフトではありません（X、Y、オメガルビー、アルファサファイア、サン、ムーン、ウルトラサン、ウルトラムーン）
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	そのファイルは FULLDEX で遊べる 3DS ソフトではありません
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	{}をFULLDEXに追加中（初回のみ、約4 GB）：その後作成します
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	{}をFULLDEXに追加中（初回のみ、約2 GB）：準備ができたら始まります
@@ -4838,7 +6882,6 @@ Add Your Games	ゲームを追加
 Done	完了
 Add ROMs	ROMを追加
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	ROM（.nds・.gba・.3dsファイル）をこのデバイスのフォルダーに入れて、そのフォルダーを選んでください。ここに自動で表示されます。
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	ROMをファイルアプリの「このiPhone内（またはiPad内）> Pokemon DS Widescreen > roms」に入れてください。ここに自動で表示されます。
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	ROMをSDカードのFullDexの横にあるromsフォルダーに入れてください。ここに自動で表示されます。
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	ROM（.nds・.gba・.3dsファイル）をROMフォルダーに入れるか、別のフォルダーを選んでください。ここに自動で表示されます。
 SET UP AGAIN	もう一度設定
@@ -5005,6 +7048,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	パッチが大きすぎます
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	このパッチの元になったダンプがROMの中にありません
 Patch: {}	パッチ: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	ROM（.nds、.gba、.gb、.zip）をファイル、iCloud Drive、または他のアプリから選ぶか、FullDexで開いてください。ファイルアプリの「このiPhone内（またはiPad内）> Pokemon Fulldex > roms」に入れることもできます。
+Choose ROMs	ROMを選ぶ
+Add Games To This Tab From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、このタブにゲームを追加できます
+Add Games To Home From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、ホームにゲームを追加できます
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	このゲームを始めるリンクをコピーしました。ショートカットAppで「URLを開く」アクションの新しいショートカットを作り、リンクを貼り付けて、ショートカットのメニューから「ホーム画面に追加」を選んでください。
+Open Shortcuts	ショートカットを開く
+Tap a row to change it, or drag its slider.	行をタップして変更するか、スライダーをドラッグします。
+Tap Picture to choose one of your photos.	「画像」をタップして写真を選びます。
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	コードをコピーし、Googleのページを開きました。そこにコードを貼り付けてFulldexを許可し、戻ってきてください。
+Save Folder	セーブフォルダ
+No Other Game Folders	ほかのゲームフォルダがありません
+Save Folder Changed	セーブフォルダを変更しました
+Bank	バンク
+Boxes	ボックス
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	バンクはゲームの外、セーブフォルダにポケモンを預かります。ポケモンは同じ世代か、より新しい世代のゲームにだけ移せます。
+{} moved to {} ({}). The game's save was backed up first.	{}を{}({})に移しました。先にゲームのセーブをバックアップしました。
+{} moved to {} ({}). Both saves were backed up first.	{}を{}({})に移しました。先に両方のセーブをバックアップしました。
+THERE IS NO ROOM IN THE BANK	バンクに空きがありません
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	ポケモンはバンクではなくゲームの中で進化します
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	バンクはポケモンを預かるだけで、交換はしません
+Summary	ようす
+Close Summary	ようすを閉じる
+Copy As Showdown Text	Showdown形式でコピー
+Nature	せいかく
+Ability	とくせい
+Item	もちもの
+Met	であった場所
+Stats	ステータス
+Moves	わざ
+IV	個体値
+EV	努力値
+Lv	Lv
+Shiny	色違い
+Sort By Number	番号順に並べる
+Sort By Level	レベル順に並べる
+Sort By IVs	個体値順に並べる
+Sort By Type	タイプ順に並べる
+The box is sorted.	ボックスを並べ替えました。
+The box is sorted. The save was backed up first.	ボックスを並べ替えました。先にセーブをバックアップしました。
+Could not sort the box. {}	ボックスを並べ替えられませんでした。{}
+Copied as Showdown text, and saved in the showdown folder.	Showdown形式でコピーし、showdownフォルダに保存しました。
+Saved as Showdown text in the showdown folder.	Showdown形式でshowdownフォルダに保存しました。
+Could not save the Showdown text.	Showdown形式で保存できませんでした。
+An egg has no Showdown text.	タマゴはShowdown形式にできません。
+CHOOSE A BOX TO SORT	並べ替えるボックスを選んでください
+IVs / EVs	個体値 / 努力値
+Sort This Box	このボックスを並べ替える
+Select	えらぶ
+Unselect	えらぶのをやめる
+Clear Selection	選択をすべて解除
+Selected	選択中
+Move {} Selected To {}	選んだ{}匹を{}へ移す
+{} Pokémon moved to {}. Both saves were backed up first.	ポケモン{}匹を{}に移しました。先に両方のセーブをバックアップしました。
+{} Pokémon moved to {}. The game's save was backed up first.	ポケモン{}匹を{}に移しました。先にゲームのセーブをバックアップしました。
+{} could not move.	{}匹は移せませんでした。
+None of them could move there.	どれも移せませんでした。
+Could not move them. {}	移せませんでした。{}
+Owned	持っている
+Not Owned	持っていない
+Edit	へんしゅう
+Turn On Editing	へんしゅうをオンにする
+Turn Off Editing	へんしゅうをオフにする
+Max IVs	個体値を最大に
+Clear EVs	努力値をリセット
+Level 100	レベル100
+Max Friendship	なつき度を最大に
+Next Nature	次のせいかく
+Other Ability	ほかのとくせい
+Nothing Looks Wrong	おかしな所はありません
+Changed.	変更しました。
+Changed. The save was backed up first.	変更しました。先にセーブをバックアップしました。
+Could not change it. {}	変更できませんでした。{}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	へんしゅうはオフです。ここで変えたポケモンは、通信対戦や交換で使えないことがあります。
+Editing is on. The save is backed up before each change.	へんしゅうはオンです。変更のたびに先にセーブをバックアップします。
+Editing is off.	へんしゅうはオフです。
+An IV above 31	31を超える個体値
+An EV above 255	255を超える努力値
+More than 510 EVs in all	努力値の合計が510を超えています
+A level outside 1 to 100	1から100の外のレベル
+A level below the one it was met at	出会ったときより低いレベル
+The same move twice	同じわざが2つ
+No first move	1つめのわざがありません
+A Pokémon this game does not have	このゲームにいないポケモン
+Mystery Gift	ふしぎなおくりもの
+Wonder Cards from the mystery-gift folder beside your saves	セーブの横のmystery-giftフォルダのふしぎなカード
+Open Mystery Gift Folder	ふしぎなおくりものフォルダを開く
+There is no save for {} yet: play it and save once, then add a gift.	{}のセーブがまだありません。一度遊んでセーブしてから、おくりものを追加してください。
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	セーブの横のmystery-giftフォルダに、このゲームのふしぎなカードがありません。ふしぎなカードのファイル(ダイヤモンド・パール・プラチナ・ハートゴールド・ソウルシルバーは.pcdか.wc4、ブラック・ホワイト・ブラック2・ホワイト2は.pgf)を入れてから、もう一度ふしぎなおくりものを選んでください。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップします。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップし、クラウドにも送ります。
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}が届いています。はいたついんから受け取ってください。前のセーブはバックアップにあります。
+No gift added: {}	おくりものを追加できませんでした: {}
+Rename Box	ボックスの名前を変える
+Nickname	ニックネーム
+BOX NAME	ボックスの名前
+The Box's Name	ボックスの名前
+The Pokémon's Nickname	ポケモンのニックネーム
+The box is renamed.	ボックスの名前を変えました。
+Could not rename it. {}	名前を変えられませんでした。{}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	次のボックスと前のボックスでバンクのボックスを見られます。最後にはいつも空のボックスがあります。
+Nuzlocke Report	ナズロック記録
+Where each Pokémon was met: the first in each place, and the rest	ポケモンと出会った場所: 場所ごとの最初の1匹と、そのほか
+Saved as {}	{}として保存しました
+Could not save the report.	記録を保存できませんでした。
+The Hub cannot read this save's Pokémon, or it has none yet.	Hubはこのセーブのポケモンを読めないか、まだポケモンがいません。
+{} Pokémon met in {} places.	{}匹のポケモンと{}か所で出会いました。
+Trainer Card	トレーナーカード
+Name, ID, money, badges and time played; money and items with editing on	名前・ID・おこづかい・バッジ・プレイ時間。へんしゅうがオンならおこづかいと道具も
+ID {}	ID {}
+Money {}	おこづかい {}
+Badges {}	バッジ {}
+Played {}	プレイ時間 {}
+{} items of {} kinds	道具{}個（{}種類）
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: ポケモンを移動、ポケモンのようす、へんしゅう。
+Max Money	おこづかいを最大に
+Refill Items	道具を補充
+Money set to the most. Your save before it is in the backups.	おこづかいを最大にしました。前のセーブはバックアップにあります。
+{} items refilled to 99. Your save before it is in the backups.	道具{}個を99にしました。前のセーブはバックアップにあります。
+Every item is at 99 already.	道具はすべて99です。
+Not changed: {}	変更していません: {}
+The Hub cannot read this save's trainer card.	Hubはこのセーブのトレーナーカードを読めません。
+Pick Up	つかむ
+Put Here	ここにおく
+Put Back	もとにもどす
+Holding {}: choose where it goes.	{}をつかんでいます。おく場所を選んでください。
+{} moved.	{}を移しました。
+{} moved. The saves were backed up first.	{}を移しました。先にセーブをバックアップしました。
+Enter: put it here	Enter: ここにおく
+Esc: put it back	Esc: もとにもどす
+Enter: pick up	Enter: つかむ
+Right: more	右: そのほか
+Right Box	右のボックス
+Left Box	左のボックス
+An Empty Place	あいている場所
+Enter puts {} here.	Enterで{}をここにおきます。
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Enterでポケモンをつかみ、ここにおけます。このゲームでも、もう一方でも。
+THE PARTY IS ARRANGED IN THE GAME	てもちは ゲームの中で ならべかえてください
+Looks Right	問題なし
+Check It	要確認
+Game Tools	ゲームのツール
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	ふしぎなおくりもの・トレーナーカード・ナズロック記録・バックアップ
+{} Games	{}本のゲーム
+{} Game	{}本のゲーム
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	ゲームごとのツール: ふしぎなカードのファイルからふしぎなおくりものを届け、トレーナーカードを見て、ポケモンと出会った場所のナズロック記録を作り、バックアップにもどせます。
+Open it to choose a game.	開いてゲームを選んでください。
+No game has a save yet	まだセーブのあるゲームがありません
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	ツールを使うゲームを選んでください: ふしぎなおくりもの、トレーナーカード、ナズロック記録、バックアップ・書き出し・読み込み。
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(ポケモンを移動、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
+A ROM hack's save is only read here: its items and data can be its own.	改造ROMのセーブはここでは読むだけです。道具やデータが独自のことがあります。
+Your Pokémon in every game and the Bank: move, sort, check and edit	すべてのゲームとバンクのポケモン: 移動・並べ替え・確認・へんしゅう
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	すべてのゲームとバンクのポケモンをボックスごとに: つかんで、ほかのゲーム・バンク・ボックスにおけます。ようすを見て、並べ替え、へんしゅうもできます。
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(バンク、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	改造ROMのセーブはここでは見るだけです。ポケモンはつかめません。
+The save did not read back as written, so it was put back as it was	セーブデータが書いたとおりに読み戻せなかったため、元に戻しました
+The save did not read back as written: restore its backup	セーブデータが書いたとおりに読み戻せませんでした。バックアップを復元してください
+Snapshots	スナップショット
+None yet: copies you keep until you delete them	まだありません：削除するまで残るコピー
+1 kept	1 件保存
+{} kept	{} 件保存
+Take A Snapshot	スナップショットを作る
+Go Back To {}	{} に戻る
+Go Back To {}?	{} に戻りますか？
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	スナップショットは、削除するまで残るこのセーブデータのコピーです。バックアップは入れ替わっていきます。大きな選択の前に作っておけば、いつでもそこに戻れます。
+There is no save to take a snapshot of yet.	スナップショットを作るセーブデータがまだありません。
+Could not take a snapshot.	スナップショットを作れませんでした。
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	スナップショットを作りました。削除するまで、セーブフォルダの snapshots に残ります。
+That snapshot is not there any more.	そのスナップショットはもうありません。
+The snapshot cannot be read.	スナップショットを読み込めません。
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	今のセーブデータは先にバックアップに入るので、「バックアップを復元」で戻せます。
+Not restored: your save could not be backed up first.	復元していません：先にセーブデータをバックアップできませんでした。
+Not restored: {}	復元していません：{}
+Back to the snapshot from {}. Your save before it is in the backups.	{} のスナップショットに戻しました。それまでのセーブデータはバックアップにあります。
+Copy {} Selected To {}	選んだ {} 匹を {} にコピー
+{} Pokémon copied to {}.	{} 匹のポケモンを {} にコピーしました。
+{} Pokémon copied to {}. The save there was backed up first.	{} 匹のポケモンを {} にコピーしました。コピー先のセーブデータは先にバックアップしました。
+Could not copy them. {}	コピーできませんでした。{}
+None of them could be copied there.	どれもそこにはコピーできませんでした。
+{} could not be copied.	{} 匹はコピーできませんでした。
+Release {} Selected	選んだ {} 匹を逃がす
+Yes, Release {}	はい、{} 匹を逃がす
+Keep Them	逃がさない
+Leaves its {} behind	{} は置いていきます
+Forgets {}	{} を忘れます
+Move it anyway?	それでも移動しますか？
+Yes, Move It	はい、移動する
+Keep It Here	ここに残す
+Released Pokémon are gone from the save for good. It is backed up first.	逃がしたポケモンはセーブデータから完全にいなくなります。先にバックアップします。
+{} Pokémon released.	{} 匹のポケモンを逃がしました。
+{} Pokémon released. The save was backed up first.	{} 匹のポケモンを逃がしました。セーブデータは先にバックアップしました。
+{} could not be released.	{} 匹は逃がせませんでした。
+Could not release them. {}	逃がせませんでした。{}
+None of them could be released. {}	どれも逃がせませんでした。{}
+The last Pokémon in the party cannot be released	手持ちの最後のポケモンは逃がせません
+Lock This Box	このボックスをロック
+Unlock This Box	このボックスのロックを解除
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	ボックスをロックしました。ロックを解除するまで、中のポケモンは移動・逃がす・編集・並べ替えができず、新しく入れることもできません。
+Box unlocked.	ボックスのロックを解除しました。
+That box is locked	そのボックスはロックされています
+{} (Locked)	{}（ロック中）
+Next Wallpaper	次の壁紙
+Previous Wallpaper	前の壁紙
+Wallpaper {} of {}. The save was backed up first.	壁紙 {}/{}。セーブデータは先にバックアップしました。
+Could not change the wallpaper. {}	壁紙を変えられませんでした。{}
+Choose A Game On The Main Screen	メイン画面でゲームを選んでください
+Ball	ボール
+Never	まだ
+Import Showdown Text	Showdownのテキストを読み込む
+From The Clipboard	クリップボードから
+{} added to {}. The save was backed up first.	{}を{}に追加しました。先にセーブデータをバックアップしました。
+Could not import it. {}	読み込めませんでした。{}
+Could not import it: {} is not known.	読み込めませんでした: {}が分かりません。
+Could not import it: {} is not in this game.	読み込めませんでした: {}はこのゲームにありません。
+Could not import it: {} is not one of its abilities.	読み込めませんでした: {}はこのポケモンの特性ではありません。
+Choose one of your games to import into	読み込み先のゲームを選んでください
+No Pokémon is named in that text	そのテキストにポケモンの名前がありません
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Showdownのテキストが見つかりません。先にセットをコピーするか、showdownフォルダーに.txtファイルを入れてください。
+Change A Move	わざを変える
+Held Item	持たせる道具
+Set Level	レベルを決める
+No Held Item	持たせない
+Search Again	もう一度探す
+Move {}: {}	わざ{}: {}
+Nothing matches {}.	{}に合うものがありません。
+Move	わざ
+Part Of A Move's Name	わざの名前の一部
+Part Of An Item's Name	道具の名前の一部
+A Level From 1 To 100	1から100のレベル
+It already knows that move	そのわざはもう覚えています
+A level is 1 to 100	レベルは1から100です
+That move is not in this game	そのわざはこのゲームにありません
+That item is not in this game	その道具はこのゲームにありません
+Set IVs	個体値を決める
+Set EVs	努力値を決める
+IVs	個体値
+EVs	努力値
+Six Numbers In Stat Order, Or One For All	能力の順に6つの数字、または全部に1つ
+Type one number or six	数字を1つか6つ入力してください
+Each number is 0 to 31	各数字は0から31です
+Each number is at most 255	各数字は最大255です
+Each number is at most 252	各数字は最大252です
+The six add up to at most 510	6つの合計は最大510です
+IVs And EVs	個体値と努力値
+Space	スペース
+Shiny, Ball And More	色違い・ボールなど
+Make It Shiny	色違いにする
+Make It Not Shiny	色違いをやめる
+Next Ball	次のボール
+Give Pokérus	ポケルスにする
+Remove Pokérus	ポケルスを消す
+Trainer Name	おやの名前
+Met Level	出会ったレベル
+The Original Trainer's Name	おやの名前
+The Level It Was Met At, 0 To 100	出会ったときのレベル（0から100）
+A name is 1 to 7 letters	名前は1から7文字です
+A name is 1 to 12 letters	名前は1から12文字です
+A met level is 0 to 100	出会ったレベルは0から100です
+This game has no balls to choose	このゲームには選べるボールがありません
+Met Place	出会った場所
+Met Date	出会った日
+Part Of A Place's Name	場所の名前の一部
+Year, Month And Day, Like 2008-03-15	年・月・日（例: 2008-03-15）
+That place is not in this game	その場所はこのゲームにありません
+This game keeps no met date	このゲームは出会った日を記録しません
+A date is a real day from 2000 to 2099	日付は2000年から2099年の実在する日です
+Check Its Moves	わざをチェック
+The Bank has no game to check its moves against. Check it in a game's box.	バンクにはわざを確かめるゲームがありません。ゲームのボックスで確かめてください。
+The Bank has no game to check its moves against.	バンクにはわざを確かめるゲームがありません。
+Check it in a game's box.	ゲームのボックスで確かめてください。
+The move check reads a DS game of Gen 4 or 5 for now.	わざのチェックは今のところ第4・第5世代のDSのゲームだけです。
+Could not read the game's data from its ROM.	ROMからゲームのデータを読めませんでした。
+Every move it knows can be learned in this game.	覚えているわざはすべてこのゲームで覚えられます。
+No way found to learn {}. An event or a trade may have taught it.	{}を覚える方法が見つかりません。イベントや交換で覚えた可能性があります。
+No way found to learn {}.	{}を覚える方法が見つかりません。
+An event or a trade may have taught it.	イベントや交換で覚えた可能性があります。
+Held Item: {}	持ち物: {}
+Level: {}	レベル: {}
+Ball: {}	ボール: {}
+Trainer Name: {}	おや: {}
+Met Place: {}	出会った場所: {}
+Met Date: {}	出会った日: {}
+Met Level: {}	出会ったレベル: {}
+IVs: {}	個体値: {}
+EVs: {}	努力値: {}
+No way found to learn {}	{}を覚える方法が見つかりません
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP・攻撃・防御・特攻・特防・素早さ、または全部に1つ
+An ability this Pokémon cannot have	このポケモンが持てない特性
+A gender this Pokémon cannot have	このポケモンにありえない性別
+A gender its personality value does not give	性格値と合わない性別
+A ball its game does not have	元のゲームにないボール
+A met place its game does not have	元のゲームにない出会った場所
+Fix It	直す
+Fixed 1 thing.	1つ直しました。
+Fixed {} things.	{}つ直しました。
+Nothing here can be fixed for you	ここには自動で直せるものがありません
+About It	基本
+Where It Came From	出会い
+Friendship	なつき度
+Pokérus	ポケルス
+Move 1	わざ1
+Move 2	わざ2
+Move 3	わざ3
+Move 4	わざ4
+Yes	はい
+No	いいえ
+Type a new nickname.	新しいニックネームを入力します。
+Type a new value. What it can be is shown beside the box.	新しい値を入力します。入力できる値は欄の横に出ます。
+Type a new value.	新しい値を入力します。
+What it can be is shown beside the box.	入力できる値は欄の横に出ます。
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	次のせいかく。第3・第4世代では性格値で決まるため変わりません。
+Its other ability, from Gen 5 on.	もう一つの特性（第5世代から）。
+Search by part of its name, then choose one of those found.	名前の一部で探し、見つかったものから選びます。
+Sets friendship to the most, 255.	なつき度を最大の255にします。
+Turns shininess on or off, keeping its nature, gender and ability.	色違いを切り替えます。せいかく・性別・特性はそのままです。
+Gives Pokérus or takes it away.	ポケルスにする、または消します。
+The next ball its game has.	そのゲームの次のボール。
+Every IV to 31.	個体値をすべて31にします。
+Every EV to 0.	努力値をすべて0にします。
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	特性・性別・ボールを直します。わざなどはあなたが決めます。
+Stops changes until you turn editing on again.	編集をもう一度オンにするまで変更できなくします。
+Back to the Summary.	サマリーに戻ります。
+Change Many	まとめて変更
+Max IVs For Each	全員の個体値を最大に
+Clear EVs For Each	全員の努力値をリセット
+Max Friendship For Each	全員のなつき度を最大に
+Set Level For Each	全員のレベルを決める
+Fix Each One It Can	直せるものをすべて直す
+Changes go to every Pokémon in this box.	このボックスのすべてのポケモンを変更します。
+Changes go to the {} selected.	選んだ{}匹を変更します。
+Changed 1 Pokémon.	1匹を変更しました。
+Changed {} Pokémon.	{}匹を変更しました。
+Nothing needed changing.	変更が必要なものはありませんでした。
+{} could not change.	{}匹は変更できませんでした。
+The move check reads a GBA or DS game for now.	わざのチェックは今のところGBAとDSのゲームだけです。
+Find A Pokémon	ポケモンを探す
+Find A Pokemon	ポケモンを探す
+A Name, A Move, A Trainer Or Shiny	名前・わざ・おや・色違い
+Found it.	見つかりました。
+shiny	色違い
+Open The Bag	バッグを開く
+Items	どうぐ
+Key Items	たいせつなもの
+TMs And HMs	わざマシン
+Mail	メール
+Medicine	くすり
+Berries	きのみ
+Poké Balls	モンスターボール
+Battle Items	せんとうよう
+Candies	アメ
+Z-Crystals	Zクリスタル
+Treasures	おたから
+PC Items	パソコンのどうぐ
+Other Items	そのほか
+Items Bank	どうぐバンク
+Next Page	次のページ
+Previous Page	前のページ
+Add An Item	どうぐを加える
+Change The Number	数を変える
+Put In The Items Bank	どうぐバンクに入れる
+HOW MANY	いくつ
+How Many	いくつ
+A Number; 0 Takes It Away	数（0で取りのぞく）
+Added.	加えました。
+Put in the Items Bank.	どうぐバンクに入れました。
+Taken into this game.	このゲームに入れました。
+Could not write the Items Bank.	どうぐバンクを書き込めませんでした。
+Turn on editing to change the bag.	バッグを変えるには編集をオンにしてください。
+That is more than the pocket holds	ポケットに入る数を超えています
+That pocket is full	そのポケットはいっぱいです
+There is nothing there	そこには何もありません
+Type a number	数字を入力してください
+Bag	バッグ
+Pockets	ポケット
+Items kept here can go into any of your games that has them.	ここのどうぐは、その道具があるどのゲームにも入れられます。
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	ポケットを選び、どうぐを選んで数を変えるか、どうぐバンクに入れます。
+Lay Out A Living Dex	リビング図鑑に並べる
+Yes, Lay It Out	はい、並べる
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	バンク全体を図鑑順に並べます。各種1匹をそれぞれの場所に、ほかはその後ろに。先にバンクをバックアップします。
+Laid out {} kinds in Pokédex order.	{}種を図鑑順に並べました。
+Nothing is missing.	足りないものはありません。
+Missing {}: {}.	足りない{}種：{}。
+{} more after them.	その後ろにほか{}匹。
+Could not lay it out.	並べられませんでした。
+The Bank is empty	バンクは空です
+The move check reads a GBA, DS or 3DS game for now.	わざのチェックは今のところGBA・DS・3DSのゲームだけです。
+Missing {}: {} and more.	足りない{}種：{}など。
+The save was backed up first.	先にセーブをバックアップしました。
+Both saves were backed up first.	先に両方のセーブをバックアップしました。
+The saves were backed up first.	先にセーブをバックアップしました。
+The game's save was backed up first.	先にゲームのセーブをバックアップしました。
+Placed {} Pokémon in Pokédex order.	{}匹を図鑑の順に並べました。
+{} did not fit and are still in the Items Bank.	{}個は入りきらず、道具バンクに残っています。
+THE POCKET HOLDS NO MORE OF IT	ポケットにこれ以上入りません
+Most In A Stack	最大数
+This pocket is empty.	このポケットは空です。
+Nothing is in the Items Bank yet.	道具バンクにはまだ何もありません。
+Nothing matches.	見つかりません。
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	個数を変えるで数を決めます（0で取り出し）。道具バンクに入れるとほかのゲームで使えます。
+Items kept here can go into any of your games that has them. A: take it into this game.	ここの道具は、その道具があるゲームならどれにでも入れられます。A：このゲームに入れる。
+A: add one to its pocket.	A：ポケットに1つ入れる。
+Choose a pocket, or the Items Bank.	ポケットか道具バンクを選んでください。
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A：個数を変えるか道具バンクに入れる。B：ポケットにもどる。
+Turn on editing to change the bag. B: back to the pockets.	バッグを変えるには編集をオンにしてください。B：ポケットにもどる。
+Saves found in other emulators are listed first, the newest at the top.	ほかのエミュレーターで見つかったセーブが先に、新しい順に並びます。
+A file you choose, the import folder, or another emulator's save	選んだファイル、インポートフォルダー、ほかのエミュレーターのセーブ
+From the import folder, or another emulator's save	インポートフォルダー、またはほかのエミュレーターのセーブから
+Import {}?	{}をインポートしますか？
+It replaces {}'s save.	{}のセーブと入れ替わります。
+Yours is backed up first, so Restore A Backup can bring it back.	今のセーブは先にバックアップされ、「バックアップを戻す」で戻せます。
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、「バックアップを戻す」で戻せます。新しいセーブはクラウドに送られます。
+Imported {}.	{}をインポートしました。
+Not imported: {}.	インポートしませんでした：{}。
+It cannot be read.	読み込めません。
+Not imported: your save could not be backed up first.	インポートしませんでした：今のセーブを先にバックアップできませんでした。
+Choose the save to bring in.	取り込むセーブを選んでください。
+Your save as it is now is backed up first.	今のセーブは先にバックアップされます。
+Your save as it is now is backed up first, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、新しいセーブはクラウドに送られます。
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav（またはDeSmuMEの.dsv）をセーブの横のインポートフォルダーに入れて、ここで選んでください。
+Your save before it is in the backups.	前のセーブはバックアップにあります。
+Where To Catch	つかまえられる場所
+Reading your games...	ゲームを読み込み中...
+Not in the wild in your games.	あなたのゲームでは野生で出ません。
+Grass	くさむら
+Dark Grass	こいくさむら
+Rustling Grass	ゆれるくさむら
+Surf	なみのり
+Rippling Water	ゆれるみなも
+Fishing	つり
+Rippling Fishing	ゆれるみなもでつり
+Morning Grass	くさむら（朝）
+Day Grass	くさむら（昼）
+Night Grass	くさむら（夜）
+Rock Smash	いわくだき
+Old Rod	ボロのつりざお
+Good Rod	いいつりざお
+Super Rod	すごいつりざお
+Grass / Cave	くさむら／どうくつ
+Night Fishing Replacement	夜のつり
+Poké Radar	ポケトレ
+With A GBA Game	GBAソフトを差して
+Swarm	大量発生
+more place	か所ほか
+more places	か所ほか
+Met at {} at Lv {}, where it lives in this game.	{}でLv.{}で出会ったことにしました（このゲームですむ場所）。
+It is not in the wild in this game, so its met place was left as it was.	このゲームでは野生で出ないので、出会った場所はそのままです。
+{} added to {}.	{}を{}に入れました。
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	性格値と個体値を野生のポケモンと同じ形にしました(個体値は合計{}下がりました)。
+Its personality was set as a wild one's would be; its IVs stayed the same.	性格値を野生のポケモンと同じ形にしました。個体値はそのままです。
+Hatch Eggs Soon	タマゴをすぐかえす
+Eggs ready to hatch: {}.	もうすぐかえるタマゴ: {}こ。
+There are no eggs in your boxes to hatch.	ボックスにかえせるタマゴがありません。
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	性格値と個体値を野生のポケモンと同じ形にしました(個体値は1下がりました)。
+Horde	群れ
+Wild	野生
+SOS Battle	助けを呼ぶバトル
+Hall Of Fame	殿堂入り
+The teams that became Champion	チャンピオンになったチーム
+No team has entered the Hall of Fame yet.	殿堂入りしたチームはまだありません。
+Teams in the Hall of Fame: {}.	殿堂入りしたチーム: {}。
+The latest: {}.	最新: {}。
+The first: {}.	最初: {}。
+Roaming Pokémon	徘徊ポケモン
+The legendary Pokémon that roams the region	地方を駆け回る伝説のポケモン
+No Pokémon roams in this game yet.	このゲームではまだポケモンが駆け回っていません。
+{} roams the region at Lv {}.	{}がレベル{}で地方を駆け回っています。
+{} no longer roams: it was caught or defeated.	{}はもう駆け回っていません。捕まえたか倒しました。
+Day Care	そだてや
+Who is in the Day Care, and its egg; an egg made ready with editing on	そだてやにいるポケモンとタマゴ。へんしゅうをオンにするとタマゴを用意できます
+Event Flags	イベントフラグ
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	ストーリー、もらいもの、伝説のポケモン（PKHeXの名前）。へんしゅうをオンにすると変更できます
+Nobody is in the Day Care.	そだてやには誰もいません。
+{} Lv {}, left at Lv {}	{} Lv.{}（預けたときLv.{}）
+{} Lv {}	{} Lv.{}
+An egg is waiting at the Day Care.	そだてやでタマゴが待っています。
+These two can have an egg.	この2匹はタマゴをつくれます。
+These two cannot have an egg together.	この2匹はタマゴをつくれません。
+Egg Ready Now	今すぐタマゴを用意
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	タマゴを用意するには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+An egg is waiting: take it from the Day Care man.	タマゴが待っています：そだてやのおじいさんから受け取ってください。
+Legendary Pokémon	伝説のポケモン
+Story	ストーリー
+Gifts And Trades	もらいものと交換
+Events	イベント
+Useful	便利なもの
+Named flags: {#}, {#} of them on.	名前のあるフラグ：{}個、オンは{}個。
+Choose one to turn it on or off.	選ぶとオン・オフが切り替わります。
+Changing one can confuse the story: your save is backed up first.	変更するとストーリーがおかしくなることがあります：先にセーブのバックアップを作ります。
+To change one, turn on editing: Bank, a Pokémon, Edit.	変更するには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+Page {#} of {#}.	{} / {} ページ。
+Turned on: {}.	オンにしました：{}。
+Turned off: {}.	オフにしました：{}。
+These two cannot have an egg together	この2匹はタマゴをつくれません
+No such flag in this game	このゲームにはそのフラグがありません
+Teams: {#}, the newest first.	チーム：{}、新しい順。
+Entry {#}	{}回目
+Newest	最新
+Roaming	うろつき中
+Caught Or Defeated	捕まえたか倒した
+Left at Lv {}	預けたときLv {}
+Male	オス
+Female	メス
+Leave a second Pokémon to have an egg.	タマゴをつくるには2匹目を預けてください。
+A: turn it on or off.	A：オン・オフを切り替え。
+This game has no named flags.	このゲームには名前のあるフラグがありません。
+Find A Flag	フラグを探す
+Part Of A Flag's Name, Or Nothing For All	フラグの名前の一部（空ならすべて）
+Route 117	117ばんどうろ
+Battle Resort	バトルリゾート
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	第1・第2世代のポケモンは、元のゲームと同じく第7世代のゲームにだけ送れます
+Each number is 0 to 15	各数字は0から15です
+Each number is at most 65535	各数字は最大65535です
+This game keeps no friendship	このゲームはなつき度を記録しません
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -5773,7 +8328,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	{} 폴더를 휴대폰의 ROM과 같은 폴더에 복사하세요(USB 케이블, Google 드라이브 등 무엇이든).
 FullDex on your phone finds it by itself and the game runs at full speed.	휴대폰의 FullDex가 알아서 찾고 게임이 최고 속도로 돌아갑니다.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	{}을(를) FULLDEX에 추가하는 중(한 번만, 약 2 GB): 그다음 만듭니다
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: FULLDEX에서 플레이할 수 있는 3DS 게임이 아닙니다 (X, Y, 오메가루비, 알파사파이어, 울트라썬, 울트라문)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: FULLDEX에서 플레이할 수 있는 3DS 게임이 아닙니다 (X, Y, 오메가루비, 알파사파이어, 썬, 문, 울트라썬, 울트라문)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	그 파일은 FULLDEX에서 플레이할 수 있는 3DS 게임이 아닙니다
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	{}을(를) FULLDEX에 추가하는 중(한 번만, 약 4 GB): 그다음 만듭니다
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	{}을(를) FULLDEX에 추가하는 중(한 번만, 약 2 GB): 준비되면 시작합니다
@@ -5839,7 +8394,6 @@ Add Your Games	게임 추가
 Done	완료
 Add ROMs	ROM 추가
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	ROM(.nds, .gba, .3ds 파일)을 이 기기의 폴더에 넣고 그 폴더를 선택하세요. 여기에 저절로 나타나요.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	ROM을 파일 앱의 나의 iPhone(또는 iPad) > Pokemon DS Widescreen > roms에 넣으세요. 여기에 저절로 나타나요.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	ROM을 SD 카드의 FullDex 옆 roms 폴더에 넣으세요. 여기에 저절로 나타나요.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	ROM(.nds, .gba, .3ds 파일)을 ROM 폴더에 넣거나 다른 폴더를 선택하세요. 여기에 저절로 나타나요.
 SET UP AGAIN	다시 설정
@@ -6006,6 +8560,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	패치가 너무 큽니다
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	이 패치를 만든 원본 덤프가 ROM 중에 없습니다
 Patch: {}	패치: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	파일, iCloud Drive 또는 다른 앱에서 ROM(.nds, .gba, .gb 또는 .zip)을 고르거나 FullDex로 여세요. 파일 앱의 나의 iPhone(또는 iPad) > Pokemon Fulldex > roms에 넣어도 돼요.
+Choose ROMs	ROM 고르기
+Add Games To This Tab From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 이 탭에 게임을 추가하세요
+Add Games To Home From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 홈에 게임을 추가하세요
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	이 게임을 시작하는 링크를 복사했어요. 단축어 앱에서 URL 열기 동작으로 새 단축어를 만들고 링크를 붙여 넣은 다음, 단축어 메뉴에서 홈 화면에 추가를 고르세요.
+Open Shortcuts	단축어 열기
+Tap a row to change it, or drag its slider.	행을 탭해 바꾸거나 슬라이더를 끄세요.
+Tap Picture to choose one of your photos.	사진을 고르려면 이미지를 탭하세요.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	코드를 복사하고 Google 페이지를 열었어요. 그곳에 코드를 붙여 넣고 Fulldex를 허용한 다음 돌아오세요.
+Save Folder	세이브 폴더
+No Other Game Folders	다른 게임 폴더가 없습니다
+Save Folder Changed	세이브 폴더를 바꿨습니다
+Bank	뱅크
+Boxes	박스
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	뱅크는 게임 밖 세이브 폴더에 포켓몬을 맡아 둡니다. 포켓몬은 같은 세대나 더 새로운 세대의 게임으로만 옮길 수 있습니다.
+{} moved to {} ({}). The game's save was backed up first.	{}을(를) {}({})(으)로 옮겼습니다. 먼저 게임 세이브를 백업했습니다.
+{} moved to {} ({}). Both saves were backed up first.	{}을(를) {}({})(으)로 옮겼습니다. 먼저 두 세이브를 모두 백업했습니다.
+THERE IS NO ROOM IN THE BANK	뱅크에 빈 자리가 없습니다
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	포켓몬은 뱅크가 아닌 게임 안에서 진화합니다
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	뱅크는 포켓몬을 맡아 둘 뿐 교환하지 않습니다
+Summary	요약
+Close Summary	요약 닫기
+Copy As Showdown Text	Showdown 텍스트로 복사
+Nature	성격
+Ability	특성
+Item	지닌 물건
+Met	만난 곳
+Stats	능력치
+Moves	기술
+IV	개체값
+EV	노력치
+Lv	Lv
+Shiny	색이 다름
+Sort By Number	번호순 정렬
+Sort By Level	레벨순 정렬
+Sort By IVs	개체값순 정렬
+Sort By Type	타입순 정렬
+The box is sorted.	박스를 정렬했습니다.
+The box is sorted. The save was backed up first.	박스를 정렬했습니다. 먼저 세이브를 백업했습니다.
+Could not sort the box. {}	박스를 정렬하지 못했습니다. {}
+Copied as Showdown text, and saved in the showdown folder.	Showdown 텍스트로 복사하고 showdown 폴더에 저장했습니다.
+Saved as Showdown text in the showdown folder.	Showdown 텍스트로 showdown 폴더에 저장했습니다.
+Could not save the Showdown text.	Showdown 텍스트를 저장하지 못했습니다.
+An egg has no Showdown text.	알은 Showdown 텍스트가 없습니다.
+CHOOSE A BOX TO SORT	정렬할 박스를 고르세요
+IVs / EVs	개체값 / 노력치
+Sort This Box	이 박스 정렬
+Select	선택
+Unselect	선택 해제
+Clear Selection	선택 모두 해제
+Selected	선택됨
+Move {} Selected To {}	선택한 {}마리를 {}(으)로 옮기기
+{} Pokémon moved to {}. Both saves were backed up first.	포켓몬 {}마리를 {}(으)로 옮겼습니다. 먼저 두 세이브를 모두 백업했습니다.
+{} Pokémon moved to {}. The game's save was backed up first.	포켓몬 {}마리를 {}(으)로 옮겼습니다. 먼저 게임 세이브를 백업했습니다.
+{} could not move.	{}마리는 옮기지 못했습니다.
+None of them could move there.	아무것도 옮기지 못했습니다.
+Could not move them. {}	옮기지 못했습니다. {}
+Owned	보유
+Not Owned	미보유
+Edit	편집
+Turn On Editing	편집 켜기
+Turn Off Editing	편집 끄기
+Max IVs	개체값 최대
+Clear EVs	노력치 초기화
+Level 100	레벨 100
+Max Friendship	친밀도 최대
+Next Nature	다음 성격
+Other Ability	다른 특성
+Nothing Looks Wrong	이상한 점이 없습니다
+Changed.	변경했습니다.
+Changed. The save was backed up first.	변경했습니다. 먼저 세이브를 백업했습니다.
+Could not change it. {}	변경하지 못했습니다. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	편집이 꺼져 있습니다. 여기서 바꾼 포켓몬은 온라인 배틀이나 교환에서 허용되지 않을 수 있습니다.
+Editing is on. The save is backed up before each change.	편집이 켜져 있습니다. 변경할 때마다 먼저 세이브를 백업합니다.
+Editing is off.	편집이 꺼져 있습니다.
+An IV above 31	31을 넘는 개체값
+An EV above 255	255를 넘는 노력치
+More than 510 EVs in all	노력치 합계가 510을 넘습니다
+A level outside 1 to 100	1~100 밖의 레벨
+A level below the one it was met at	만났을 때보다 낮은 레벨
+The same move twice	같은 기술이 두 번
+No first move	첫 번째 기술이 없습니다
+A Pokémon this game does not have	이 게임에 없는 포켓몬
+Mystery Gift	이상한소포
+Wonder Cards from the mystery-gift folder beside your saves	세이브 옆 mystery-gift 폴더의 이상한 카드
+Open Mystery Gift Folder	이상한소포 폴더 열기
+There is no save for {} yet: play it and save once, then add a gift.	{}의 세이브가 아직 없습니다. 한 번 플레이하고 저장한 뒤 선물을 추가하세요.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	세이브 옆 mystery-gift 폴더에 이 게임의 이상한 카드가 없습니다. 이상한 카드 파일(디아루가·펄기아·기라티나·하트골드·소울실버는 .pcd 또는 .wc4, 블랙·화이트·블랙2·화이트2는 .pgf)을 넣은 뒤 이상한소포를 다시 고르세요.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	이상한 카드를 고르세요. {}에 이상한소포처럼 전달되어 배달원이 건네줍니다. 먼저 세이브를 백업합니다.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	이상한 카드를 고르세요. {}에 이상한소포처럼 전달되어 배달원이 건네줍니다. 먼저 세이브를 백업하고 클라우드에도 올립니다.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}이(가) 기다리고 있습니다. 배달원에게 받으세요. 이전 세이브는 백업에 있습니다.
+No gift added: {}	선물을 추가하지 못했습니다: {}
+Rename Box	박스 이름 바꾸기
+Nickname	이름
+BOX NAME	박스 이름
+The Box's Name	박스 이름
+The Pokémon's Nickname	포켓몬의 이름
+The box is renamed.	박스 이름을 바꿨습니다.
+Could not rename it. {}	이름을 바꾸지 못했습니다. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	다음 박스와 이전 박스로 뱅크의 박스를 넘겨 봅니다. 끝에는 항상 빈 박스가 있습니다.
+Nuzlocke Report	너즐록 기록
+Where each Pokémon was met: the first in each place, and the rest	포켓몬을 만난 곳: 장소마다 첫 포켓몬과 나머지
+Saved as {}	{}(으)로 저장했습니다
+Could not save the report.	기록을 저장하지 못했습니다.
+The Hub cannot read this save's Pokémon, or it has none yet.	허브가 이 세이브의 포켓몬을 읽지 못하거나 아직 포켓몬이 없습니다.
+{} Pokémon met in {} places.	{}마리의 포켓몬을 {}곳에서 만났습니다.
+Trainer Card	트레이너 카드
+Name, ID, money, badges and time played; money and items with editing on	이름, ID, 돈, 배지, 플레이 시간. 편집이 켜져 있으면 돈과 도구도
+ID {}	ID {}
+Money {}	돈 {}
+Badges {}	배지 {}
+Played {}	플레이 시간 {}
+{} items of {} kinds	도구 {}개 ({}종류)
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	돈이나 도구를 바꾸려면 편집을 켜세요: 포켓몬 옮기기, 포켓몬 요약, 편집.
+Max Money	돈 최대
+Refill Items	도구 채우기
+Money set to the most. Your save before it is in the backups.	돈을 최대로 했습니다. 이전 세이브는 백업에 있습니다.
+{} items refilled to 99. Your save before it is in the backups.	도구 {}개를 99로 채웠습니다. 이전 세이브는 백업에 있습니다.
+Every item is at 99 already.	모든 도구가 이미 99입니다.
+Not changed: {}	변경하지 않았습니다: {}
+The Hub cannot read this save's trainer card.	허브가 이 세이브의 트레이너 카드를 읽지 못합니다.
+Pick Up	집기
+Put Here	여기에 두기
+Put Back	제자리에 두기
+Holding {}: choose where it goes.	{}을(를) 들고 있습니다. 둘 곳을 고르세요.
+{} moved.	{}을(를) 옮겼습니다.
+{} moved. The saves were backed up first.	{}을(를) 옮겼습니다. 먼저 세이브를 백업했습니다.
+Enter: put it here	Enter: 여기에 두기
+Esc: put it back	Esc: 제자리에
+Enter: pick up	Enter: 집기
+Right: more	오른쪽: 더 보기
+Right Box	오른쪽 박스
+Left Box	왼쪽 박스
+An Empty Place	빈 자리
+Enter puts {} here.	Enter를 누르면 {}을(를) 여기에 둡니다.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Enter로 포켓몬을 집어 여기에 두세요. 이 게임이든 다른 게임이든 됩니다.
+THE PARTY IS ARRANGED IN THE GAME	파티는 게임 안에서 정리하세요
+Looks Right	문제 없음
+Check It	확인 필요
+Game Tools	게임 도구
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	이상한소포, 트레이너 카드, 너즐록 기록, 백업
+{} Games	게임 {}개
+{} Game	게임 {}개
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	게임마다의 도구: 이상한 카드 파일로 이상한소포를 보내고, 트레이너 카드를 보고, 포켓몬을 만난 곳의 너즐록 기록을 만들고, 백업으로 되돌릴 수 있습니다.
+Open it to choose a game.	열어서 게임을 고르세요.
+No game has a save yet	아직 세이브가 있는 게임이 없습니다
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	도구를 쓸 게임을 고르세요: 이상한소포, 트레이너 카드, 너즐록 기록, 백업·내보내기·가져오기.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	돈이나 도구를 바꾸려면 편집을 켜세요(포켓몬 옮기기, 포켓몬, 편집). 쓰기 전에 세이브를 백업합니다.
+A ROM hack's save is only read here: its items and data can be its own.	롬핵 세이브는 여기서 읽기만 합니다. 도구와 데이터가 독자적일 수 있습니다.
+Your Pokémon in every game and the Bank: move, sort, check and edit	모든 게임과 뱅크의 포켓몬: 옮기기, 정렬, 확인, 편집
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	모든 게임과 뱅크의 포켓몬을 박스별로: 집어서 다른 게임, 뱅크, 다른 박스에 둘 수 있고, 요약을 보고 정렬하고 편집할 수 있습니다.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	돈이나 도구를 바꾸려면 편집을 켜세요(뱅크, 포켓몬, 편집). 쓰기 전에 세이브를 백업합니다.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	돈이나 도구를 바꾸려면 편집을 켜세요: 뱅크, 포켓몬, 편집.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	롬핵 세이브는 여기서 보기만 합니다. 포켓몬을 집을 수 없습니다.
+The save did not read back as written, so it was put back as it was	세이브 파일을 쓴 그대로 다시 읽을 수 없어 원래대로 되돌렸습니다
+The save did not read back as written: restore its backup	세이브 파일을 쓴 그대로 다시 읽을 수 없습니다. 백업을 복원하세요
+Snapshots	스냅샷
+None yet: copies you keep until you delete them	아직 없음: 삭제할 때까지 보관되는 사본
+1 kept	1개 보관
+{} kept	{}개 보관
+Take A Snapshot	스냅샷 만들기
+Go Back To {}	{}(으)로 돌아가기
+Go Back To {}?	{}(으)로 돌아갈까요?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	스냅샷은 삭제할 때까지 남는 이 세이브 파일의 사본입니다. 백업은 생겼다 사라집니다. 중요한 선택 전에 만들어 두고 언제든 돌아가세요.
+There is no save to take a snapshot of yet.	스냅샷을 만들 세이브 파일이 아직 없습니다.
+Could not take a snapshot.	스냅샷을 만들 수 없습니다.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	스냅샷을 만들었습니다. 삭제할 때까지 세이브 옆 snapshots 폴더에 남습니다.
+That snapshot is not there any more.	그 스냅샷은 더 이상 없습니다.
+The snapshot cannot be read.	스냅샷을 읽을 수 없습니다.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	지금의 세이브 파일은 먼저 백업에 들어가므로 백업 복원으로 되돌릴 수 있습니다.
+Not restored: your save could not be backed up first.	복원하지 않음: 먼저 세이브 파일을 백업할 수 없었습니다.
+Not restored: {}	복원하지 않음: {}
+Back to the snapshot from {}. Your save before it is in the backups.	{} 스냅샷으로 돌아갔습니다. 이전 세이브 파일은 백업에 있습니다.
+Copy {} Selected To {}	선택한 {}마리를 {}(으)로 복사
+{} Pokémon copied to {}.	포켓몬 {}마리를 {}(으)로 복사했습니다.
+{} Pokémon copied to {}. The save there was backed up first.	포켓몬 {}마리를 {}(으)로 복사했습니다. 그쪽 세이브 파일은 먼저 백업했습니다.
+Could not copy them. {}	복사할 수 없습니다. {}
+None of them could be copied there.	아무것도 그곳으로 복사할 수 없었습니다.
+{} could not be copied.	{}마리는 복사할 수 없었습니다.
+Release {} Selected	선택한 {}마리 놓아주기
+Yes, Release {}	네, {}마리 놓아주기
+Keep Them	그대로 두기
+Leaves its {} behind	{}은(는) 두고 갑니다
+Forgets {}	{}을(를) 잊습니다
+Move it anyway?	그래도 이동할까요?
+Yes, Move It	네, 이동하기
+Keep It Here	여기에 두기
+Released Pokémon are gone from the save for good. It is backed up first.	놓아준 포켓몬은 세이브 파일에서 영영 사라집니다. 먼저 백업합니다.
+{} Pokémon released.	포켓몬 {}마리를 놓아주었습니다.
+{} Pokémon released. The save was backed up first.	포켓몬 {}마리를 놓아주었습니다. 세이브 파일은 먼저 백업했습니다.
+{} could not be released.	{}마리는 놓아줄 수 없었습니다.
+Could not release them. {}	놓아줄 수 없습니다. {}
+None of them could be released. {}	아무것도 놓아줄 수 없었습니다. {}
+The last Pokémon in the party cannot be released	파티의 마지막 포켓몬은 놓아줄 수 없습니다
+Lock This Box	이 박스 잠그기
+Unlock This Box	이 박스 잠금 해제
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	박스를 잠갔습니다. 잠금을 풀 때까지 안의 포켓몬은 옮기기, 놓아주기, 편집, 정렬을 할 수 없고 새로 넣을 수도 없습니다.
+Box unlocked.	박스 잠금을 해제했습니다.
+That box is locked	그 박스는 잠겨 있습니다
+{} (Locked)	{} (잠김)
+Next Wallpaper	다음 배경
+Previous Wallpaper	이전 배경
+Wallpaper {} of {}. The save was backed up first.	배경 {}/{}. 세이브 파일은 먼저 백업했습니다.
+Could not change the wallpaper. {}	배경을 바꿀 수 없습니다. {}
+Choose A Game On The Main Screen	메인 화면에서 게임을 선택하세요
+Ball	볼
+Never	없음
+Import Showdown Text	Showdown 텍스트 가져오기
+From The Clipboard	클립보드에서
+{} added to {}. The save was backed up first.	{}을(를) {}에 추가했습니다. 먼저 세이브를 백업했습니다.
+Could not import it. {}	가져올 수 없습니다. {}
+Could not import it: {} is not known.	가져올 수 없습니다: {}을(를) 알 수 없습니다.
+Could not import it: {} is not in this game.	가져올 수 없습니다: {}은(는) 이 게임에 없습니다.
+Could not import it: {} is not one of its abilities.	가져올 수 없습니다: {}은(는) 이 포켓몬의 특성이 아닙니다.
+Choose one of your games to import into	가져올 게임을 고르세요
+No Pokémon is named in that text	그 텍스트에 포켓몬 이름이 없습니다
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Showdown 텍스트를 찾지 못했습니다. 먼저 세트를 복사하거나 showdown 폴더에 .txt 파일을 넣으세요.
+Change A Move	기술 바꾸기
+Held Item	지닌 물건
+Set Level	레벨 정하기
+No Held Item	지닌 물건 없음
+Search Again	다시 찾기
+Move {}: {}	기술 {}: {}
+Nothing matches {}.	{}와(과) 맞는 것이 없습니다.
+Move	기술
+Part Of A Move's Name	기술 이름의 일부
+Part Of An Item's Name	물건 이름의 일부
+A Level From 1 To 100	1에서 100 사이의 레벨
+It already knows that move	이미 그 기술을 알고 있습니다
+A level is 1 to 100	레벨은 1에서 100입니다
+That move is not in this game	그 기술은 이 게임에 없습니다
+That item is not in this game	그 물건은 이 게임에 없습니다
+Set IVs	개체값 설정
+Set EVs	노력치 설정
+IVs	개체값
+EVs	노력치
+Six Numbers In Stat Order, Or One For All	능력치 순서대로 숫자 6개, 또는 모두에 하나
+Type one number or six	숫자를 1개 또는 6개 입력하세요
+Each number is 0 to 31	각 숫자는 0에서 31입니다
+Each number is at most 255	각 숫자는 최대 255입니다
+Each number is at most 252	각 숫자는 최대 252입니다
+The six add up to at most 510	6개의 합은 최대 510입니다
+IVs And EVs	개체값과 노력치
+Space	스페이스
+Shiny, Ball And More	이로치, 볼 등
+Make It Shiny	이로치로 만들기
+Make It Not Shiny	이로치 해제
+Next Ball	다음 볼
+Give Pokérus	포켓러스 감염
+Remove Pokérus	포켓러스 제거
+Trainer Name	어버이 이름
+Met Level	만난 레벨
+The Original Trainer's Name	어버이의 이름
+The Level It Was Met At, 0 To 100	만났을 때의 레벨, 0에서 100
+A name is 1 to 7 letters	이름은 1에서 7글자입니다
+A name is 1 to 12 letters	이름은 1에서 12글자입니다
+A met level is 0 to 100	만난 레벨은 0에서 100입니다
+This game has no balls to choose	이 게임에는 고를 수 있는 볼이 없습니다
+Met Place	만난 장소
+Met Date	만난 날짜
+Part Of A Place's Name	장소 이름의 일부
+Year, Month And Day, Like 2008-03-15	연, 월, 일 (예: 2008-03-15)
+That place is not in this game	그 장소는 이 게임에 없습니다
+This game keeps no met date	이 게임은 만난 날짜를 기록하지 않습니다
+A date is a real day from 2000 to 2099	날짜는 2000년에서 2099년 사이의 실제 날짜입니다
+Check Its Moves	기술 확인
+The Bank has no game to check its moves against. Check it in a game's box.	뱅크에는 기술을 확인할 게임이 없습니다. 게임의 박스에서 확인하세요.
+The Bank has no game to check its moves against.	뱅크에는 기술을 확인할 게임이 없습니다.
+Check it in a game's box.	게임의 박스에서 확인하세요.
+The move check reads a DS game of Gen 4 or 5 for now.	기술 확인은 지금은 4세대와 5세대 DS 게임만 읽습니다.
+Could not read the game's data from its ROM.	ROM에서 게임 데이터를 읽지 못했습니다.
+Every move it knows can be learned in this game.	알고 있는 기술은 모두 이 게임에서 배울 수 있습니다.
+No way found to learn {}. An event or a trade may have taught it.	{}을(를) 배우는 방법을 찾지 못했습니다. 이벤트나 교환으로 배웠을 수 있습니다.
+No way found to learn {}.	{}을(를) 배우는 방법을 찾지 못했습니다.
+An event or a trade may have taught it.	이벤트나 교환으로 배웠을 수 있습니다.
+Held Item: {}	지닌 물건: {}
+Level: {}	레벨: {}
+Ball: {}	볼: {}
+Trainer Name: {}	어버이: {}
+Met Place: {}	만난 장소: {}
+Met Date: {}	만난 날짜: {}
+Met Level: {}	만난 레벨: {}
+IVs: {}	개체값: {}
+EVs: {}	노력치: {}
+No way found to learn {}	{}을(를) 배우는 방법을 찾지 못했습니다
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP, 공격, 방어, 특공, 특방, 스피드, 또는 모두에 하나
+An ability this Pokémon cannot have	이 포켓몬이 가질 수 없는 특성
+A gender this Pokémon cannot have	이 포켓몬이 가질 수 없는 성별
+A gender its personality value does not give	성격값과 맞지 않는 성별
+A ball its game does not have	원래 게임에 없는 볼
+A met place its game does not have	원래 게임에 없는 만난 장소
+Fix It	고치기
+Fixed 1 thing.	1개를 고쳤습니다.
+Fixed {} things.	{}개를 고쳤습니다.
+Nothing here can be fixed for you	여기에는 대신 고칠 수 있는 것이 없습니다
+About It	기본
+Where It Came From	출신
+Friendship	친밀도
+Pokérus	포켓러스
+Move 1	기술 1
+Move 2	기술 2
+Move 3	기술 3
+Move 4	기술 4
+Yes	예
+No	아니요
+Type a new nickname.	새 닉네임을 입력합니다.
+Type a new value. What it can be is shown beside the box.	새 값을 입력합니다. 가능한 값은 칸 옆에 표시됩니다.
+Type a new value.	새 값을 입력합니다.
+What it can be is shown beside the box.	가능한 값은 칸 옆에 표시됩니다.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	다음 성격. 3·4세대에서는 성격값으로 정해지므로 바뀌지 않습니다.
+Its other ability, from Gen 5 on.	다른 특성(5세대부터).
+Search by part of its name, then choose one of those found.	이름 일부로 찾은 뒤 찾은 것 중에서 고릅니다.
+Sets friendship to the most, 255.	친밀도를 최대 255로 합니다.
+Turns shininess on or off, keeping its nature, gender and ability.	이로치를 켜거나 끕니다. 성격, 성별, 특성은 유지됩니다.
+Gives Pokérus or takes it away.	포켓러스를 주거나 없앱니다.
+The next ball its game has.	그 게임의 다음 볼.
+Every IV to 31.	개체값을 모두 31로 합니다.
+Every EV to 0.	노력치를 모두 0으로 합니다.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	특성, 성별, 볼을 고칩니다. 기술과 나머지는 직접 정합니다.
+Stops changes until you turn editing on again.	편집을 다시 켤 때까지 변경을 막습니다.
+Back to the Summary.	요약으로 돌아갑니다.
+Change Many	한꺼번에 바꾸기
+Max IVs For Each	모두 개체값 최대
+Clear EVs For Each	모두 노력치 초기화
+Max Friendship For Each	모두 친밀도 최대
+Set Level For Each	모두 레벨 설정
+Fix Each One It Can	고칠 수 있는 것 모두 고치기
+Changes go to every Pokémon in this box.	이 박스의 모든 포켓몬을 바꿉니다.
+Changes go to the {} selected.	선택한 {}마리를 바꿉니다.
+Changed 1 Pokémon.	1마리를 바꿨습니다.
+Changed {} Pokémon.	{}마리를 바꿨습니다.
+Nothing needed changing.	바꿀 것이 없었습니다.
+{} could not change.	{}마리는 바꾸지 못했습니다.
+The move check reads a GBA or DS game for now.	기술 확인은 지금은 GBA와 DS 게임만 읽습니다.
+Find A Pokémon	포켓몬 찾기
+Find A Pokemon	포켓몬 찾기
+A Name, A Move, A Trainer Or Shiny	이름, 기술, 어버이 또는 이로치
+Found it.	찾았습니다.
+shiny	이로치
+Open The Bag	가방 열기
+Items	도구
+Key Items	중요한 물건
+TMs And HMs	기술머신
+Mail	메일
+Medicine	약
+Berries	나무열매
+Poké Balls	몬스터볼
+Battle Items	배틀용
+Candies	사탕
+Z-Crystals	Z크리스탈
+Treasures	보물
+PC Items	PC의 도구
+Other Items	그 밖의 도구
+Items Bank	도구 뱅크
+Next Page	다음 페이지
+Previous Page	이전 페이지
+Add An Item	도구 추가
+Change The Number	개수 바꾸기
+Put In The Items Bank	도구 뱅크에 넣기
+HOW MANY	몇 개
+How Many	몇 개
+A Number; 0 Takes It Away	숫자 (0이면 없앰)
+Added.	추가했습니다.
+Put in the Items Bank.	도구 뱅크에 넣었습니다.
+Taken into this game.	이 게임으로 가져왔습니다.
+Could not write the Items Bank.	도구 뱅크를 쓰지 못했습니다.
+Turn on editing to change the bag.	가방을 바꾸려면 편집을 켜세요.
+That is more than the pocket holds	주머니에 들어가는 수보다 많습니다
+That pocket is full	그 주머니는 가득 찼습니다
+There is nothing there	거기에는 아무것도 없습니다
+Type a number	숫자를 입력하세요
+Bag	가방
+Pockets	주머니
+Items kept here can go into any of your games that has them.	여기 보관한 도구는 그 도구가 있는 어느 게임으로든 옮길 수 있습니다.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	주머니를 고른 뒤 도구를 골라 개수를 바꾸거나 도구 뱅크에 넣습니다.
+Lay Out A Living Dex	리빙 도감으로 정리
+Yes, Lay It Out	예, 정리하기
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	뱅크 전체를 도감 순서로 정리합니다. 종마다 한 마리를 제자리에, 나머지는 그 뒤에 둡니다. 먼저 뱅크를 백업합니다.
+Laid out {} kinds in Pokédex order.	{}종을 도감 순서로 정리했습니다.
+Nothing is missing.	빠진 것이 없습니다.
+Missing {}: {}.	빠진 {}종: {}.
+{} more after them.	그 뒤에 {}마리 더.
+Could not lay it out.	정리하지 못했습니다.
+The Bank is empty	뱅크가 비어 있습니다
+The move check reads a GBA, DS or 3DS game for now.	기술 확인은 지금은 GBA, DS, 3DS 게임만 읽습니다.
+Missing {}: {} and more.	빠진 {}종: {} 등.
+The save was backed up first.	먼저 세이브를 백업했습니다.
+Both saves were backed up first.	먼저 두 세이브를 모두 백업했습니다.
+The saves were backed up first.	먼저 세이브들을 백업했습니다.
+The game's save was backed up first.	먼저 게임 세이브를 백업했습니다.
+Placed {} Pokémon in Pokédex order.	{}마리를 도감 순서로 배치했습니다.
+{} did not fit and are still in the Items Bank.	{}개는 들어가지 않아 도구 뱅크에 남아 있습니다.
+THE POCKET HOLDS NO MORE OF IT	주머니에 더 넣을 수 없습니다
+Most In A Stack	최대 개수
+This pocket is empty.	이 주머니는 비어 있습니다.
+Nothing is in the Items Bank yet.	도구 뱅크에 아직 아무것도 없습니다.
+Nothing matches.	일치하는 것이 없습니다.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	개수 바꾸기로 개수를 정합니다(0이면 뺍니다). 도구 뱅크에 넣으면 다른 게임에서 쓸 수 있습니다.
+Items kept here can go into any of your games that has them. A: take it into this game.	여기 있는 도구는 그 도구가 있는 어떤 게임에도 넣을 수 있습니다. A: 이 게임으로 가져오기.
+A: add one to its pocket.	A: 주머니에 하나 넣기.
+Choose a pocket, or the Items Bank.	주머니나 도구 뱅크를 고르세요.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: 개수 바꾸기 또는 도구 뱅크에 넣기. B: 주머니로 돌아가기.
+Turn on editing to change the bag. B: back to the pockets.	가방을 바꾸려면 편집을 켜세요. B: 주머니로 돌아가기.
+Saves found in other emulators are listed first, the newest at the top.	다른 에뮬레이터에서 찾은 세이브가 먼저, 최신 것이 위에 나옵니다.
+A file you choose, the import folder, or another emulator's save	고른 파일, 가져오기 폴더 또는 다른 에뮬레이터의 세이브
+From the import folder, or another emulator's save	가져오기 폴더 또는 다른 에뮬레이터의 세이브에서
+Import {}?	{}을(를) 가져올까요?
+It replaces {}'s save.	{}의 세이브를 대신합니다.
+Yours is backed up first, so Restore A Backup can bring it back.	지금 세이브는 먼저 백업되어 "백업 복원"로 되돌릴 수 있습니다.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	지금 세이브는 먼저 백업되어 "백업 복원"로 되돌릴 수 있고, 새 세이브는 클라우드에 올라갑니다.
+Imported {}.	{}을(를) 가져왔습니다.
+Not imported: {}.	가져오지 않음: {}.
+It cannot be read.	읽을 수 없습니다.
+Not imported: your save could not be backed up first.	가져오지 않음: 지금 세이브를 먼저 백업하지 못했습니다.
+Choose the save to bring in.	가져올 세이브를 고르세요.
+Your save as it is now is backed up first.	지금 세이브는 먼저 백업됩니다.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	지금 세이브는 먼저 백업되고, 새 세이브는 클라우드에 올라갑니다.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav(또는 DeSmuME의 .dsv)를 세이브 옆의 가져오기 폴더에 넣고 여기서 고르세요.
+Your save before it is in the backups.	이전 세이브는 백업에 있습니다.
+Where To Catch	잡을 수 있는 곳
+Reading your games...	게임을 읽는 중...
+Not in the wild in your games.	당신의 게임에서는 야생에 나오지 않습니다.
+Grass	풀숲
+Dark Grass	짙은 풀숲
+Rustling Grass	흔들리는 풀숲
+Surf	파도타기
+Rippling Water	출렁이는 수면
+Fishing	낚시
+Rippling Fishing	출렁이는 수면 낚시
+Morning Grass	풀숲(아침)
+Day Grass	풀숲(낮)
+Night Grass	풀숲(밤)
+Rock Smash	바위깨기
+Old Rod	낡은낚싯대
+Good Rod	좋은낚싯대
+Super Rod	대단한낚싯대
+Grass / Cave	풀숲 / 동굴
+Night Fishing Replacement	밤 낚시
+Poké Radar	포켓트레
+With A GBA Game	GBA 소프트를 꽂고
+Swarm	대량발생
+more place	곳 더
+more places	곳 더
+Met at {} at Lv {}, where it lives in this game.	{}에서 Lv.{}로 만난 것으로 했습니다(이 게임에서 사는 곳).
+It is not in the wild in this game, so its met place was left as it was.	이 게임에서는 야생에 나오지 않아 만난 장소는 그대로입니다.
+{} added to {}.	{}을(를) {}에 넣었습니다.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	성격값과 개체값을 야생 포켓몬과 같은 방식으로 맞췄습니다(개체값 합계 {} 감소).
+Its personality was set as a wild one's would be; its IVs stayed the same.	성격값을 야생 포켓몬과 같은 방식으로 맞췄습니다. 개체값은 그대로입니다.
+Hatch Eggs Soon	알 곧 부화시키기
+Eggs ready to hatch: {}.	곧 부화할 알: {}개.
+There are no eggs in your boxes to hatch.	박스에 부화시킬 알이 없습니다.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	성격값과 개체값을 야생 포켓몬과 같은 방식으로 맞췄습니다(개체값 1 감소).
+Horde	무리
+Wild	야생
+SOS Battle	SOS 배틀
+Hall Of Fame	전당등록
+The teams that became Champion	챔피언이 된 팀
+No team has entered the Hall of Fame yet.	아직 전당등록한 팀이 없습니다.
+Teams in the Hall of Fame: {}.	전당등록한 팀: {}.
+The latest: {}.	최근: {}.
+The first: {}.	처음: {}.
+Roaming Pokémon	배회하는 포켓몬
+The legendary Pokémon that roams the region	지방을 돌아다니는 전설의 포켓몬
+No Pokémon roams in this game yet.	이 게임에는 아직 돌아다니는 포켓몬이 없습니다.
+{} roams the region at Lv {}.	{}이(가) 레벨 {}로 지방을 돌아다니고 있습니다.
+{} no longer roams: it was caught or defeated.	{}은(는) 더 이상 돌아다니지 않습니다: 잡았거나 쓰러뜨렸습니다.
+Day Care	키우미집
+Who is in the Day Care, and its egg; an egg made ready with editing on	키우미집에 있는 포켓몬과 알, 편집을 켜면 알을 준비할 수 있음
+Event Flags	이벤트 플래그
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	스토리, 선물, 전설의 포켓몬(PKHeX의 이름), 편집을 켜면 변경 가능
+Nobody is in the Day Care.	키우미집에 아무도 없습니다.
+{} Lv {}, left at Lv {}	{} Lv.{}, 맡겼을 때 Lv.{}
+{} Lv {}	{} Lv.{}
+An egg is waiting at the Day Care.	키우미집에서 알이 기다리고 있습니다.
+These two can have an egg.	이 둘은 알을 낳을 수 있습니다.
+These two cannot have an egg together.	이 둘은 함께 알을 낳을 수 없습니다.
+Egg Ready Now	지금 알 준비
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	알을 준비하려면 편집을 켜세요: 뱅크, 포켓몬, 편집.
+An egg is waiting: take it from the Day Care man.	알이 기다리고 있습니다: 키우미집 할아버지에게 받으세요.
+Legendary Pokémon	전설의 포켓몬
+Story	스토리
+Gifts And Trades	선물과 교환
+Events	이벤트
+Useful	유용한 것
+Named flags: {#}, {#} of them on.	이름 있는 플래그: {}개, 켜진 것 {}개.
+Choose one to turn it on or off.	하나를 선택하면 켜거나 끕니다.
+Changing one can confuse the story: your save is backed up first.	변경하면 스토리가 꼬일 수 있습니다: 먼저 세이브를 백업합니다.
+To change one, turn on editing: Bank, a Pokémon, Edit.	변경하려면 편집을 켜세요: 뱅크, 포켓몬, 편집.
+Page {#} of {#}.	{}/{} 페이지.
+Turned on: {}.	켰습니다: {}.
+Turned off: {}.	껐습니다: {}.
+These two cannot have an egg together	이 둘은 함께 알을 낳을 수 없습니다
+No such flag in this game	이 게임에는 그 플래그가 없습니다
+Teams: {#}, the newest first.	팀: {}개, 최신순.
+Entry {#}	{}번째
+Newest	최신
+Roaming	배회 중
+Caught Or Defeated	잡았거나 쓰러뜨림
+Left at Lv {}	맡겼을 때 Lv {}
+Male	수컷
+Female	암컷
+Leave a second Pokémon to have an egg.	알을 얻으려면 두 번째 포켓몬을 맡기세요.
+A: turn it on or off.	A: 켜기 또는 끄기.
+This game has no named flags.	이 게임에는 이름 있는 플래그가 없습니다.
+Find A Flag	플래그 찾기
+Part Of A Flag's Name, Or Nothing For All	플래그 이름의 일부, 비우면 전체
+Route 117	117번도로
+Battle Resort	배틀리조트
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	1·2세대 포켓몬은 원작처럼 7세대 게임으로만 보낼 수 있습니다
+Each number is 0 to 15	각 숫자는 0에서 15까지입니다
+Each number is at most 65535	각 숫자는 최대 65535입니다
+This game keeps no friendship	이 게임은 친밀도를 저장하지 않습니다
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -6748,7 +9814,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copie a pasta {} para o seu celular, na mesma pasta das suas ROMs (cabo USB, Google Drive, qualquer meio).
 FullDex on your phone finds it by itself and the game runs at full speed.	O FullDex do seu celular o encontra sozinho e o jogo roda em velocidade total.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 2 GB): DEPOIS ELE COMPILA
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	ESSE ARQUIVO NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 4 GB): DEPOIS ELE COMPILA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 2 GB): INICIA QUANDO ESTIVER PRONTO
@@ -6810,7 +9876,6 @@ Keyboard And Mouse	Teclado e mouse
 Add Your Games	Adicione seus jogos
 Add ROMs	Adicionar ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Coloque suas ROMs (arquivos .nds, .gba e .3ds) em uma pasta neste dispositivo e depois escolha essa pasta. Elas aparecem aqui sozinhas.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Coloque suas ROMs no app Arquivos: No meu iPhone (ou iPad) > Pokemon DS Widescreen > roms. Elas aparecem aqui sozinhas.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Coloque suas ROMs na pasta roms ao lado do FullDex no seu cartão SD. Elas aparecem aqui sozinhas.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Coloque suas ROMs (arquivos .nds, .gba e .3ds) na sua pasta de ROMs ou escolha outra. Elas aparecem aqui sozinhas.
 SET UP AGAIN	CONFIGURAR DE NOVO
@@ -6992,6 +10057,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	O PATCH É GRANDE DEMAIS
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	NENHUMA DAS SUAS ROMS É O DUMP PARA O QUAL ESTE PATCH FOI FEITO
 Patch: {}	PATCH: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Escolha suas ROMs (.nds, .gba, .gb ou .zip) em Arquivos, iCloud Drive ou outro app, ou abra uma com o FullDex. Elas também podem ir no app Arquivos: No meu iPhone (ou iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Escolher ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Adicione jogos a esta aba pelo menu de um jogo (toque em um jogo)
+Add Games To Home From A Game's Menu (Tap A Game)	Adicione jogos ao Início pelo menu de um jogo (toque em um jogo)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Um link que inicia este jogo foi copiado. No app Atalhos, crie um atalho novo com a ação Abrir URLs, cole o link e escolha Adicionar à Tela de Início no menu do atalho.
+Open Shortcuts	Abrir Atalhos
+Tap a row to change it, or drag its slider.	Toque numa linha para mudá-la ou arraste o controle deslizante.
+Tap Picture to choose one of your photos.	Toque em Imagem para escolher uma das suas fotos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	O código foi copiado e a página do Google está aberta: cole o código lá, permita o Fulldex e volte.
+Save Folder	Pasta do save
+No Other Game Folders	Nenhuma outra pasta de jogo
+Save Folder Changed	Pasta do save alterada
+Bank	Banco
+Boxes	Caixas
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	O Banco guarda seus Pokémon fora dos seus jogos, na pasta de saves. Um Pokémon só sai dele para um jogo da mesma geração ou de uma mais nova.
+{} moved to {} ({}). The game's save was backed up first.	{} foi movido para {} ({}). O save do jogo foi copiado antes.
+{} moved to {} ({}). Both saves were backed up first.	{} foi movido para {} ({}). Os dois saves foram copiados antes.
+THERE IS NO ROOM IN THE BANK	NÃO HÁ ESPAÇO NO BANCO
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	POKÉMON EVOLUEM EM UM JOGO, NÃO NO BANCO
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	O BANCO GUARDA POKÉMON: ELE NÃO OS TROCA
+Summary	Resumo
+Close Summary	Fechar resumo
+Copy As Showdown Text	Copiar como texto do Showdown
+Nature	Natureza
+Ability	Habilidade
+Item	Item
+Met	Encontrado em
+Stats	Atributos
+Moves	Golpes
+IV	IV
+EV	EV
+Lv	Nv
+Shiny	Brilhante
+Sort By Number	Ordenar por número
+Sort By Level	Ordenar por nível
+Sort By IVs	Ordenar por IV
+Sort By Type	Ordenar por tipo
+The box is sorted.	A caixa foi ordenada.
+The box is sorted. The save was backed up first.	A caixa foi ordenada. O save foi copiado antes.
+Could not sort the box. {}	Não foi possível ordenar a caixa. {}
+Copied as Showdown text, and saved in the showdown folder.	Copiado como texto do Showdown e salvo na pasta showdown.
+Saved as Showdown text in the showdown folder.	Salvo como texto do Showdown na pasta showdown.
+Could not save the Showdown text.	Não foi possível salvar o texto do Showdown.
+An egg has no Showdown text.	Um ovo não tem texto do Showdown.
+CHOOSE A BOX TO SORT	ESCOLHA UMA CAIXA PARA ORDENAR
+IVs / EVs	IV / EV
+Sort This Box	Ordenar esta caixa
+Select	Selecionar
+Unselect	Desmarcar
+Clear Selection	Limpar seleção
+Selected	Selecionado
+Move {} Selected To {}	Mover {} selecionados para {}
+{} Pokémon moved to {}. Both saves were backed up first.	{} Pokémon movidos para {}. Os dois saves foram copiados antes.
+{} Pokémon moved to {}. The game's save was backed up first.	{} Pokémon movidos para {}. O save do jogo foi copiado antes.
+{} could not move.	{} não puderam ser movidos.
+None of them could move there.	Nenhum pôde ser movido para lá.
+Could not move them. {}	Não foi possível movê-los. {}
+Owned	Possuídos
+Not Owned	Não possuídos
+Edit	Editar
+Turn On Editing	Ativar edição
+Turn Off Editing	Desativar edição
+Max IVs	IV no máximo
+Clear EVs	Zerar EV
+Level 100	Nível 100
+Max Friendship	Amizade no máximo
+Next Nature	Próxima natureza
+Other Ability	Outra habilidade
+Nothing Looks Wrong	Nada parece errado
+Changed.	Alterado.
+Changed. The save was backed up first.	Alterado. O save foi copiado antes.
+Could not change it. {}	Não foi possível alterar. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	A edição está desativada. Pokémon alterados aqui podem não ser aceitos em batalhas ou trocas online.
+Editing is on. The save is backed up before each change.	A edição está ativada. O save é copiado antes de cada alteração.
+Editing is off.	A edição está desativada.
+An IV above 31	Um IV acima de 31
+An EV above 255	Um EV acima de 255
+More than 510 EVs in all	Mais de 510 EV no total
+A level outside 1 to 100	Um nível fora de 1 a 100
+A level below the one it was met at	Um nível abaixo do encontrado
+The same move twice	O mesmo golpe duas vezes
+No first move	Sem primeiro golpe
+A Pokémon this game does not have	Um Pokémon que este jogo não tem
+Mystery Gift	Presente Misterioso
+Wonder Cards from the mystery-gift folder beside your saves	Cartões Misteriosos da pasta mystery-gift ao lado dos seus saves
+Open Mystery Gift Folder	Abrir pasta de Presente Misterioso
+There is no save for {} yet: play it and save once, then add a gift.	Ainda não há save de {}: jogue e salve uma vez, depois adicione um presente.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Não há Cartões Misteriosos para este jogo na pasta mystery-gift ao lado dos seus saves. Coloque arquivos de Cartões Misteriosos lá (.pcd ou .wc4 para Diamond, Pearl, Platinum, HeartGold e SoulSilver; .pgf para Black, White, Black 2 e White 2) e escolha Presente Misterioso de novo.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Escolha um Cartão Misterioso. {} o recebe como no Presente Misterioso: o entregador o entrega. Seu save é copiado antes.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Escolha um Cartão Misterioso. {} o recebe como no Presente Misterioso: o entregador o entrega. Seu save é copiado antes e vai para a nuvem.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} está esperando por você: o entregador o entrega. Seu save anterior está nos backups.
+No gift added: {}	Nenhum presente adicionado: {}
+Rename Box	Renomear caixa
+Nickname	Apelido
+BOX NAME	NOME DA CAIXA
+The Box's Name	O nome da caixa
+The Pokémon's Nickname	O apelido do Pokémon
+The box is renamed.	A caixa foi renomeada.
+Could not rename it. {}	Não foi possível renomear. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Próxima caixa e Caixa anterior percorrem as caixas do Banco; no fim sempre há uma vazia.
+Nuzlocke Report	Relatório Nuzlocke
+Where each Pokémon was met: the first in each place, and the rest	Onde cada Pokémon foi encontrado: o primeiro em cada lugar e o resto
+Saved as {}	Salvo como {}
+Could not save the report.	Não foi possível salvar o relatório.
+The Hub cannot read this save's Pokémon, or it has none yet.	O Hub não consegue ler os Pokémon deste save, ou ele ainda não tem nenhum.
+{} Pokémon met in {} places.	{} Pokémon encontrados em {} lugares.
+Trainer Card	Ficha de Treinador
+Name, ID, money, badges and time played; money and items with editing on	Nome, ID, dinheiro, insígnias e tempo de jogo; dinheiro e itens com a edição ativada
+ID {}	ID {}
+Money {}	Dinheiro {}
+Badges {}	Insígnias {}
+Played {}	Jogado {}
+{} items of {} kinds	{} itens de {} tipos
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Para mudar dinheiro ou itens, ative a edição: Mover Pokémon, o Resumo de um Pokémon, Editar.
+Max Money	Dinheiro no máximo
+Refill Items	Reabastecer itens
+Money set to the most. Your save before it is in the backups.	Dinheiro no máximo. Seu save anterior está nos backups.
+{} items refilled to 99. Your save before it is in the backups.	{} itens reabastecidos para 99. Seu save anterior está nos backups.
+Every item is at 99 already.	Todos os itens já estão em 99.
+Not changed: {}	Não alterado: {}
+The Hub cannot read this save's trainer card.	O Hub não consegue ler a ficha de treinador deste save.
+Pick Up	Pegar
+Put Here	Colocar aqui
+Put Back	Devolver
+Holding {}: choose where it goes.	Segurando {}: escolha onde colocar.
+{} moved.	{} movido.
+{} moved. The saves were backed up first.	{} movido. Os saves foram copiados antes.
+Enter: put it here	Enter: colocar aqui
+Esc: put it back	Esc: devolver
+Enter: pick up	Enter: pegar
+Right: more	Direita: mais
+Right Box	Caixa da direita
+Left Box	Caixa da esquerda
+An Empty Place	Um lugar vazio
+Enter puts {} here.	Enter coloca {} aqui.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Pegue um Pokémon com Enter e coloque aqui, neste jogo ou no outro.
+THE PARTY IS ARRANGED IN THE GAME	A EQUIPE É ORGANIZADA NO JOGO
+Looks Right	Parece certo
+Check It	Verificar
+Game Tools	Ferramentas do jogo
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	Presente Misterioso, Ficha de Treinador, Relatório Nuzlocke e backups
+{} Games	{} jogos
+{} Game	{} jogo
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	As ferramentas de cada jogo: dê um Presente Misterioso dos seus arquivos de Cartões Misteriosos, veja a Ficha de Treinador, faça um Relatório Nuzlocke de onde cada Pokémon foi encontrado e volte a um backup.
+Open it to choose a game.	Abra para escolher um jogo.
+No game has a save yet	Nenhum jogo tem save ainda
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Escolha um jogo para as ferramentas: Presente Misterioso, a Ficha de Treinador, o Relatório Nuzlocke e seus backups, exportações e importações.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Mudar dinheiro ou itens precisa da edição ativada (Mover Pokémon, um Pokémon, Editar). Cada save é copiado antes de qualquer gravação.
+A ROM hack's save is only read here: its items and data can be its own.	Aqui o save de um hack é só lido: os itens e dados podem ser próprios.
+Your Pokémon in every game and the Bank: move, sort, check and edit	Seus Pokémon de cada jogo e do Banco: mova, ordene, confira e edite
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	Seus Pokémon de cada jogo e do Banco, caixa por caixa: pegue um e coloque em outro jogo, no Banco ou em outra caixa; veja o resumo; ordene e edite.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Mudar dinheiro ou itens precisa da edição ativada (Banco, um Pokémon, Editar). Cada save é copiado antes de qualquer gravação.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	Para mudar dinheiro ou itens, ative a edição: Banco, um Pokémon, Editar.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Aqui o save de um hack só pode ser visto: os Pokémon não podem ser pegos.
+The save did not read back as written, so it was put back as it was	O save não foi lido como foi gravado, então foi devolvido como estava
+The save did not read back as written: restore its backup	O save não foi lido como foi gravado: restaure o backup dele
+Snapshots	Instantâneos
+None yet: copies you keep until you delete them	Nenhum ainda: cópias que você guarda até apagá-las
+1 kept	1 guardado
+{} kept	{} guardados
+Take A Snapshot	Tirar um instantâneo
+Go Back To {}	Voltar a {}
+Go Back To {}?	Voltar a {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Um instantâneo é uma cópia deste save que fica até você apagá-la, enquanto os backups vêm e vão. Tire um antes de uma grande escolha e volte a ele quando quiser.
+There is no save to take a snapshot of yet.	Ainda não há save para tirar um instantâneo.
+Could not take a snapshot.	Não foi possível tirar o instantâneo.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Instantâneo tirado. Ele fica na pasta snapshots ao lado dos seus saves até você apagá-lo.
+That snapshot is not there any more.	Esse instantâneo não está mais lá.
+The snapshot cannot be read.	Não é possível ler o instantâneo.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Seu save atual vai primeiro para os backups, então Restaurar um backup pode trazê-lo de volta.
+Not restored: your save could not be backed up first.	Não restaurado: não foi possível fazer backup do seu save antes.
+Not restored: {}	Não restaurado: {}
+Back to the snapshot from {}. Your save before it is in the backups.	De volta ao instantâneo de {}. Seu save anterior está nos backups.
+Copy {} Selected To {}	Copiar {} selecionados para {}
+{} Pokémon copied to {}.	{} Pokémon copiados para {}.
+{} Pokémon copied to {}. The save there was backed up first.	{} Pokémon copiados para {}. Antes foi feito backup daquele save.
+Could not copy them. {}	Não foi possível copiá-los. {}
+None of them could be copied there.	Nenhum pôde ser copiado para lá.
+{} could not be copied.	{} não puderam ser copiados.
+Release {} Selected	Soltar {} selecionados
+Yes, Release {}	Sim, soltar {}
+Keep Them	Mantê-los
+Leaves its {} behind	Deixa para trás: {}
+Forgets {}	Esquece {}
+Move it anyway?	Mover mesmo assim?
+Yes, Move It	Sim, mover
+Keep It Here	Deixar aqui
+Released Pokémon are gone from the save for good. It is backed up first.	Pokémon soltos somem do save para sempre. Antes é feito um backup.
+{} Pokémon released.	{} Pokémon soltos.
+{} Pokémon released. The save was backed up first.	{} Pokémon soltos. Antes foi feito backup do save.
+{} could not be released.	{} não puderam ser soltos.
+Could not release them. {}	Não foi possível soltá-los. {}
+None of them could be released. {}	Nenhum pôde ser solto. {}
+The last Pokémon in the party cannot be released	O último Pokémon da equipe não pode ser solto
+Lock This Box	Bloquear esta caixa
+Unlock This Box	Desbloquear esta caixa
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Caixa bloqueada. Nada nela pode ser movido, solto, editado ou ordenado, e nada novo entra, até você desbloqueá-la.
+Box unlocked.	Caixa desbloqueada.
+That box is locked	Essa caixa está bloqueada
+{} (Locked)	{} (bloqueada)
+Next Wallpaper	Próximo papel de parede
+Previous Wallpaper	Papel de parede anterior
+Wallpaper {} of {}. The save was backed up first.	Papel de parede {} de {}. Antes foi feito backup do save.
+Could not change the wallpaper. {}	Não foi possível mudar o papel de parede. {}
+Choose A Game On The Main Screen	Escolha um jogo na tela principal
+Ball	Bola
+Never	Nunca
+Import Showdown Text	Importar texto do Showdown
+From The Clipboard	Da área de transferência
+{} added to {}. The save was backed up first.	{} adicionado a {}. O save foi copiado antes.
+Could not import it. {}	Não foi possível importar. {}
+Could not import it: {} is not known.	Não foi possível importar: {} não é reconhecido.
+Could not import it: {} is not in this game.	Não foi possível importar: {} não existe neste jogo.
+Could not import it: {} is not one of its abilities.	Não foi possível importar: {} não é uma de suas habilidades.
+Choose one of your games to import into	Escolha um dos seus jogos para importar
+No Pokémon is named in that text	Esse texto não cita nenhum Pokémon
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Nenhum texto do Showdown encontrado. Copie um set primeiro ou coloque arquivos .txt na pasta showdown.
+Change A Move	Trocar um golpe
+Held Item	Item segurado
+Set Level	Definir nível
+No Held Item	Nenhum item
+Search Again	Buscar de novo
+Move {}: {}	Golpe {}: {}
+Nothing matches {}.	Nada corresponde a {}.
+Move	Golpe
+Part Of A Move's Name	Parte do nome do golpe
+Part Of An Item's Name	Parte do nome do item
+A Level From 1 To 100	Um nível de 1 a 100
+It already knows that move	Já conhece esse golpe
+A level is 1 to 100	O nível vai de 1 a 100
+That move is not in this game	Esse golpe não existe neste jogo
+That item is not in this game	Esse item não existe neste jogo
+Set IVs	Definir IVs
+Set EVs	Definir EVs
+IVs	IVs
+EVs	EVs
+Six Numbers In Stat Order, Or One For All	Seis números na ordem dos atributos, ou um para todos
+Type one number or six	Digite um número ou seis
+Each number is 0 to 31	Cada número vai de 0 a 31
+Each number is at most 255	Cada número é no máximo 255
+Each number is at most 252	Cada número é no máximo 252
+The six add up to at most 510	Os seis somam no máximo 510
+IVs And EVs	IVs e EVs
+Space	Espaço
+Shiny, Ball And More	Brilhante, Bola e mais
+Make It Shiny	Torná-lo brilhante
+Make It Not Shiny	Tirar brilhante
+Next Ball	Próxima Bola
+Give Pokérus	Dar Pokérus
+Remove Pokérus	Remover Pokérus
+Trainer Name	Nome do Treinador
+Met Level	Nível de encontro
+The Original Trainer's Name	O nome do Treinador original
+The Level It Was Met At, 0 To 100	O nível em que foi encontrado, de 0 a 100
+A name is 1 to 7 letters	Um nome tem de 1 a 7 letras
+A name is 1 to 12 letters	Um nome tem de 1 a 12 letras
+A met level is 0 to 100	O nível de encontro vai de 0 a 100
+This game has no balls to choose	Este jogo não tem Bolas para escolher
+Met Place	Local de encontro
+Met Date	Data de encontro
+Part Of A Place's Name	Parte do nome de um local
+Year, Month And Day, Like 2008-03-15	Ano, mês e dia, como 2008-03-15
+That place is not in this game	Esse local não existe neste jogo
+This game keeps no met date	Este jogo não guarda data de encontro
+A date is a real day from 2000 to 2099	Uma data é um dia real entre 2000 e 2099
+Check Its Moves	Verificar seus golpes
+The Bank has no game to check its moves against. Check it in a game's box.	O Banco não tem um jogo para verificar os golpes. Verifique-o na caixa de um jogo.
+The Bank has no game to check its moves against.	O Banco não tem um jogo para verificar os golpes.
+Check it in a game's box.	Verifique-o na caixa de um jogo.
+The move check reads a DS game of Gen 4 or 5 for now.	Por enquanto a verificação lê um jogo de DS da 4ª ou 5ª geração.
+Could not read the game's data from its ROM.	Não foi possível ler os dados do jogo da ROM.
+Every move it knows can be learned in this game.	Todos os seus golpes podem ser aprendidos neste jogo.
+No way found to learn {}. An event or a trade may have taught it.	Nenhum jeito encontrado de aprender {}. Pode vir de um evento ou uma troca.
+No way found to learn {}.	Nenhum jeito encontrado de aprender {}.
+An event or a trade may have taught it.	Pode vir de um evento ou uma troca.
+Held Item: {}	Item: {}
+Level: {}	Nível: {}
+Ball: {}	Bola: {}
+Trainer Name: {}	Treinador: {}
+Met Place: {}	Local de encontro: {}
+Met Date: {}	Data de encontro: {}
+Met Level: {}	Nível de encontro: {}
+IVs: {}	IVs: {}
+EVs: {}	EVs: {}
+No way found to learn {}	Nenhum jeito encontrado de aprender {}
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	PS, Ata, Def, AtE, DfE, Vel, ou um para todos
+An ability this Pokémon cannot have	Uma habilidade que este Pokémon não pode ter
+A gender this Pokémon cannot have	Um gênero que este Pokémon não pode ter
+A gender its personality value does not give	Um gênero que seu valor de personalidade não dá
+A ball its game does not have	Uma Bola que seu jogo não tem
+A met place its game does not have	Um local de encontro que seu jogo não tem
+Fix It	Corrigir
+Fixed 1 thing.	1 coisa corrigida.
+Fixed {} things.	{} coisas corrigidas.
+Nothing here can be fixed for you	Nada aqui pode ser corrigido por você
+About It	Geral
+Where It Came From	Origem
+Friendship	Amizade
+Pokérus	Pokérus
+Move 1	Golpe 1
+Move 2	Golpe 2
+Move 3	Golpe 3
+Move 4	Golpe 4
+Yes	Sim
+No	Não
+Type a new nickname.	Digite um novo apelido.
+Type a new value. What it can be is shown beside the box.	Digite um novo valor. O que ele pode ser aparece ao lado da caixa.
+Type a new value.	Digite um novo valor.
+What it can be is shown beside the box.	O que ele pode ser aparece ao lado da caixa.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	A próxima natureza. Na 3ª e 4ª geração ela vem do valor de personalidade, então não muda.
+Its other ability, from Gen 5 on.	Sua outra habilidade, a partir da 5ª geração.
+Search by part of its name, then choose one of those found.	Busque por parte do nome e escolha um dos encontrados.
+Sets friendship to the most, 255.	Coloca a amizade no máximo, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Liga ou desliga o brilhante, mantendo natureza, gênero e habilidade.
+Gives Pokérus or takes it away.	Dá ou tira o Pokérus.
+The next ball its game has.	A próxima Bola do seu jogo.
+Every IV to 31.	Todos os IVs para 31.
+Every EV to 0.	Todos os EVs para 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Corrige a habilidade, o gênero e a Bola. Os golpes e o resto você decide.
+Stops changes until you turn editing on again.	Impede mudanças até você ligar a edição de novo.
+Back to the Summary.	Voltar ao resumo.
+Change Many	Mudar vários
+Max IVs For Each	IVs no máximo para todos
+Clear EVs For Each	Zerar EVs de todos
+Max Friendship For Each	Amizade no máximo para todos
+Set Level For Each	Nível para todos
+Fix Each One It Can	Corrigir o que puder
+Changes go to every Pokémon in this box.	As mudanças valem para todos os Pokémon desta caixa.
+Changes go to the {} selected.	As mudanças valem para os {} selecionados.
+Changed 1 Pokémon.	1 Pokémon alterado.
+Changed {} Pokémon.	{} Pokémon alterados.
+Nothing needed changing.	Nada precisava mudar.
+{} could not change.	{} não puderam mudar.
+The move check reads a GBA or DS game for now.	Por enquanto a verificação lê um jogo de GBA ou DS.
+Find A Pokémon	Encontrar um Pokémon
+Find A Pokemon	Encontrar um Pokémon
+A Name, A Move, A Trainer Or Shiny	Um nome, um golpe, um Treinador ou brilhante
+Found it.	Encontrado.
+shiny	brilhante
+Open The Bag	Abrir a Mochila
+Items	Itens
+Key Items	Itens-chave
+TMs And HMs	TMs e HMs
+Mail	Cartas
+Medicine	Remédios
+Berries	Frutas
+Poké Balls	Poké Bolas
+Battle Items	Itens de batalha
+Candies	Doces
+Z-Crystals	Cristais Z
+Treasures	Tesouros
+PC Items	Itens do PC
+Other Items	Outros itens
+Items Bank	Banco de itens
+Next Page	Próxima página
+Previous Page	Página anterior
+Add An Item	Adicionar um item
+Change The Number	Mudar a quantidade
+Put In The Items Bank	Guardar no banco de itens
+HOW MANY	QUANTOS
+How Many	Quantos
+A Number; 0 Takes It Away	Um número; 0 tira
+Added.	Adicionado.
+Put in the Items Bank.	Guardado no banco de itens.
+Taken into this game.	Trazido para este jogo.
+Could not write the Items Bank.	Não foi possível gravar o banco de itens.
+Turn on editing to change the bag.	Ligue a edição para mudar a Mochila.
+That is more than the pocket holds	É mais do que o bolso comporta
+That pocket is full	Esse bolso está cheio
+There is nothing there	Não há nada aí
+Type a number	Digite um número
+Bag	Mochila
+Pockets	Bolsos
+Items kept here can go into any of your games that has them.	Os itens guardados aqui podem ir para qualquer jogo seu que os tenha.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Escolha um bolso e depois um item para mudar a quantidade ou guardá-lo no banco de itens.
+Lay Out A Living Dex	Montar uma Pokédex viva
+Yes, Lay It Out	Sim, montar
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Isto coloca todo o Banco na ordem da Pokédex: um de cada espécie no seu lugar e os outros depois. O Banco tem uma cópia feita antes.
+Laid out {} kinds in Pokédex order.	{} espécies na ordem da Pokédex.
+Nothing is missing.	Não falta nada.
+Missing {}: {}.	Faltam {}: {}.
+{} more after them.	Mais {} depois.
+Could not lay it out.	Não foi possível montar.
+The Bank is empty	O Banco está vazio
+The move check reads a GBA, DS or 3DS game for now.	Por enquanto a verificação lê um jogo de GBA, DS ou 3DS.
+Missing {}: {} and more.	Faltam {}: {} e mais.
+The save was backed up first.	Antes foi feita uma cópia do save.
+Both saves were backed up first.	Antes foi feita uma cópia dos dois saves.
+The saves were backed up first.	Antes foi feita uma cópia dos saves.
+The game's save was backed up first.	Antes foi feita uma cópia do save do jogo.
+Placed {} Pokémon in Pokédex order.	{} Pokémon colocados na ordem da Pokédex.
+{} did not fit and are still in the Items Bank.	{} não couberam e continuam no Banco de Itens.
+THE POCKET HOLDS NO MORE OF IT	O BOLSO NÃO CABE MAIS
+Most In A Stack	Máximo por espaço
+This pocket is empty.	Este bolso está vazio.
+Nothing is in the Items Bank yet.	Ainda não há nada no Banco de Itens.
+Nothing matches.	Nada corresponde.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Mudar o número define quantos (0 o retira). Pôr no Banco de Itens guarda-o para os teus outros jogos.
+Items kept here can go into any of your games that has them. A: take it into this game.	Os itens guardados aqui podem ir para qualquer jogo teu que os tenha. A: levá-lo para este jogo.
+A: add one to its pocket.	A: adicionar um ao seu bolso.
+Choose a pocket, or the Items Bank.	Escolhe um bolso ou o Banco de Itens.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: mudar quantos ou pô-lo no Banco de Itens. B: voltar aos bolsos.
+Turn on editing to change the bag. B: back to the pockets.	Ativa a edição para mudar a mochila. B: voltar aos bolsos.
+Saves found in other emulators are listed first, the newest at the top.	Os saves encontrados noutros emuladores aparecem primeiro, o mais recente no topo.
+A file you choose, the import folder, or another emulator's save	Um ficheiro à escolha, a pasta de importação ou outro emulador
+From the import folder, or another emulator's save	Da pasta de importação ou de outro emulador
+Import {}?	Importar {}?
+It replaces {}'s save.	Substitui o save de {}.
+Yours is backed up first, so Restore A Backup can bring it back.	O teu é copiado antes, para que «Restaurar um backup» o possa recuperar.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	O teu é copiado antes, para que «Restaurar um backup» o possa recuperar, e o novo vai para a nuvem.
+Imported {}.	{} importado.
+Not imported: {}.	Não importado: {}.
+It cannot be read.	Não pode ser lido.
+Not imported: your save could not be backed up first.	Não importado: não foi possível copiar o teu save antes.
+Choose the save to bring in.	Escolhe o save a trazer.
+Your save as it is now is backed up first.	O teu save atual é copiado antes.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	O teu save atual é copiado antes, e o novo vai para a nuvem.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Põe um .sav (ou um .dsv do DeSmuME) na pasta de importação junto aos teus saves e escolhe-o aqui.
+Your save before it is in the backups.	O teu save anterior está nas cópias.
+Where To Catch	Onde apanhar
+Reading your games...	A ler os teus jogos...
+Not in the wild in your games.	Não aparece na natureza nos teus jogos.
+Grass	Erva
+Dark Grass	Erva alta
+Rustling Grass	Erva a mexer
+Surf	Surf
+Rippling Water	Água agitada
+Fishing	Pesca
+Rippling Fishing	Pesca em água agitada
+Morning Grass	Erva (manhã)
+Day Grass	Erva (dia)
+Night Grass	Erva (noite)
+Rock Smash	Esmagar Pedras
+Old Rod	Cana velha
+Good Rod	Cana boa
+Super Rod	Super cana
+Grass / Cave	Erva / gruta
+Night Fishing Replacement	Pesca noturna
+Poké Radar	Poké Radar
+With A GBA Game	Com um jogo GBA
+Swarm	Enxame
+more place	lugar mais
+more places	lugares mais
+Met at {} at Lv {}, where it lives in this game.	Encontrado em {} no Nv. {}, onde vive neste jogo.
+It is not in the wild in this game, so its met place was left as it was.	Não aparece na natureza neste jogo, por isso o local de encontro ficou como estava.
+{} added to {}.	{} adicionado a {}.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	A personalidade e os IVs foram definidos como os de um selvagem (IVs reduzidos em {} pontos no total).
+Its personality was set as a wild one's would be; its IVs stayed the same.	A personalidade foi definida como a de um selvagem; os IVs ficaram iguais.
+Hatch Eggs Soon	Chocar Ovos Em Breve
+Eggs ready to hatch: {}.	Ovos prontos para chocar: {}.
+There are no eggs in your boxes to hatch.	Não há ovos nas suas caixas para chocar.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	A personalidade e os IVs foram definidos como os de um selvagem (IVs reduzidos em 1 ponto).
+Horde	Horda
+Wild	Selvagem
+SOS Battle	Batalha SOS
+Hall Of Fame	Hall da Fama
+The teams that became Champion	As equipes que se tornaram Campeãs
+No team has entered the Hall of Fame yet.	Nenhuma equipe entrou no Hall da Fama ainda.
+Teams in the Hall of Fame: {}.	Equipes no Hall da Fama: {}.
+The latest: {}.	A mais recente: {}.
+The first: {}.	A primeira: {}.
+Roaming Pokémon	Pokémon errante
+The legendary Pokémon that roams the region	O Pokémon lendário que vaga pela região
+No Pokémon roams in this game yet.	Nenhum Pokémon vaga neste jogo ainda.
+{} roams the region at Lv {}.	{} vaga pela região no nível {}.
+{} no longer roams: it was caught or defeated.	{} não vaga mais: foi capturado ou derrotado.
+Day Care	Creche
+Who is in the Day Care, and its egg; an egg made ready with editing on	Quem está na Creche e o seu ovo; um ovo pronto com a edição ativada
+Event Flags	Flags de eventos
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	História, presentes e Pokémon lendários, com os nomes do PKHeX; alterados com a edição ativada
+Nobody is in the Day Care.	Não há ninguém na Creche.
+{} Lv {}, left at Lv {}	{} Nv. {}, deixado no Nv. {}
+{} Lv {}	{} Nv. {}
+An egg is waiting at the Day Care.	Há um ovo à espera na Creche.
+These two can have an egg.	Estes dois podem ter um ovo.
+These two cannot have an egg together.	Estes dois não podem ter um ovo juntos.
+Egg Ready Now	Ovo pronto agora
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Para deixar um ovo pronto, ative a edição: Banco, um Pokémon, Editar.
+An egg is waiting: take it from the Day Care man.	Há um ovo à espera: vai buscá-lo ao senhor da Creche.
+Legendary Pokémon	Pokémon lendários
+Story	História
+Gifts And Trades	Presentes e trocas
+Events	Eventos
+Useful	Úteis
+Named flags: {#}, {#} of them on.	Flags com nome: {}, {} ligadas.
+Choose one to turn it on or off.	Escolhe uma para a ligar ou desligar.
+Changing one can confuse the story: your save is backed up first.	Mudar uma pode confundir a história: antes é feita uma cópia do teu save.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Para mudar uma, ative a edição: Banco, um Pokémon, Editar.
+Page {#} of {#}.	Página {} de {}.
+Turned on: {}.	Ligada: {}.
+Turned off: {}.	Desligada: {}.
+These two cannot have an egg together	Estes dois não podem ter um ovo juntos
+No such flag in this game	Este jogo não tem essa flag
+Teams: {#}, the newest first.	Equipas: {}, a mais recente primeiro.
+Entry {#}	Registo {}
+Newest	Mais recente
+Roaming	A vaguear
+Caught Or Defeated	Capturado ou derrotado
+Left at Lv {}	Deixado no Nv. {}
+Male	Macho
+Female	Fêmea
+Leave a second Pokémon to have an egg.	Deixa um segundo Pokémon para teres um ovo.
+A: turn it on or off.	A: ligar ou desligar.
+This game has no named flags.	Este jogo não tem flags com nome.
+Find A Flag	Procurar uma flag
+Part Of A Flag's Name, Or Nothing For All	Parte do nome de uma flag, ou nada para todas
+Route 117	Rota 117
+Battle Resort	Resort de Batalha
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	OS POKEMON DAS DUAS PRIMEIRAS GERAÇÕES SÓ PASSAM PARA JOGOS DA GERAÇÃO 7, COMO NOS JOGOS ORIGINAIS
+Each number is 0 to 15	Cada número vai de 0 a 15
+Each number is at most 65535	Cada número é no máximo 65535
+This game keeps no friendship	Este jogo não guarda a amizade
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -7760,7 +11337,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	把 文件夹 {} 复制到你的手机上 ROM 所在的同一个文件夹(USB 数据线、Google Drive，任何方式都可以)。
 FullDex on your phone finds it by itself and the game runs at full speed.	手机上的 FullDex 会自动找到它，游戏就能全速运行。
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	正在把 {} 添加到 FULLDEX(仅一次，约 2 GB): 然后开始构建
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: 不是 FULLDEX 支持的 3DS 游戏(X、Y、终极红宝石、始源蓝宝石、究极之日、究极之月)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: 不是 FULLDEX 支持的 3DS 游戏(X、Y、终极红宝石、始源蓝宝石、太阳、月亮、究极之日、究极之月)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	该文件不是 FULLDEX 支持的 3DS 游戏
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	正在把 {} 添加到 FULLDEX(仅一次，约 4 GB): 然后开始构建
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	正在把 {} 添加到 FULLDEX(仅一次，约 2 GB): 准备好后开始
@@ -7826,7 +11403,6 @@ Add Your Games	添加你的游戏
 Done	完成
 Add ROMs	添加 ROM
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	把你的 ROM(.nds、.gba 和 .3ds 文件)放进此设备上的一个文件夹，然后选择该文件夹。它们会自动出现在这里。
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	把你的 ROM 放进"文件"应用: 我的 iPhone(或 iPad)> Pokemon DS Widescreen > roms。它们会自动出现在这里。
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	把你的 ROM 放进 SD 卡上 FullDex 旁边的 roms 文件夹。它们会自动出现在这里。
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	把你的 ROM(.nds、.gba 和 .3ds 文件)放进你的 ROM 文件夹，或选择其他文件夹。它们会自动出现在这里。
 SET UP AGAIN	重新设置
@@ -7993,6 +11569,518 @@ FullDex goes back to playing {} in the emulator, as it did before it was built. 
 THE PATCH IS TOO LARGE	补丁过大
 NONE OF YOUR ROMS IS THE DUMP THIS PATCH WAS MADE FOR	你的 ROM 中没有此补丁所对应的转储
 Patch: {}	补丁: {}
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	从“文件”、iCloud 云盘或其他应用中选择你的 ROM(.nds、.gba、.gb 或 .zip),或用 FullDex 打开。也可以放进“文件”应用: 我的 iPhone(或 iPad)> Pokemon Fulldex > roms。
+Choose ROMs	选择 ROM
+Add Games To This Tab From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到此标签页(轻点游戏)
+Add Games To Home From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到主页(轻点游戏)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	已复制启动这个游戏的链接。在“快捷指令”应用中用“打开 URL”操作新建快捷指令,粘贴链接,然后在快捷指令的菜单中选择“添加到主屏幕”。
+Open Shortcuts	打开快捷指令
+Tap a row to change it, or drag its slider.	轻点一行即可更改,或拖动它的滑块。
+Tap Picture to choose one of your photos.	轻点“图片”选择你的一张照片。
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	代码已复制,Google 页面已打开:在那里粘贴代码,允许 Fulldex,然后回来。
+Save Folder	存档文件夹
+No Other Game Folders	没有其他游戏文件夹
+Save Folder Changed	已更改存档文件夹
+Bank	银行
+Boxes	盒子
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	银行把你的宝可梦存放在游戏之外的存档文件夹中。宝可梦只能移到同一世代或更新世代的游戏。
+{} moved to {} ({}). The game's save was backed up first.	{}已移到{}({})。已先备份游戏存档。
+{} moved to {} ({}). Both saves were backed up first.	{}已移到{}({})。已先备份两个存档。
+THERE IS NO ROOM IN THE BANK	银行没有空位了
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	宝可梦在游戏中进化，不在银行中
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	银行只保管宝可梦，不进行交换
+Summary	概要
+Close Summary	关闭概要
+Copy As Showdown Text	复制为Showdown文本
+Nature	性格
+Ability	特性
+Item	携带物品
+Met	相遇地点
+Stats	能力值
+Moves	招式
+IV	个体值
+EV	努力值
+Lv	Lv
+Shiny	异色
+Sort By Number	按编号排序
+Sort By Level	按等级排序
+Sort By IVs	按个体值排序
+Sort By Type	按属性排序
+The box is sorted.	盒子已排序。
+The box is sorted. The save was backed up first.	盒子已排序。已先备份存档。
+Could not sort the box. {}	无法排序盒子。{}
+Copied as Showdown text, and saved in the showdown folder.	已复制为Showdown文本，并保存在showdown文件夹中。
+Saved as Showdown text in the showdown folder.	已作为Showdown文本保存在showdown文件夹中。
+Could not save the Showdown text.	无法保存Showdown文本。
+An egg has no Showdown text.	蛋没有Showdown文本。
+CHOOSE A BOX TO SORT	请选择要排序的盒子
+IVs / EVs	个体值 / 努力值
+Sort This Box	排序此盒子
+Select	选择
+Unselect	取消选择
+Clear Selection	清除选择
+Selected	已选择
+Move {} Selected To {}	把选中的{}只移到{}
+{} Pokémon moved to {}. Both saves were backed up first.	已把{}只宝可梦移到{}。已先备份两个存档。
+{} Pokémon moved to {}. The game's save was backed up first.	已把{}只宝可梦移到{}。已先备份游戏存档。
+{} could not move.	{}只无法移动。
+None of them could move there.	都无法移到那里。
+Could not move them. {}	无法移动它们。{}
+Owned	拥有
+Not Owned	未拥有
+Edit	编辑
+Turn On Editing	开启编辑
+Turn Off Editing	关闭编辑
+Max IVs	个体值最大
+Clear EVs	清空努力值
+Level 100	等级100
+Max Friendship	亲密度最大
+Next Nature	下一个性格
+Other Ability	其他特性
+Nothing Looks Wrong	没有发现问题
+Changed.	已更改。
+Changed. The save was backed up first.	已更改。已先备份存档。
+Could not change it. {}	无法更改。{}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	编辑已关闭。在这里更改的宝可梦可能无法用于在线对战或交换。
+Editing is on. The save is backed up before each change.	编辑已开启。每次更改前都会先备份存档。
+Editing is off.	编辑已关闭。
+An IV above 31	个体值超过31
+An EV above 255	努力值超过255
+More than 510 EVs in all	努力值总和超过510
+A level outside 1 to 100	等级不在1到100之间
+A level below the one it was met at	等级低于相遇时的等级
+The same move twice	同一招式两次
+No first move	没有第一个招式
+A Pokémon this game does not have	此游戏中没有的宝可梦
+Mystery Gift	神秘礼物
+Wonder Cards from the mystery-gift folder beside your saves	存档旁mystery-gift文件夹中的神秘卡片
+Open Mystery Gift Folder	打开神秘礼物文件夹
+There is no save for {} yet: play it and save once, then add a gift.	{}还没有存档：先玩一次并存档，然后再添加礼物。
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	存档旁的mystery-gift文件夹中没有此游戏的神秘卡片。请放入神秘卡片文件（钻石、珍珠、白金、心金、魂银用.pcd或.wc4；黑、白、黑2、白2用.pgf），然后再次选择神秘礼物。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档，并上传到云端。
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}正在等你：请找送货员领取。之前的存档在备份中。
+No gift added: {}	未添加礼物：{}
+Rename Box	重命名盒子
+Nickname	昵称
+BOX NAME	盒子名称
+The Box's Name	盒子的名称
+The Pokémon's Nickname	宝可梦的昵称
+The box is renamed.	盒子已重命名。
+Could not rename it. {}	无法重命名。{}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	用下一个盒子和上一个盒子浏览银行的盒子；最后总有一个空盒子。
+Nuzlocke Report	Nuzlocke报告
+Where each Pokémon was met: the first in each place, and the rest	每只宝可梦的相遇地点：每个地点的第一只和其余的
+Saved as {}	已保存为{}
+Could not save the report.	无法保存报告。
+The Hub cannot read this save's Pokémon, or it has none yet.	Hub无法读取此存档的宝可梦，或者还没有宝可梦。
+{} Pokémon met in {} places.	遇到了{}只宝可梦，共{}个地点。
+Trainer Card	训练家卡片
+Name, ID, money, badges and time played; money and items with editing on	名字、ID、金钱、徽章和游戏时间；开启编辑后可改金钱和道具
+ID {}	ID {}
+Money {}	金钱 {}
+Badges {}	徽章 {}
+Played {}	游戏时间 {}
+{} items of {} kinds	{}个道具，共{}种
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	要更改金钱或道具，请开启编辑：移动宝可梦、宝可梦的概要、编辑。
+Max Money	金钱最大
+Refill Items	补满道具
+Money set to the most. Your save before it is in the backups.	金钱已设为最大。之前的存档在备份中。
+{} items refilled to 99. Your save before it is in the backups.	已把{}个道具补到99。之前的存档在备份中。
+Every item is at 99 already.	所有道具已经是99。
+Not changed: {}	未更改：{}
+The Hub cannot read this save's trainer card.	Hub无法读取此存档的训练家卡片。
+Pick Up	拿起
+Put Here	放在这里
+Put Back	放回去
+Holding {}: choose where it goes.	正拿着{}：请选择放到哪里。
+{} moved.	已移动{}。
+{} moved. The saves were backed up first.	已移动{}。已先备份存档。
+Enter: put it here	Enter：放在这里
+Esc: put it back	Esc：放回去
+Enter: pick up	Enter：拿起
+Right: more	右：更多
+Right Box	右边的盒子
+Left Box	左边的盒子
+An Empty Place	空位
+Enter puts {} here.	按Enter把{}放在这里。
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	按Enter拿起宝可梦，再放到这里，这个游戏或另一个都可以。
+THE PARTY IS ARRANGED IN THE GAME	队伍请在游戏中排列
+Looks Right	看起来正常
+Check It	需检查
+Game Tools	游戏工具
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	神秘礼物、训练家卡片、Nuzlocke报告和备份
+{} Games	{}个游戏
+{} Game	{}个游戏
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	每个游戏的工具：用你的神秘卡片文件送出神秘礼物、查看训练家卡片、生成每只宝可梦相遇地点的Nuzlocke报告，以及回到备份。
+Open it to choose a game.	打开以选择游戏。
+No game has a save yet	还没有游戏有存档
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	选择一个游戏来使用其工具：神秘礼物、训练家卡片、Nuzlocke报告，以及备份、导出和导入。
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（移动宝可梦、一只宝可梦、编辑）。写入前会先备份存档。
+A ROM hack's save is only read here: its items and data can be its own.	这里只读取改版ROM的存档：其道具和数据可能是自己的。
+Your Pokémon in every game and the Bank: move, sort, check and edit	每个游戏和银行里的宝可梦：移动、排序、查看和编辑
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	每个游戏和银行里的宝可梦，按盒子显示：拿起一只放到另一个游戏、银行或另一个盒子；查看概要；排序和编辑。
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（银行、一只宝可梦、编辑）。写入前会先备份存档。
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	要更改金钱或道具，请开启编辑：银行、宝可梦、编辑。
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	这里只能查看改版ROM的存档：无法拿起其中的宝可梦。
+The save did not read back as written, so it was put back as it was	存档无法按写入的内容读回，因此已恢复原样
+The save did not read back as written: restore its backup	存档无法按写入的内容读回：请恢复其备份
+Snapshots	快照
+None yet: copies you keep until you delete them	暂无：保留到你删除为止的副本
+1 kept	已保留 1 个
+{} kept	已保留 {} 个
+Take A Snapshot	创建快照
+Go Back To {}	回到 {}
+Go Back To {}?	回到 {}？
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	快照是此存档的副本，会一直保留到你删除为止，而备份会不断更替。在重大选择前创建一个，随时都可以回到它。
+There is no save to take a snapshot of yet.	还没有可以创建快照的存档。
+Could not take a snapshot.	无法创建快照。
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	已创建快照。它会保存在存档旁的 snapshots 文件夹中，直到你删除它。
+That snapshot is not there any more.	该快照已不存在。
+The snapshot cannot be read.	无法读取快照。
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	当前存档会先放入备份，因此可以用“恢复备份”找回。
+Not restored: your save could not be backed up first.	未恢复：无法先备份你的存档。
+Not restored: {}	未恢复：{}
+Back to the snapshot from {}. Your save before it is in the backups.	已回到 {} 的快照。之前的存档在备份中。
+Copy {} Selected To {}	将选中的 {} 只复制到 {}
+{} Pokémon copied to {}.	已将 {} 只宝可梦复制到 {}。
+{} Pokémon copied to {}. The save there was backed up first.	已将 {} 只宝可梦复制到 {}。目标存档已先备份。
+Could not copy them. {}	无法复制。{}
+None of them could be copied there.	没有一只能复制到那里。
+{} could not be copied.	{} 只无法复制。
+Release {} Selected	放生选中的 {} 只
+Yes, Release {}	是，放生 {} 只
+Keep Them	保留它们
+Leaves its {} behind	留下所携带的 {}
+Forgets {}	忘记 {}
+Move it anyway?	仍要移动吗？
+Yes, Move It	是，移动
+Keep It Here	留在这里
+Released Pokémon are gone from the save for good. It is backed up first.	放生的宝可梦会从存档中永久消失。会先进行备份。
+{} Pokémon released.	已放生 {} 只宝可梦。
+{} Pokémon released. The save was backed up first.	已放生 {} 只宝可梦。存档已先备份。
+{} could not be released.	{} 只无法放生。
+Could not release them. {}	无法放生。{}
+None of them could be released. {}	没有一只能放生。{}
+The last Pokémon in the party cannot be released	队伍中的最后一只宝可梦无法放生
+Lock This Box	锁定此盒子
+Unlock This Box	解锁此盒子
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	盒子已锁定。在解锁之前，里面的宝可梦不能移动、放生、编辑或排序，也不能放入新的宝可梦。
+Box unlocked.	盒子已解锁。
+That box is locked	该盒子已锁定
+{} (Locked)	{}（已锁定）
+Next Wallpaper	下一个壁纸
+Previous Wallpaper	上一个壁纸
+Wallpaper {} of {}. The save was backed up first.	壁纸 {}/{}。存档已先备份。
+Could not change the wallpaper. {}	无法更换壁纸。{}
+Choose A Game On The Main Screen	在主屏幕上选择一个游戏
+Ball	球
+Never	从未
+Import Showdown Text	导入Showdown文本
+From The Clipboard	从剪贴板
+{} added to {}. The save was backed up first.	已将{}加入{}。之前已备份存档。
+Could not import it. {}	无法导入。{}
+Could not import it: {} is not known.	无法导入：无法识别{}。
+Could not import it: {} is not in this game.	无法导入：本游戏中没有{}。
+Could not import it: {} is not one of its abilities.	无法导入：{}不是它的特性。
+Choose one of your games to import into	请选择要导入到的游戏
+No Pokémon is named in that text	该文本中没有宝可梦名称
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	未找到Showdown文本。请先复制一个配置，或把.txt文件放入showdown文件夹。
+Change A Move	更换招式
+Held Item	携带物品
+Set Level	设定等级
+No Held Item	不携带物品
+Search Again	重新搜索
+Move {}: {}	招式{}：{}
+Nothing matches {}.	没有与{}匹配的结果。
+Move	招式
+Part Of A Move's Name	招式名称的一部分
+Part Of An Item's Name	物品名称的一部分
+A Level From 1 To 100	1到100之间的等级
+It already knows that move	它已经会这个招式了
+A level is 1 to 100	等级为1到100
+That move is not in this game	本游戏中没有这个招式
+That item is not in this game	本游戏中没有这个物品
+Set IVs	设置个体值
+Set EVs	设置努力值
+IVs	个体值
+EVs	努力值
+Six Numbers In Stat Order, Or One For All	按能力顺序输入六个数字，或输入一个用于全部
+Type one number or six	请输入一个或六个数字
+Each number is 0 to 31	每个数字为0到31
+Each number is at most 255	每个数字最多为255
+Each number is at most 252	每个数字最多为252
+The six add up to at most 510	六个数字之和最多为510
+IVs And EVs	个体值和努力值
+Space	空格
+Shiny, Ball And More	异色、球等
+Make It Shiny	设为异色
+Make It Not Shiny	取消异色
+Next Ball	下一种球
+Give Pokérus	感染宝可病毒
+Remove Pokérus	移除宝可病毒
+Trainer Name	初训家名字
+Met Level	相遇等级
+The Original Trainer's Name	初训家的名字
+The Level It Was Met At, 0 To 100	相遇时的等级，0到100
+A name is 1 to 7 letters	名字为1到7个字
+A name is 1 to 12 letters	名字为1到12个字
+A met level is 0 to 100	相遇等级为0到100
+This game has no balls to choose	本游戏没有可选的球
+Met Place	相遇地点
+Met Date	相遇日期
+Part Of A Place's Name	地点名称的一部分
+Year, Month And Day, Like 2008-03-15	年、月、日，例如2008-03-15
+That place is not in this game	本游戏中没有这个地点
+This game keeps no met date	本游戏不记录相遇日期
+A date is a real day from 2000 to 2099	日期必须是2000年到2099年之间的真实日期
+Check Its Moves	检查招式
+The Bank has no game to check its moves against. Check it in a game's box.	银行没有可用来检查招式的游戏。请在某个游戏的箱子里检查。
+The Bank has no game to check its moves against.	银行没有可用来检查招式的游戏。
+Check it in a game's box.	请在某个游戏的箱子里检查。
+The move check reads a DS game of Gen 4 or 5 for now.	招式检查目前只读取第4或第5世代的DS游戏。
+Could not read the game's data from its ROM.	无法从ROM读取游戏数据。
+Every move it knows can be learned in this game.	它会的招式都能在本游戏中学会。
+No way found to learn {}. An event or a trade may have taught it.	没有找到学会{}的方法。可能来自活动或交换。
+No way found to learn {}.	没有找到学会{}的方法。
+An event or a trade may have taught it.	可能来自活动或交换。
+Held Item: {}	携带物品：{}
+Level: {}	等级：{}
+Ball: {}	球：{}
+Trainer Name: {}	初训家：{}
+Met Place: {}	相遇地点：{}
+Met Date: {}	相遇日期：{}
+Met Level: {}	相遇等级：{}
+IVs: {}	个体值：{}
+EVs: {}	努力值：{}
+No way found to learn {}	没有找到学会{}的方法
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP、攻击、防御、特攻、特防、速度，或一个用于全部
+An ability this Pokémon cannot have	这只宝可梦不能拥有的特性
+A gender this Pokémon cannot have	这只宝可梦不可能有的性别
+A gender its personality value does not give	与性格值不符的性别
+A ball its game does not have	原游戏中没有的球
+A met place its game does not have	原游戏中没有的相遇地点
+Fix It	修正
+Fixed 1 thing.	修正了1处。
+Fixed {} things.	修正了{}处。
+Nothing here can be fixed for you	这里没有可以替你修正的内容
+About It	基本
+Where It Came From	来历
+Friendship	亲密度
+Pokérus	宝可病毒
+Move 1	招式1
+Move 2	招式2
+Move 3	招式3
+Move 4	招式4
+Yes	是
+No	否
+Type a new nickname.	输入新的昵称。
+Type a new value. What it can be is shown beside the box.	输入新的数值。可用的范围显示在输入框旁边。
+Type a new value.	输入新的数值。
+What it can be is shown beside the box.	可用的范围显示在输入框旁边。
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	下一个性格。第3、4世代的性格由性格值决定，因此不会改变。
+Its other ability, from Gen 5 on.	它的另一个特性（第5世代起）。
+Search by part of its name, then choose one of those found.	按名称的一部分搜索，然后从结果中选择。
+Sets friendship to the most, 255.	把亲密度设为最高的255。
+Turns shininess on or off, keeping its nature, gender and ability.	切换异色，保留性格、性别和特性。
+Gives Pokérus or takes it away.	感染或移除宝可病毒。
+The next ball its game has.	它的游戏中的下一种球。
+Every IV to 31.	所有个体值设为31。
+Every EV to 0.	所有努力值设为0。
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	修正特性、性别和球。招式和其他由你决定。
+Stops changes until you turn editing on again.	在再次开启编辑前停止更改。
+Back to the Summary.	返回概要。
+Change Many	批量修改
+Max IVs For Each	全部个体值最大
+Clear EVs For Each	全部努力值清零
+Max Friendship For Each	全部亲密度最大
+Set Level For Each	设置全部等级
+Fix Each One It Can	修正所有能修正的
+Changes go to every Pokémon in this box.	更改将应用到此箱子里的所有宝可梦。
+Changes go to the {} selected.	更改将应用到选中的{}只。
+Changed 1 Pokémon.	已修改1只宝可梦。
+Changed {} Pokémon.	已修改{}只宝可梦。
+Nothing needed changing.	没有需要修改的。
+{} could not change.	{}只无法修改。
+The move check reads a GBA or DS game for now.	招式检查目前只读取GBA或DS游戏。
+Find A Pokémon	查找宝可梦
+Find A Pokemon	查找宝可梦
+A Name, A Move, A Trainer Or Shiny	名字、招式、初训家或异色
+Found it.	找到了。
+shiny	异色
+Open The Bag	打开背包
+Items	道具
+Key Items	重要物品
+TMs And HMs	招式学习器
+Mail	邮件
+Medicine	药品
+Berries	树果
+Poké Balls	精灵球
+Battle Items	战斗道具
+Candies	糖果
+Z-Crystals	Z纯晶
+Treasures	宝物
+PC Items	电脑里的道具
+Other Items	其他道具
+Items Bank	道具银行
+Next Page	下一页
+Previous Page	上一页
+Add An Item	添加道具
+Change The Number	更改数量
+Put In The Items Bank	放入道具银行
+HOW MANY	数量
+How Many	数量
+A Number; 0 Takes It Away	数量（0为移除）
+Added.	已添加。
+Put in the Items Bank.	已放入道具银行。
+Taken into this game.	已放入此游戏。
+Could not write the Items Bank.	无法写入道具银行。
+Turn on editing to change the bag.	开启编辑才能更改背包。
+That is more than the pocket holds	超过了口袋能放的数量
+That pocket is full	那个口袋已满
+There is nothing there	那里什么都没有
+Type a number	请输入数字
+Bag	背包
+Pockets	口袋
+Items kept here can go into any of your games that has them.	这里保存的道具可以放入任何拥有它们的游戏。
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	选择一个口袋，再选择道具来更改数量或放入道具银行。
+Lay Out A Living Dex	排成活体图鉴
+Yes, Lay It Out	是，开始排列
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	这会把整个银行按图鉴顺序排列：每种一只放在各自的位置，其余放在后面。会先备份银行。
+Laid out {} kinds in Pokédex order.	已按图鉴顺序排列{}种。
+Nothing is missing.	没有缺少的。
+Missing {}: {}.	缺少{}种：{}。
+{} more after them.	后面还有{}只。
+Could not lay it out.	无法排列。
+The Bank is empty	银行是空的
+The move check reads a GBA, DS or 3DS game for now.	招式检查目前只读取GBA、DS或3DS游戏。
+Missing {}: {} and more.	缺少{}种：{}等。
+The save was backed up first.	已先备份存档。
+Both saves were backed up first.	已先备份两个存档。
+The saves were backed up first.	已先备份存档。
+The game's save was backed up first.	已先备份游戏存档。
+Placed {} Pokémon in Pokédex order.	已按图鉴顺序放置{}只宝可梦。
+{} did not fit and are still in the Items Bank.	{}个放不下，仍在道具银行中。
+THE POCKET HOLDS NO MORE OF IT	口袋放不下更多了
+Most In A Stack	最多数量
+This pocket is empty.	这个口袋是空的。
+Nothing is in the Items Bank yet.	道具银行里还没有东西。
+Nothing matches.	没有匹配项。
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	更改数量可设定个数（0为取出）。放入道具银行可留给你的其他游戏。
+Items kept here can go into any of your games that has them. A: take it into this game.	这里的道具可以放入任何有该道具的游戏。A：放入此游戏。
+A: add one to its pocket.	A：向其口袋加入一个。
+Choose a pocket, or the Items Bank.	选择一个口袋或道具银行。
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A：更改数量或放入道具银行。B：返回口袋。
+Turn on editing to change the bag. B: back to the pockets.	要更改背包请先开启编辑。B：返回口袋。
+Saves found in other emulators are listed first, the newest at the top.	在其他模拟器中找到的存档排在前面，最新的在最上面。
+A file you choose, the import folder, or another emulator's save	选择的文件、导入文件夹或其他模拟器的存档
+From the import folder, or another emulator's save	来自导入文件夹或其他模拟器的存档
+Import {}?	导入{}？
+It replaces {}'s save.	它会替换{}的存档。
+Yours is backed up first, so Restore A Backup can bring it back.	你的存档会先备份，可用“恢复备份”找回。
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	你的存档会先备份，可用“恢复备份”找回，新存档会上传到云端。
+Imported {}.	已导入{}。
+Not imported: {}.	未导入：{}。
+It cannot be read.	无法读取。
+Not imported: your save could not be backed up first.	未导入：无法先备份你的存档。
+Choose the save to bring in.	选择要导入的存档。
+Your save as it is now is backed up first.	当前存档会先备份。
+Your save as it is now is backed up first, and the new one goes up to the cloud.	当前存档会先备份，新存档会上传到云端。
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	把.sav（或DeSmuME的.dsv）放进存档旁的导入文件夹，然后在这里选择。
+Your save before it is in the backups.	之前的存档在备份中。
+Where To Catch	捕捉地点
+Reading your games...	正在读取你的游戏...
+Not in the wild in your games.	在你的游戏中不会野生出现。
+Grass	草丛
+Dark Grass	深草丛
+Rustling Grass	摇晃的草丛
+Surf	冲浪
+Rippling Water	波动的水面
+Fishing	钓鱼
+Rippling Fishing	在波动的水面钓鱼
+Morning Grass	草丛（早上）
+Day Grass	草丛（白天）
+Night Grass	草丛（夜晚）
+Rock Smash	碎岩
+Old Rod	破旧钓竿
+Good Rod	好钓竿
+Super Rod	厉害钓竿
+Grass / Cave	草丛／洞窟
+Night Fishing Replacement	夜间钓鱼
+Poké Radar	宝可追踪
+With A GBA Game	插入GBA游戏
+Swarm	大量出现
+more place	个地点
+more places	个地点
+Met at {} at Lv {}, where it lives in this game.	设为在{}以{}级遇见（它在此游戏中的栖息地）。
+It is not in the wild in this game, so its met place was left as it was.	它在此游戏中不会野生出现，所以遇见地点保持不变。
+{} added to {}.	已将{}加入{}。
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	性格值和个体值已按野生宝可梦的方式设定(个体值共降低{}点)。
+Its personality was set as a wild one's would be; its IVs stayed the same.	性格值已按野生宝可梦的方式设定;个体值保持不变。
+Hatch Eggs Soon	让蛋快点孵化
+Eggs ready to hatch: {}.	即将孵化的蛋:{}个。
+There are no eggs in your boxes to hatch.	盒子里没有可以孵化的蛋。
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	性格值和个体值已按野生宝可梦的方式设定(个体值降低1点)。
+Horde	群体
+Wild	野生
+SOS Battle	SOS对战
+Hall Of Fame	名人堂
+The teams that became Champion	成为冠军的队伍
+No team has entered the Hall of Fame yet.	还没有队伍进入名人堂。
+Teams in the Hall of Fame: {}.	名人堂中的队伍:{}。
+The latest: {}.	最近:{}。
+The first: {}.	第一支:{}。
+Roaming Pokémon	游走宝可梦
+The legendary Pokémon that roams the region	在地区内游走的传说宝可梦
+No Pokémon roams in this game yet.	这个游戏里还没有游走的宝可梦。
+{} roams the region at Lv {}.	{}正以{}级在地区内游走。
+{} no longer roams: it was caught or defeated.	{}不再游走:已被捕获或打倒。
+Day Care	培育屋
+Who is in the Day Care, and its egg; an egg made ready with editing on	培育屋里的宝可梦和蛋；开启编辑后可以准备好蛋
+Event Flags	事件标志
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	剧情、赠送和传说的宝可梦（PKHeX 的名称）；开启编辑后可以更改
+Nobody is in the Day Care.	培育屋里没有宝可梦。
+{} Lv {}, left at Lv {}	{} LV {}，寄放时 LV {}
+{} Lv {}	{} LV {}
+An egg is waiting at the Day Care.	培育屋里有蛋在等着。
+These two can have an egg.	这两只可以生蛋。
+These two cannot have an egg together.	这两只不能一起生蛋。
+Egg Ready Now	立即准备好蛋
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	要准备好蛋，请开启编辑：银行、宝可梦、编辑。
+An egg is waiting: take it from the Day Care man.	有蛋在等着：去找培育屋的老爷爷领取。
+Legendary Pokémon	传说的宝可梦
+Story	剧情
+Gifts And Trades	赠送和交换
+Events	事件
+Useful	实用
+Named flags: {#}, {#} of them on.	有名称的标志：{} 个，其中 {} 个开启。
+Choose one to turn it on or off.	选择一个即可开启或关闭。
+Changing one can confuse the story: your save is backed up first.	更改可能会打乱剧情：会先备份你的存档。
+To change one, turn on editing: Bank, a Pokémon, Edit.	要更改，请开启编辑：银行、宝可梦、编辑。
+Page {#} of {#}.	第 {} 页，共 {} 页。
+Turned on: {}.	已开启：{}。
+Turned off: {}.	已关闭：{}。
+These two cannot have an egg together	这两只不能一起生蛋
+No such flag in this game	这个游戏没有这个标志
+Teams: {#}, the newest first.	队伍：{} 支，最新的在前。
+Entry {#}	第 {} 次
+Newest	最新
+Roaming	游走中
+Caught Or Defeated	已捕获或已打倒
+Left at Lv {}	寄放时 LV {}
+Male	雄性
+Female	雌性
+Leave a second Pokémon to have an egg.	再寄放一只宝可梦才能生蛋。
+A: turn it on or off.	A：开启或关闭。
+This game has no named flags.	这个游戏没有有名称的标志。
+Find A Flag	查找标志
+Part Of A Flag's Name, Or Nothing For All	标志名称的一部分，留空显示全部
+Route 117	117号道路
+Battle Resort	对战度假区
+POKEMON FROM THE FIRST TWO GENERATIONS ONLY MOVE ON TO GENERATION 7 GAMES, AS IN THE ORIGINAL GAMES	第一、二世代的宝可梦和原版游戏一样，只能送到第七世代的游戏
+Each number is 0 to 15	每个数字为0到15
+Each number is at most 65535	每个数字最多为65535
+This game keeps no friendship	这个游戏不记录亲密度
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {
