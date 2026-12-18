@@ -155,6 +155,10 @@ if [ -n "$ICON" ]; then
     rm -rf "$SET" "$SQ"
     ICONKEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
 fi
+FDV="$(sed -n 's/^#define FULLDEX_VERSION "\(.*\)"/\1/p' frontend/version.h | head -1)"
+[ -n "$FDV" ] || fail "could not read FULLDEX_VERSION from frontend/version.h"
+MAC_BUILD_ID="$(tr -d '[:space:]' < "$HERE/build-mac/fulldex-build-id.txt" 2>/dev/null || true)"
+[ -n "$MAC_BUILD_ID" ] || MAC_BUILD_ID="$FDV"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -164,8 +168,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>io.github.mamesj.pokemonds</string>
 <key>CFBundleExecutable</key><string>pokemon-ds-wide</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$FDV</string>
+<key>CFBundleVersion</key><string>$MAC_BUILD_ID</string>
 $ICONKEY
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.role-playing-games</string>
