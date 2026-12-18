@@ -17,6 +17,14 @@
 - **iPhone and iPad: native Platinum, HeartGold and SoulSilver get FullDex's own pause menu, with save states, the Companion, the Pokedex and cheats.** The menu replaces libntr's plain list. SAVE STATE and LOAD STATE work with the ten slots (a state lasts while the game is running). The Companion and the Pokedex read the game's own save, so the party, bag, badges and seen and caught counts show as they do in the emulated games. Cheats list the codes that change the save (money, medicines, Poke Balls, badges, TMs and HMs, the National Pokedex, and Fly in HeartGold and SoulSilver), with their button combinations; codes that patch the game itself cannot work on the native games and are left out. Achievements stay off for these three games.
 - **iPhone and iPad: the app works like Android's.** Add ROMs opens the Files picker, and ROMs, zips and saves open with FullDex from other apps. Saves, save states, cheats and settings can each use a folder of your own. Import Save, Import A Theme, Your Picture and a game's Import A Picture work. Add To Phone Home Screen, links in place of QR codes, phone-sized settings rows and touch vibration, and QUIT GAME goes back to the game list instead of closing the app.
 - **iPhone and iPad: native DS games play through iOS's own OpenGL ES** (and through ANGLE where the app has it), the game holds while FullDex is in the background, and a device without OpenGL ES 3.0 plays the game in the emulator instead.
+- **The C-Gear no longer breaks one screen** (Black 2, White 2, Boundless Black 2). With the C-Gear on, the X menu, battles and the rest stayed hidden until it was turned off and the game started again. Its turn on and turn off questions, answered by touch, now show on screen too.
+- **Game Boy hacks are listed.** Crystal Legacy and other Game Boy hacks show as their own games, marked Game Boy, instead of being left out or shown as the game they were made from. Red, Blue, Yellow, Gold, Silver and Crystal no longer show under Romhacks as well.
+- **GBA soft reset from a controller.** A + B + Start + Select now reaches the game; Start and Select together were always taken for the pause menu.
+- **Auto Save State no longer pauses the game** each time it writes. The Switch stopped for about a second every few minutes in Boundless Black 2.
+- **Switch: the game list with a single ROM.** With one ROM FullDex started it at once, and Quit Game left FullDex.
+- **Android: a home screen shortcut to a 3DS game** opens it instead of crashing.
+- **Export Save** says when the save is still empty, instead of exporting a blank file.
+- **The keypad's Enter works in the pause menu** (#398).
 
 ## FullDex 1.9.3 (15 December 2026)
 
