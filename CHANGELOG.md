@@ -3,6 +3,8 @@
 
 ## FullDex 1.8 (not released yet)
 
+- **ScaleFX** (DS, desktop OpenGL). With WORLD ON GPU, SPRITE UPSCALE defaults to 9X for sprites up to 128 pixels on each side. Larger sprites use 3X. FLOOR UPSCALE controls solid textures separately. On Windows, UI UPSCALE also offers 3X and 9X for menus and the bottom screen (off by default).
+
 - **Repel Prompt** (DS and GBA games; Settings > Display, on to start). When a Repel wears off and the Bag has another, FullDex Nav opens on its Repel app: A uses the strongest one, B closes it. In the GBA games the watch waits until you close the game's "REPEL's effect wore off..." text. Black 2 and White 2 already ask by themselves, so nothing changes there.
 - **European Platinum: Fly and Open PC** from FullDex Nav and the Companion (the European cart, CPUE rev 10, uses the US cart's code at the same places). European HeartGold and SoulSilver already had them.
 - **Damage ranges in Battle Info** (Platinum, Black, White, Black 2 and White 2, where Battle Info reads the battle). Each of your moves shows the share of the foe's HP it takes, lowest and highest roll ("1x · 29-42%"), from both Pokémon's stats and stat changes, and a new section shows the foe's moves and what each would do to yours. Weather, held items, critical hits and most abilities are not counted.

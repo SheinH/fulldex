@@ -21,3 +21,11 @@ void SsrReleaseGLContext();
 void SsrSetSdlContext(void* window, void* context);
 // An OpenGL function the bundled loader does not have (eglGetProcAddress).
 void* SsrGLGetProc(const char* name);
+#ifdef _WIN32
+// A second context, for the 2D pieces' ScaleFX (GPU3D_WideGpu.h's UiScaler): made once, then
+// current on the calling thread between SsrAuxEnterGLContext and SsrAuxLeaveGLContext (which gives
+// the thread back whatever context it had). Windows only.
+bool SsrAuxCreateGLContext(std::string& info);
+void SsrAuxEnterGLContext();
+void SsrAuxLeaveGLContext();
+#endif

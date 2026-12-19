@@ -5,9 +5,29 @@
 #pragma once
 
 #include <chrono>
+#include <cstdio>
+#include <memory>
+#include <string>
 #include <vector>
 #include <SDL.h>
 #include "merged.h"
+// ScaleFX for the 2D pieces (UiScale), by OpenGL on a context of its own: Windows only for now.
+#if defined(OGLRENDERER_ENABLED) && defined(_WIN32) && !defined(SSR_NO_UI_SCALEFX)
+#define SSR_UI_SCALEFX 1
+#endif
+#ifdef OGLRENDERER_ENABLED
+#include "GPU3D_WideGpu.h"
+#else
+namespace melonDS
+{
+class UiScaler // (no ScaleFX for pieces in this build: UiFactor is always 1)
+{
+public:
+    virtual ~UiScaler() {}
+    virtual bool Scale(const uint32_t*, int, int, int, int, int, std::vector<uint32_t>&) = 0;
+};
+}
+#endif
 
 class GpuCompositor
 {
@@ -114,23 +134,28 @@ public:
             }
             const ScreenImage& src = screens[el.screen];
 
-            const bool nearest = MergedNearest(el, v.unit * el.scale, smooth);
+            // ScaleFX'd pieces are drawn smoothed (a 9x picture shown nearest would be rough on the way down).
+            const int factor = UiFactor(el);
+            // With the smoothing on, the scaled piece is resampled to the size it is drawn at.
+            const bool spline = factor > 1 && UiSpline && (int64_t)dst.w * dst.h <= 4 * 1024 * 1024;
+            const int tw = spline ? dst.w : el.sw * factor, th = spline ? dst.h : el.sh * factor;
+            const bool nearest = factor == 1 && MergedNearest(el, v.unit * el.scale, smooth);
             // (Sharp pixels at an uneven scale: MergedSharp.)
             const bool sharp = nearest && MergedSharp(s * el.stretchX, s);
             const bool keyed = el.keys[0] != 0xFFFFFFFF || el.keyGrey;
             const bool spriteKey = el.dropSpriteCorner > 0 && src.flags;
             const bool plain = !(el.drop && src.flags) && !keyed && !spriteKey && el.alpha == 255 && el.cutX >= 256 && !el.holeCount;
             const int slotIndex = slot++;
-            SDL_Texture* tex = Slot(slotIndex, el.sw, el.sh);
+            SDL_Texture* tex = Slot(slotIndex, tw, th);
             if (!tex) continue;
-            SDL_SetTextureScaleMode(tex, nearest ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+            SDL_SetTextureScaleMode(tex, nearest || spline ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
             // Uploading every piece every frame cost the Switch 13 ms a frame in a Gen 4
             // battle waiting for a command (the strip's thirty-odd pieces, none of them
             // changing): a piece the same as last frame keeps its texture. (Not the piece under
             // the widescreen world, whose holes follow the world's picture.)
             Tex& cached = Slots[slotIndex];
             const auto tp = std::chrono::steady_clock::now();
-            const uint64_t sig = overWorld ? 0 : Signature(el, src, plain, nearest);
+            const uint64_t sig = overWorld ? 0 : Signature(el, src, plain, nearest, spline ? (uint64_t)dst.w << 32 | (uint32_t)dst.h : 0, factor);
             SignatureMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tp).count();
             if (!overWorld && cached.hasSig && cached.sig == sig)
             {
@@ -143,7 +168,19 @@ public:
             cached.sig = sig;
             const auto tu = std::chrono::steady_clock::now();
             bool uploaded = false;
-            if (plain)
+            if (plain && factor > 1)
+            {
+                SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
+                ScaleIn.resize((size_t)el.sw * el.sh);
+                for (int y = 0; y < el.sh; y++)
+                {
+                    const uint32_t* row = src.pixels + (el.sy + y) * 256 + el.sx;
+                    for (int x = 0; x < el.sw; x++) ScaleIn[(size_t)y * el.sw + x] = 0xFF000000u | row[x];
+                }
+                if (Scaler && Scaler->Scale(ScaleIn.data(), el.sw, el.sh, factor, spline ? dst.w : 0, spline ? dst.h : 0, ScaleOut))
+                    uploaded = SDL_UpdateTexture(tex, nullptr, ScaleOut.data(), tw * 4) == 0;
+            }
+            else if (plain)
             {
                 SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
                 uploaded = SDL_UpdateTexture(tex, nullptr, src.pixels + el.sy * 256 + el.sx, 256 * 4) == 0;
@@ -152,6 +189,8 @@ public:
             {
                 // Pixels that are left out get alpha 0.
                 bool premul = !nearest && SDL_SetTextureBlendMode(tex, Premultiplied) == 0;
+                // (A piece to be scaled is made with straight alpha, and premultiplied after.)
+                const bool premulNow = premul && factor == 1;
                 if (!premul) SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
                 if ((int)CachedPremul.size() <= slotIndex) CachedPremul.resize(slotIndex + 1);
                 CachedPremul[slotIndex] = premul;
@@ -192,15 +231,31 @@ public:
                             (keyed && MergedKeyed(el, c) &&
                                 (!el.keyRing || std::min({ x, el.sw - 1 - x, y, el.sh - 1 - y }) < el.keyRing));
                         if (skip)
-                            out[x] = premul ? 0 : c;
-                        else if (premul && al != 255)
+                            out[x] = factor > 1 ? c : premul ? 0 : c;
+                        else if (premulNow && al != 255)
                             out[x] = (al << 24) | ((((c >> 16) & 0xFF) * al / 255) << 16) |
                                 ((((c >> 8) & 0xFF) * al / 255) << 8) | ((c & 0xFF) * al / 255);
                         else
                             out[x] = (al << 24) | c;
                     }
                 }
-                uploaded = SDL_UpdateTexture(tex, nullptr, Buf.data(), el.sw * 4) == 0;
+                if (factor > 1)
+                {
+                    if (Scaler && Scaler->Scale(Buf.data(), el.sw, el.sh, factor, spline ? dst.w : 0, spline ? dst.h : 0, ScaleOut))
+                    {
+                        if (premul)
+                            for (uint32_t& p : ScaleOut)
+                            {
+                                const uint32_t a = p >> 24;
+                                if (a != 255)
+                                    p = (a << 24) | ((((p >> 16) & 0xFF) * a / 255) << 16) | ((((p >> 8) & 0xFF) * a / 255) << 8) |
+                                        ((p & 0xFF) * a / 255);
+                            }
+                        uploaded = SDL_UpdateTexture(tex, nullptr, ScaleOut.data(), tw * 4) == 0;
+                    }
+                }
+                else
+                    uploaded = SDL_UpdateTexture(tex, nullptr, Buf.data(), el.sw * 4) == 0;
             }
             cached.hasSig = uploaded && !overWorld; // (A failed upload retries next frame.)
             (overWorld ? UnderWorldMs : UploadMs) += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tu).count();
@@ -341,12 +396,13 @@ private:
 
     // What a piece's texture is made from: its source pixels (and their layers, when they
     // decide what is left out) and everything else that goes into the upload.
-    static uint64_t Signature(const Element& el, const ScreenImage& src, bool plain, bool nearest)
+    static uint64_t Signature(const Element& el, const ScreenImage& src, bool plain, bool nearest, uint64_t drawnSize, int factor)
     {
         uint64_t h = 1469598103934665603ull;
         auto mix = [&h](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
         mix((uint64_t)(el.screen + 1) << 48 | (uint64_t)el.sx << 32 | (uint64_t)el.sy << 16 | (uint64_t)el.sw);
-        mix((uint64_t)el.sh << 32 | (uint64_t)el.alpha << 24 | (uint64_t)el.drop << 16 | (plain ? 1u : 0u) | (nearest ? 2u : 0u));
+        mix((uint64_t)el.sh << 32 | (uint64_t)el.alpha << 24 | (uint64_t)el.drop << 16 | (plain ? 1u : 0u) | (nearest ? 2u : 0u) | (uint64_t)factor << 8);
+        mix(drawnSize);
         for (uint32_t k : el.keys) mix(k);
         mix((uint64_t)el.keyTolerance << 32 | (uint32_t)el.keyRing);
         mix((uint64_t)(uint32_t)el.keyGrey);
@@ -377,6 +433,33 @@ private:
         return h;
     }
 
+    // How many times a piece is scaled up before it is drawn: 1 (not), 3 or 9 (the small ones).
+    int UiFactor(const Element& el)
+    {
+#ifdef SSR_UI_SCALEFX
+        if (UiScale < 3 || !HaveScaler()) return 1;
+        return UiScale >= 9 && std::max(el.sw, el.sh) <= 128 ? 9 : 3;
+#else
+        (void)el;
+        return 1;
+#endif
+    }
+
+    // The ScaleFX of the pieces, made when first wanted (false: not in this build or not on this PC).
+    bool HaveScaler()
+    {
+#ifdef SSR_UI_SCALEFX
+        if (!ScalerTried)
+        {
+            ScalerTried = true;
+            std::string info;
+            Scaler = melonDS::WideGpuMakeUiScaler(info);
+            if (!Scaler) fprintf(stderr, "[ui] ScaleFX for the 2D picture is not available: %s\n", info.c_str());
+        }
+#endif
+        return Scaler != nullptr;
+    }
+
     SDL_Texture* Slot(int i, int w, int h)
     {
         if ((int)Slots.size() <= i) Slots.resize(i + 1);
@@ -388,10 +471,16 @@ private:
     void DrawWide(const Scene& scene, const ScreenImage screens[2], int outW, int outH, const MergedView& v, bool smooth,
         const WideImage& wide)
     {
-        SDL_Texture* tex = Make(WideTex, wide.w, wide.h);
+        // A battle's widened top screen (wide.placed) is a picture at DS resolution, the 3D
+        // Pokemon in it too: UI UPSCALE runs it through ScaleFX like the pieces. (The 3D world,
+        // not placed, is drawn at the view's resolution already.)
+        const int wideFactor = wide.placed && UiScale >= 3 && HaveScaler() ? 3 : 1;
+        const int wideDstW = (int)std::lround(wide.w * v.unit), wideDstH = (int)std::lround(wide.h * v.unit);
+        const bool wideSpline = wideFactor > 1 && UiSpline && wideDstW > 0 && wideDstH > 0 && (int64_t)wideDstW * wideDstH <= 4 * 1024 * 1024;
+        SDL_Texture* tex = wideSpline ? Make(WideTex, wideDstW, wideDstH) : Make(WideTex, wide.w * wideFactor, wide.h * wideFactor);
         if (!tex) return;
         SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(tex, smooth ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        SDL_SetTextureScaleMode(tex, smooth || wideFactor > 1 ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
         const int fillX0 = (int)std::floor(MergedWideX(v.originX, wide.w, outW, outH));
         const int fillX1 = (int)std::ceil(MergedWideX(v.originX + 256 * v.unit, wide.w, outW, outH));
         // (A game can publish its world every other frame. Keep the uploaded picture while
@@ -403,7 +492,15 @@ private:
             const auto t0 = std::chrono::steady_clock::now();
             const uint32_t* px = wide.placed ? wide.pixels
                 : MergedFillWideHoles(wide, fillX0, fillX1, WideFilled);
-            const bool uploaded = SDL_UpdateTexture(tex, nullptr, px, wide.w * 4) == 0;
+            bool uploaded = false;
+            if (wideFactor > 1)
+            {
+                ScaleIn.resize((size_t)wide.w * wide.h);
+                for (size_t i = 0; i < ScaleIn.size(); i++) ScaleIn[i] = 0xFF000000u | px[i];
+                if (Scaler->Scale(ScaleIn.data(), wide.w, wide.h, wideFactor, wideSpline ? wideDstW : 0, wideSpline ? wideDstH : 0, ScaleOut))
+                    uploaded = SDL_UpdateTexture(tex, nullptr, ScaleOut.data(), (wideSpline ? wideDstW : wide.w * wideFactor) * 4) == 0;
+            }
+            else uploaded = SDL_UpdateTexture(tex, nullptr, px, wide.w * 4) == 0;
             WideTex.hasSig = uploaded && !wide.placed && wide.serial != 0;
             WideTex.sig = wide.serial;
             WideFillX0 = fillX0; WideFillX1 = fillX1;
@@ -691,6 +788,10 @@ private:
     }
 
 public:
+    // The menu's UI UPSCALE: 0 (off), 3 or 9 (pieces larger than 128 pixels stay at 3).
+    int UiScale = 0;
+    // Spline36 smoothing of what UiScale makes (the menu's SPLINE SMOOTHING).
+    bool UiSpline = true;
     // Time spent handing the widescreen picture to the renderer (for the frontend's timing line).
     double WideUploadMs = 0;
     unsigned WideUploads = 0;
@@ -715,7 +816,9 @@ private:
     Tex BoxTex;
     std::vector<uint32_t> BoxBuf;
     std::vector<SDL_Rect> Spans;
-    std::vector<uint32_t> Buf, WideFilled;
+    std::vector<uint32_t> Buf, WideFilled, ScaleIn, ScaleOut;
+    std::unique_ptr<melonDS::UiScaler> Scaler;
+    bool ScalerTried = false;
     std::vector<int> WorldColumns, WorldRows;
     uint32_t Edge[16 * 192];
     uint32_t EdgeIn[192]; // the screen's own outermost column, where a row is continued from the next one in

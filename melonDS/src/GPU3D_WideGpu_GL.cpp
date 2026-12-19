@@ -14,8 +14,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <unordered_map>
+#include <vector>
 #include "OpenGLSupport.h"
 #ifdef __ANDROID__
 #include <sched.h>
@@ -27,12 +31,21 @@
 #include "wide_gpu/wide_fsh_text.h"
 #include "wide_gpu/final_vsh_text.h"
 #include "wide_gpu/final_fsh_text.h"
+#include "wide_gpu/scalefx_vsh_text.h"
+#include "wide_gpu/scalefx_p0_text.h"
+#include "wide_gpu/scalefx_p1_text.h"
+#include "wide_gpu/scalefx_p2_text.h"
+#include "wide_gpu/scalefx_p3_text.h"
+#include "wide_gpu/scalefx_p4_text.h"
 
 namespace melonDS
 {
 void* (*WideGpuGLGetProc)(const char* name) = nullptr;
 bool WideGpuGLThreaded = false;
 void (*WideGpuGLRelease)() = nullptr;
+std::atomic<int> WideGpuScaleFX { 9 };
+std::atomic<int> WideGpuScaleFXSolid { 3 };
+std::atomic<int> WideGpuScaleFXFilter { 1 };
 
 namespace
 {
@@ -73,6 +86,10 @@ class WideGpuGL : public WideGpuBackend
 public:
     const char* Name() const override { return "OpenGL"; }
 
+    // small: the DS-resolution picture, which has no upscaled textures (it is 256 x 192; the
+    // widescreen world is where they show).
+    explicit WideGpuGL(bool small = false) : Small(small) {}
+
     bool Init(std::string& info)
     {
         // (SSR_WIDEGPU_SHADER=texbuf: the Switch's variant, the texture memory read as buffer
@@ -98,7 +115,12 @@ public:
         }
         const char* variant = getenv("SSR_WIDEGPU_SHADER");
         TexBuf = variant && !strcmp(variant, "texbuf");
+        if (const char* e = getenv("SSR_SCALEFX")) WideGpuScaleFX = atoi(e);
+        if (const char* e = getenv("SSR_SCALEFX_SOLID")) WideGpuScaleFXSolid = atoi(e);
+        if (const char* e = getenv("SSR_SCALEFX_FILTER")) WideGpuScaleFXFilter = atoi(e);
+        ScaleOn = !EsPaths && !Small && !TexBuf;
         std::string fsh = Source(wide_fsh_text, sizeof(wide_fsh_text));
+        if (ScaleOn) fsh = Variant(fsh, "WIDE_SCALED");
         if (TexBuf)
         {
             fsh = Variant(fsh, "WIDE_TEXBUF");
@@ -168,7 +190,17 @@ public:
             if (!ext || !strstr(ext, "GL_EXT_clip_control")) ClipControl = nullptr;
             fprintf(stderr, "[widegpu] depth from 0 to 1 (glClipControl): %s\n", ClipControl ? "yes" : "no");
         }
-        return glGetError() == GL_NO_ERROR;
+        if (glGetError() != GL_NO_ERROR) return false;
+        if (ScaleOn && !InitScale())
+        {
+            fprintf(stderr, "[widegpu] ScaleFX textures are not available (see the log); textures stay as the DS has them\n");
+            FreeScale();
+            ScaleOn = false;
+            while (glGetError() != GL_NO_ERROR) {}
+        }
+        else if (ScaleOn)
+            fprintf(stderr, "[widegpu] ScaleFX textures available (sprites %dx, solid %dx; 0 = off)\n", WideGpuScaleFX.load(), WideGpuScaleFXSolid.load());
+        return true;
     }
 
     ~WideGpuGL() override
@@ -176,6 +208,7 @@ public:
         glDeleteProgram(MainProgram);
         glDeleteProgram(EarlyProgram);
         glDeleteProgram(FinalProgram);
+        FreeScale();
         glDeleteBuffers(1, &FrameUBO);
         glDeleteBuffers(1, &DrawUBO);
         glDeleteTextures(4, BufTex);
@@ -192,7 +225,7 @@ public:
     bool TakesAtlas() const override
     {
         static const bool off = getenv("SSR_WIDEGPU_ATLAS") && !strcmp(getenv("SSR_WIDEGPU_ATLAS"), "0");
-        return TexBuf && !off;
+        return (TexBuf && !off) || (ScaleOn && (WideGpuScaleFX.load() >= 3 || WideGpuScaleFXSolid.load() >= 3));
     }
 
     bool Done(int /*slot*/) override
@@ -225,6 +258,7 @@ public:
     bool Submit(WideGpuFrame& f, int slot) override
     {
         if (f.W != W || f.H != H) MakeTargets(f.W, f.H);
+        if (ScaleOn && f.AtlasOn) PrepareScaled(f);
         // Rows from the bottom of the view are the first in memory (see wide_vsh.glsl).
         f.Constants.Scale[2] = -1.0f;
         // Depth from 0 to 1 where glClipControl is there (OpenGL 4.5), otherwise -1 to 1 (which
@@ -249,7 +283,8 @@ public:
             TexVersion = f.TexVersion;
         }
         for (int i = 0; i < 4; i++) glBindBufferBase(GL_SHADER_STORAGE_BUFFER, i, SSBO[i]);
-        if (f.AtlasOn)
+        if (ScaleOn) glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 4, ScaledBuf);
+        if (f.AtlasOn && TexBuf)
         {
             const WideGpuAtlas& a = f.Atlas;
             glBindBuffer(GL_TEXTURE_BUFFER, AtlasBuf);
@@ -364,6 +399,281 @@ public:
     }
 
 private:
+    // ---- Upscaled textures (ScaleFX) ----
+    // A texture with see-through parts (a sprite: Pokemon, trainers, effects) goes through the
+    // five ScaleFX passes once, when it first shows, and the result stays in ScaledBuf for the
+    // fragment shader (WIDE_SCALED in wide_fsh.glsl). ScaleFX only picks among the colours the
+    // texture has, so they come out as they went in. Opaque textures (ground, walls, water) are
+    // left as the DS has them.
+    static constexpr u32 ScaledCapacity = 16 * 1024 * 1024; // texels (64 MB)
+    static constexpr u32 ScaleMaxTexels = 4 * 1024 * 1024;  // of one upscaled texture
+    static constexpr int ScaleNineMax = 128;                // longest side that gets 9x
+
+    struct ScaledTex
+    {
+        u32 Offset = ~0u; // in ScaledBuf; ~0 = left as it is
+        u16 W = 0, H = 0;
+        u8 Factor = 0;
+        bool SeeThrough = false; // a sprite (smoothed when the filter is on)
+        bool Stale = false; // decoded again since: upscale it again, into the same place
+    };
+
+    struct ScaleWork // the passes' textures for one size
+    {
+        GLuint Src = 0, Out3 = 0, Work[4] {}, Work9[4] {}, Out9 = 0;
+    };
+
+    static GLuint ScaleTexture(GLenum format, int w, int h)
+    {
+        GLuint t;
+        glGenTextures(1, &t);
+        glBindTexture(GL_TEXTURE_2D, t);
+        glTexStorage2D(GL_TEXTURE_2D, 1, format, w, h);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        // (The passes read neighbours past the edge: they must find the edge texel there.)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return t;
+    }
+
+    bool InitScale()
+    {
+        const unsigned char* fs[5] = { scalefx_p0_text, scalefx_p1_text, scalefx_p2_text, scalefx_p3_text, scalefx_p4_text };
+        const size_t sizes[5] = { sizeof(scalefx_p0_text), sizeof(scalefx_p1_text), sizeof(scalefx_p2_text),
+            sizeof(scalefx_p3_text), sizeof(scalefx_p4_text) };
+        // Pass 2 reads the metrics of pass 0 as well, pass 4 the picture as it was before.
+        const char* second[5] = { nullptr, nullptr, "Metric", nullptr, "Original" };
+        for (int i = 0; i < 5; i++)
+        {
+            const std::string name = "ScaleFX" + std::to_string(i);
+            if (!OpenGL::CompileVertexFragmentProgram(ScaleProg[i], Source(scalefx_vsh_text, sizeof(scalefx_vsh_text)),
+                    Source(fs[i], sizes[i]), name.c_str(), {}, {}))
+                return false;
+            glUseProgram(ScaleProg[i]);
+            glUniform1i(glGetUniformLocation(ScaleProg[i], "Source"), 0);
+            if (second[i]) glUniform1i(glGetUniformLocation(ScaleProg[i], second[i]), 1);
+        }
+        glGenFramebuffers(1, &ScaleFBO);
+        glGenBuffers(1, &ScaledBuf);
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, ScaledBuf);
+        glBufferData(GL_SHADER_STORAGE_BUFFER, (GLsizeiptr)ScaledCapacity * 4, nullptr, GL_DYNAMIC_COPY);
+        return glGetError() == GL_NO_ERROR;
+    }
+
+    void FreeScale()
+    {
+        for (auto& [k, w] : ScaleWorks) FreeWork(w);
+        ScaleWorks.clear();
+        for (GLuint& p : ScaleProg)
+            if (p) glDeleteProgram(p);
+        if (ScaleFBO) glDeleteFramebuffers(1, &ScaleFBO);
+        if (ScaledBuf) glDeleteBuffers(1, &ScaledBuf);
+        ScaleFBO = ScaledBuf = 0;
+    }
+
+    static void FreeWork(ScaleWork& w)
+    {
+        const GLuint all[11] = { w.Src, w.Out3, w.Work[0], w.Work[1], w.Work[2], w.Work[3],
+            w.Work9[0], w.Work9[1], w.Work9[2], w.Work9[3], w.Out9 };
+        for (GLuint t : all)
+            if (t) glDeleteTextures(1, &t);
+        w = ScaleWork();
+    }
+
+    ScaleWork& WorkFor(int w, int h, bool nine)
+    {
+        const u32 key = (u32)w << 16 | (u32)h;
+        auto it = ScaleWorks.find(key);
+        if (it == ScaleWorks.end())
+        {
+            if (ScaleWorks.size() >= 24)
+            {
+                for (auto& [k, v] : ScaleWorks) FreeWork(v);
+                ScaleWorks.clear();
+            }
+            it = ScaleWorks.emplace(key, ScaleWork()).first;
+        }
+        ScaleWork& k = it->second;
+        if (!k.Src)
+        {
+            k.Src = ScaleTexture(GL_RGBA8, w, h);
+            // (Metrics and strengths are floats; the packed choices fit 8 bits.)
+            k.Work[0] = ScaleTexture(GL_RGBA16F, w, h);
+            k.Work[1] = ScaleTexture(GL_RGBA16F, w, h);
+            k.Work[2] = ScaleTexture(GL_RGBA8, w, h);
+            k.Work[3] = ScaleTexture(GL_RGBA8, w, h);
+            k.Out3 = ScaleTexture(GL_RGBA8, w * 3, h * 3);
+        }
+        if (nine && !k.Out9)
+        {
+            k.Work9[0] = ScaleTexture(GL_RGBA16F, w * 3, h * 3);
+            k.Work9[1] = ScaleTexture(GL_RGBA16F, w * 3, h * 3);
+            k.Work9[2] = ScaleTexture(GL_RGBA8, w * 3, h * 3);
+            k.Work9[3] = ScaleTexture(GL_RGBA8, w * 3, h * 3);
+            k.Out9 = ScaleTexture(GL_RGBA8, w * 9, h * 9);
+        }
+        return k;
+    }
+
+    void ScalePass(int pass, GLuint out, int w, int h, GLuint src0, GLuint src1)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, ScaleFBO);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, out, 0);
+        const GLenum buf = GL_COLOR_ATTACHMENT0;
+        glDrawBuffers(1, &buf);
+        glViewport(0, 0, w, h);
+        glUseProgram(ScaleProg[pass]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, src0);
+        if (src1)
+        {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, src1);
+        }
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    // One run of the five passes: src (w x h) to out (3w x 3h).
+    void ScaleRun(GLuint src, GLuint out, int w, int h, const GLuint (&work)[4])
+    {
+        ScalePass(0, work[0], w, h, src, 0);
+        ScalePass(1, work[1], w, h, work[0], 0);
+        ScalePass(2, work[2], w, h, work[1], work[0]);
+        ScalePass(3, work[3], w, h, work[2], 0);
+        ScalePass(4, out, w * 3, h * 3, work[3], src);
+    }
+
+    // Upscales a texture (texels as in the atlas); Offset is ~0 if it is left as it is.
+    // reuse: the place of this texture's last upscaling, if it has one of the same size (an
+    // animated texture is made again every few frames and must not use up the memory).
+    ScaledTex Upscale(const u32* texels, int w, int h, u32 reuse = ~0u)
+    {
+        ScaledTex r;
+        r.W = (u16)w;
+        r.H = (u16)h;
+        bool seeThrough = false;
+        for (size_t i = 0, n = (size_t)w * h; i < n && !seeThrough; i++)
+            seeThrough = (texels[i] >> 16) != 31;
+        r.SeeThrough = seeThrough;
+        // (Sprites and solid textures are switched separately.)
+        if (seeThrough ? SpriteMode < 3 : SolidMode < 3) return r;
+        const bool nine = seeThrough && SpriteMode >= 9 && std::max(w, h) <= ScaleNineMax;
+        const int factor = nine ? 9 : 3;
+        const u32 size = (u32)w * h * factor * factor;
+        if (size > ScaleMaxTexels) return r;
+        if (reuse == ~0u && ScaledUsed + size > ScaledCapacity)
+        {
+            ScaledFull = true; // (everything goes at the next picture: this one's are in use)
+            return r;
+        }
+        std::vector<u32> rgba((size_t)w * h);
+        for (size_t i = 0; i < rgba.size(); i++)
+        {
+            const u32 t = texels[i];
+            const u32 r5 = t & 31, g5 = (t >> 5) & 31, b5 = (t >> 10) & 31, a5 = (t >> 16) & 31;
+            // (5 bits widened to 8; the shader takes the top 5 again.)
+            rgba[i] = ((r5 << 3) | (r5 >> 2)) | (((g5 << 3) | (g5 >> 2)) << 8) |
+                (((b5 << 3) | (b5 >> 2)) << 16) | (((a5 << 3) | (a5 >> 2)) << 24);
+        }
+        ScaleWork& k = WorkFor(w, h, nine);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, k.Src);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_STENCIL_TEST);
+        glDisable(GL_BLEND);
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_CULL_FACE);
+        glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_FALSE);
+        glBindVertexArray(EmptyVAO);
+        ScaleRun(k.Src, k.Out3, w, h, k.Work);
+        GLuint result = k.Out3;
+        if (nine)
+        {
+            ScaleRun(k.Out3, k.Out9, w * 3, h * 3, k.Work9);
+            result = k.Out9;
+        }
+        // Into the buffer the shader reads, without coming to the processor.
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, result);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, ScaledBuf);
+        glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, (void*)(uintptr_t)((size_t)(reuse != ~0u ? reuse : ScaledUsed) * 4));
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        r.Factor = (u8)factor;
+        if (reuse != ~0u)
+        {
+            r.Offset = reuse;
+            return r;
+        }
+        r.Offset = ScaledUsed;
+        ScaledUsed += size;
+        return r;
+    }
+
+    // Before a picture: gives each polygon with an atlas texture its upscaled one, or its own
+    // palette back, so the shader decodes it from the texture memory as it does without the atlas.
+    void PrepareScaled(WideGpuFrame& f)
+    {
+        const WideGpuAtlas& a = f.Atlas;
+        const int sprites = WideGpuScaleFX.load(), solid = WideGpuScaleFXSolid.load();
+        if (sprites != SpriteMode || solid != SolidMode)
+        {
+            // (Changed in the menu: what was upscaled, or left alone, is decided again.)
+            SpriteMode = sprites;
+            SolidMode = solid;
+            ScaledFull = true;
+        }
+        if (a.Resets != SeenResets || ScaledFull)
+        {
+            ScaledMap.clear();
+            ScaledUsed = 0;
+            ScaledFull = false;
+            SeenResets = a.Resets;
+        }
+        for (const auto& [first, n] : a.Uploads)
+        {
+            auto old = ScaledMap.find(first);
+            if (old != ScaledMap.end()) old->second.Stale = true;
+        }
+        static const bool stats = getenv("SSR_WIDE_GPU_STATS") != nullptr;
+        const bool filter = WideGpuScaleFXFilter.load() != 0;
+        int made = 0;
+        for (size_t i = 0; i < f.Polygons.size() && i < f.AtlasRefs.size(); i++)
+        {
+            WideGpuPolygon& p = f.Polygons[i];
+            if (!(p.Flags & 4)) continue;
+            const WideGpuFrame::AtlasRef& ref = f.AtlasRefs[i];
+            const int w = 8 << ((p.TexParam >> 20) & 7), h = 8 << ((p.TexParam >> 23) & 7);
+            auto it = ScaledMap.find(ref.Offset);
+            if (it == ScaledMap.end() || it->second.Stale || it->second.W != w || it->second.H != h)
+            {
+                const u32 reuse = it != ScaledMap.end() && it->second.Stale && it->second.W == w && it->second.H == h ? it->second.Offset : ~0u;
+                ScaledTex s = Upscale(a.Texels.data() + ref.Offset, w, h, reuse);
+                if (s.Offset != ~0u) made++;
+                it = ScaledMap.insert_or_assign(ref.Offset, s).first;
+            }
+            if (it->second.Offset != ~0u)
+            {
+                p.TexPalette = it->second.Offset;
+                p.Flags = (p.Flags & ~4u) | 8u | ((u32)it->second.Factor << 8);
+                if (filter && it->second.SeeThrough) p.Flags |= 4096u;
+            }
+            else
+            {
+                p.TexPalette = ref.Palette;
+                p.Flags &= ~4u;
+            }
+        }
+        if (stats && made)
+            fprintf(stderr, "[widegpu] ScaleFX: %d textures upscaled, %u of %u texels used\n", made, ScaledUsed, ScaledCapacity);
+        glActiveTexture(GL_TEXTURE0);
+    }
+
     void FreeTargets()
     {
         if (MainFBO) glDeleteFramebuffers(1, &MainFBO);
@@ -420,6 +730,12 @@ private:
     GLuint BufTex[4] {};   // the texture memory as bytes and 16-bit texels, the palette memory, the atlas (WIDE_TEXBUF)
     GLuint AtlasBuf = 0;
     bool TexBuf = false, AtlasSynced = false;
+    bool Small = false, ScaleOn = false, ScaledFull = false;
+    int SpriteMode = -1, SolidMode = -1; // the settings the upscaled textures were made with
+    GLuint ScaleProg[5] {}, ScaleFBO = 0, ScaledBuf = 0;
+    u32 ScaledUsed = 0, SeenResets = 0;
+    std::unordered_map<u32, ScaledTex> ScaledMap;  // by the texture's place in the atlas
+    std::unordered_map<u32, ScaleWork> ScaleWorks; // by size
     GLuint MainFBO = 0, FinalFBO = 0, ColorTex = 0, AttrTex = 0, FinalTex = 0, DepthRB = 0;
     int W = 0, H = 0;
     ClipControlFn ClipControl = nullptr;
@@ -477,6 +793,10 @@ class WideGpuGLWorker : public WideGpuBackend
 public:
     const char* Name() const override { return "OpenGL"; }
 
+    explicit WideGpuGLWorker(bool small) : Small(small) {}
+
+    bool TakesAtlas() const override { return Ready && Inner && Inner->TakesAtlas(); }
+
     bool Start(std::string& info)
     {
         Thread = std::thread([this] { Run(); });
@@ -527,7 +847,27 @@ public:
         }
         Frame.TexMem = Tex.data();
         Frame.PalMem = Pal.data();
-        Frame.AtlasOn = false; // (WideGpuGL takes no atlas unless asked for its test variant)
+        // The atlas, for the upscaled textures (WideGpuGL takes it for nothing else): what was
+        // decoded for this picture is copied, the rest is here from the pictures before.
+        Frame.AtlasOn = f.AtlasOn && TakesAtlas();
+        if (Frame.AtlasOn)
+        {
+            WideGpuAtlas& d = Frame.Atlas;
+            const WideGpuAtlas& a = f.Atlas;
+            if (d.Texels.empty()) d.Texels.resize(WideGpuAtlas::Capacity);
+            if (!AtlasCopied)
+            {
+                memcpy(d.Texels.data(), a.Texels.data(), (size_t)a.Used * 4);
+                AtlasCopied = true;
+            }
+            else
+                for (const auto& [first, n] : a.Uploads)
+                    memcpy(d.Texels.data() + first, a.Texels.data() + first, (size_t)n * 4);
+            d.Used = a.Used;
+            d.Resets = a.Resets;
+            d.Uploads = a.Uploads;
+            Frame.AtlasRefs = f.AtlasRefs;
+        }
         {
             std::lock_guard<std::mutex> lock(Mutex);
             WorkSlot = slot;
@@ -563,7 +903,7 @@ private:
         bool ok = GLThreadRenderer::CreateContext && GLThreadRenderer::CreateContext(info);
         if (ok)
         {
-            Inner.reset(new WideGpuGL());
+            Inner.reset(new WideGpuGL(Small));
             ok = Inner->Init(info);
             if (!ok) Inner.reset();
         }
@@ -609,10 +949,297 @@ private:
     WideGpuFrame Frame;
     std::vector<u8> Tex = std::vector<u8>(512 * 1024), Pal = std::vector<u8>(128 * 1024);
     u64 CopiedTexVersion = 0;
+    bool Small, AtlasCopied = false;
 };
 }
 
-std::unique_ptr<WideGpuBackend> WideGpuMakeGL(std::string& info)
+// ScaleFX for the 2D pieces: the same five passes as the textures', on a context of the frontend's
+// own (see UiScaler), for one picture at a time.
+namespace
+{
+class UiScalerGL : public UiScaler
+{
+public:
+    ~UiScalerGL() override
+    {
+        if (!WideGpuUiContextEnter) return;
+        WideGpuUiContextEnter();
+        for (auto& [k, w] : Works) Free(w);
+        for (GLuint p : Prog)
+            if (p) glDeleteProgram(p);
+        if (FBO) glDeleteFramebuffers(1, &FBO);
+        if (VAO) glDeleteVertexArrays(1, &VAO);
+        WideGpuUiContextLeave();
+    }
+
+    bool Init(std::string& info)
+    {
+        if (!WideGpuUiContextCreate || !WideGpuUiContextEnter || !WideGpuUiContextLeave)
+        {
+            info = "no second OpenGL context in this build";
+            return false;
+        }
+        if (!WideGpuUiContextCreate(info)) return false;
+        WideGpuUiContextEnter();
+        const bool ok = Compile(info);
+        WideGpuUiContextLeave();
+        return ok;
+    }
+
+    bool Scale(const u32* argb, int w, int h, int factor, int dstW, int dstH, std::vector<u32>& out) override
+    {
+        WideGpuUiContextEnter();
+        const bool nine = factor >= 9;
+        Work& k = WorkFor(w, h, nine);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, k.Src);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, argb);
+        glBindVertexArray(VAO);
+        Run(k.Src, k.Out3, w, h, k.Work);
+        GLuint result = k.Out3;
+        if (nine)
+        {
+            Run(k.Out3, k.Out9, w * 3, h * 3, k.Work9);
+            result = k.Out9;
+        }
+        int outW = w * factor, outH = h * factor;
+        if (dstW > 0 && dstH > 0 && SplineProg)
+        {
+            // Resampled to the size it is drawn at: 6 x 6 taps of Spline36, weighted by alpha so
+            // that the colour of see-through pixels does not leak in.
+            const u32 key = (u32)dstW << 16 | (u32)dstH;
+            GLuint& dst = SplineOuts[key];
+            if (!dst)
+            {
+                if (SplineOuts.size() > 12)
+                {
+                    for (auto& [kk, t] : SplineOuts)
+                        if (kk != key && t) glDeleteTextures(1, &t);
+                    for (auto it = SplineOuts.begin(); it != SplineOuts.end();)
+                        it = it->first == key ? std::next(it) : SplineOuts.erase(it);
+                }
+                dst = Tex(GL_RGBA8, dstW, dstH);
+            }
+            glBindFramebuffer(GL_FRAMEBUFFER, FBO);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst, 0);
+            const GLenum buf = GL_COLOR_ATTACHMENT0;
+            glDrawBuffers(1, &buf);
+            glViewport(0, 0, dstW, dstH);
+            glUseProgram(SplineProg);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, result);
+            glUniform2f(SplineScale, (float)(w * factor) / (float)dstW, (float)(h * factor) / (float)dstH);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            result = dst;
+            outW = dstW;
+            outH = dstH;
+        }
+        out.resize((size_t)outW * outH);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, result);
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, out.data());
+        const bool ok = glGetError() == GL_NO_ERROR;
+        WideGpuUiContextLeave();
+        return ok;
+    }
+
+private:
+    struct Work
+    {
+        GLuint Src = 0, Out3 = 0, Work[4] {}, Work9[4] {}, Out9 = 0;
+    };
+
+    static GLuint Tex(GLenum format, int w, int h)
+    {
+        GLuint t;
+        glGenTextures(1, &t);
+        glBindTexture(GL_TEXTURE_2D, t);
+        glTexStorage2D(GL_TEXTURE_2D, 1, format, w, h);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return t;
+    }
+
+    static void Free(Work& w)
+    {
+        const GLuint all[11] = { w.Src, w.Out3, w.Work[0], w.Work[1], w.Work[2], w.Work[3],
+            w.Work9[0], w.Work9[1], w.Work9[2], w.Work9[3], w.Out9 };
+        for (GLuint t : all)
+            if (t) glDeleteTextures(1, &t);
+        w = Work();
+    }
+
+    bool Compile(std::string& info)
+    {
+        const unsigned char* fs[5] = { scalefx_p0_text, scalefx_p1_text, scalefx_p2_text, scalefx_p3_text, scalefx_p4_text };
+        const size_t sizes[5] = { sizeof(scalefx_p0_text), sizeof(scalefx_p1_text), sizeof(scalefx_p2_text),
+            sizeof(scalefx_p3_text), sizeof(scalefx_p4_text) };
+        const char* second[5] = { nullptr, nullptr, "Metric", nullptr, "Original" };
+        for (int i = 0; i < 5; i++)
+        {
+            const std::string name = "UiScaleFX" + std::to_string(i);
+            if (!OpenGL::CompileVertexFragmentProgram(Prog[i], Source(scalefx_vsh_text, sizeof(scalefx_vsh_text)),
+                    Source(fs[i], sizes[i]), name.c_str(), {}, {}))
+            {
+                info = "the ScaleFX shaders did not compile";
+                return false;
+            }
+            glUseProgram(Prog[i]);
+            glUniform1i(glGetUniformLocation(Prog[i], "Source"), 0);
+            if (second[i]) glUniform1i(glGetUniformLocation(Prog[i], second[i]), 1);
+        }
+        {
+            static const char* splineFs = R"GLSL(#version 140
+uniform sampler2D Source;
+uniform vec2 uScale; // source size / destination size
+out vec4 oColor;
+
+float W(float x)
+{
+    if (x < 1.0) return ((13.0 / 11.0 * x - 453.0 / 209.0) * x - 3.0 / 209.0) * x + 1.0;
+    if (x < 2.0)
+    {
+        x -= 1.0;
+        return ((-6.0 / 11.0 * x + 270.0 / 209.0) * x - 156.0 / 209.0) * x;
+    }
+    if (x < 3.0)
+    {
+        x -= 2.0;
+        return ((1.0 / 11.0 * x - 45.0 / 209.0) * x + 26.0 / 209.0) * x;
+    }
+    return 0.0;
+}
+
+void main()
+{
+    vec2 pos = gl_FragCoord.xy * uScale - 0.5;
+    vec2 ip = floor(pos), fr = pos - ip;
+    ivec2 hi = textureSize(Source, 0) - 1;
+    float wx[6], wy[6];
+    for (int k = 0; k < 6; k++)
+    {
+        wx[k] = W(abs(float(k - 2) - fr.x));
+        wy[k] = W(abs(float(k - 2) - fr.y));
+    }
+    vec3 acc = vec3(0.0);
+    float sa = 0.0, sw = 0.0;
+    for (int j = 0; j < 6; j++)
+        for (int i = 0; i < 6; i++)
+        {
+            float w = wx[i] * wy[j];
+            vec4 t = texelFetch(Source, clamp(ivec2(ip) + ivec2(i - 2, j - 2), ivec2(0), hi), 0);
+            acc += t.rgb * (t.a * w);
+            sa += t.a * w;
+            sw += w;
+        }
+    vec3 c = sa > 1e-4 ? acc / sa : texelFetch(Source, clamp(ivec2(ip), ivec2(0), hi), 0).rgb;
+    oColor = vec4(clamp(c, 0.0, 1.0), clamp(sa / sw, 0.0, 1.0));
+}
+)GLSL";
+            if (!OpenGL::CompileVertexFragmentProgram(SplineProg, Source(scalefx_vsh_text, sizeof(scalefx_vsh_text)),
+                    std::string(splineFs), "UiSpline36", {}, {}))
+            {
+                info = "the Spline36 shader did not compile";
+                return false;
+            }
+            glUseProgram(SplineProg);
+            glUniform1i(glGetUniformLocation(SplineProg, "Source"), 0);
+            SplineScale = glGetUniformLocation(SplineProg, "uScale");
+        }
+        glGenFramebuffers(1, &FBO);
+        glGenVertexArrays(1, &VAO);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_SCISSOR_TEST);
+        return glGetError() == GL_NO_ERROR;
+    }
+
+    Work& WorkFor(int w, int h, bool nine)
+    {
+        const u32 key = (u32)w << 16 | (u32)h;
+        auto it = Works.find(key);
+        if (it == Works.end())
+        {
+            if (Works.size() >= 8)
+            {
+                for (auto& [k, v] : Works) Free(v);
+                Works.clear();
+            }
+            it = Works.emplace(key, Work()).first;
+        }
+        Work& k = it->second;
+        if (!k.Src)
+        {
+            k.Src = Tex(GL_RGBA8, w, h);
+            k.Work[0] = Tex(GL_RGBA16F, w, h);
+            k.Work[1] = Tex(GL_RGBA16F, w, h);
+            k.Work[2] = Tex(GL_RGBA8, w, h);
+            k.Work[3] = Tex(GL_RGBA8, w, h);
+            k.Out3 = Tex(GL_RGBA8, w * 3, h * 3);
+        }
+        if (nine && !k.Out9)
+        {
+            k.Work9[0] = Tex(GL_RGBA16F, w * 3, h * 3);
+            k.Work9[1] = Tex(GL_RGBA16F, w * 3, h * 3);
+            k.Work9[2] = Tex(GL_RGBA8, w * 3, h * 3);
+            k.Work9[3] = Tex(GL_RGBA8, w * 3, h * 3);
+            k.Out9 = Tex(GL_RGBA8, w * 9, h * 9);
+        }
+        return k;
+    }
+
+    void Pass(int pass, GLuint out, int w, int h, GLuint src0, GLuint src1)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, FBO);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, out, 0);
+        const GLenum buf = GL_COLOR_ATTACHMENT0;
+        glDrawBuffers(1, &buf);
+        glViewport(0, 0, w, h);
+        glUseProgram(Prog[pass]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, src0);
+        if (src1)
+        {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, src1);
+            glActiveTexture(GL_TEXTURE0);
+        }
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    void Run(GLuint src, GLuint out, int w, int h, const GLuint (&work)[4])
+    {
+        Pass(0, work[0], w, h, src, 0);
+        Pass(1, work[1], w, h, work[0], 0);
+        Pass(2, work[2], w, h, work[1], work[0]);
+        Pass(3, work[3], w, h, work[2], 0);
+        Pass(4, out, w * 3, h * 3, work[3], src);
+    }
+
+    GLuint Prog[5] {}, FBO = 0, VAO = 0, SplineProg = 0;
+    GLint SplineScale = -1;
+    std::unordered_map<u32, Work> Works;
+    std::unordered_map<u32, GLuint> SplineOuts; // by size
+};
+}
+
+bool (*WideGpuUiContextCreate)(std::string& info) = nullptr;
+void (*WideGpuUiContextEnter)() = nullptr;
+void (*WideGpuUiContextLeave)() = nullptr;
+
+std::unique_ptr<UiScaler> WideGpuMakeUiScaler(std::string& info)
+{
+    std::unique_ptr<UiScalerGL> s(new UiScalerGL());
+    if (!s->Init(info)) return nullptr;
+    return s;
+}
+
+std::unique_ptr<WideGpuBackend> WideGpuMakeGL(std::string& info, bool small)
 {
     if (!GLThreadRenderer::CreateContext)
     {
@@ -621,7 +1248,7 @@ std::unique_ptr<WideGpuBackend> WideGpuMakeGL(std::string& info)
     }
     if (WideGpuGLThreaded)
     {
-        std::unique_ptr<WideGpuGLWorker> w(new WideGpuGLWorker());
+        std::unique_ptr<WideGpuGLWorker> w(new WideGpuGLWorker(small));
         if (!w->Start(info)) return nullptr;
         return w;
     }
@@ -629,7 +1256,7 @@ std::unique_ptr<WideGpuBackend> WideGpuMakeGL(std::string& info)
     static bool haveContext = false;
     if (!haveContext && !GLThreadRenderer::CreateContext(info)) return nullptr;
     haveContext = true;
-    std::unique_ptr<WideGpuGL> r(new WideGpuGL());
+    std::unique_ptr<WideGpuGL> r(new WideGpuGL(small));
     if (!r->Init(info)) return nullptr;
     return r;
 }

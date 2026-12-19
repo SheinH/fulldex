@@ -53,7 +53,9 @@ static_assert(sizeof(WideGpuVertex) == 48, "matches wide_vsh.glsl");
 struct WideGpuPolygon
 {
     // Flags: bit 0 W-buffer, bit 1 textured, bit 2 its texture is decoded in the atlas
-    // (WideGpuAtlas), at the texel TexPalette holds then.
+    // (WideGpuAtlas), at the texel TexPalette holds then. Bit 3: its texture is upscaled
+    // (GPU3D_WideGpu_GL.cpp, ScaleFX): TexPalette is then the place of the upscaled texels in
+    // the backend's memory and bits 8 to 11 the factor.
     u32 Attr, TexParam, TexPalette, Flags;
 };
 
@@ -76,6 +78,7 @@ struct WideGpuAtlas
     std::unordered_map<u64, Entry> Entries; // by texture parameters and palette
     u32 Used = 0;
     u64 SeenVersion = 0;
+    u32 Resets = 0; // how many times it was started again (places mean something else after)
     bool Full = false;
     std::vector<std::pair<u32, u32>> Uploads; // (first texel, count) decoded this frame
 };
@@ -132,6 +135,10 @@ struct WideGpuFrame
     u64 TexVersion = 0;         // the same (not 0) as last time: the texture memory has not changed
     bool AtlasOn = false;       // textures from the atlas (when the backend takes it, see Build)
     WideGpuAtlas Atlas;
+    // For each polygon (when AtlasOn): where its texture is in the atlas (~0 if it is not, or the
+    // atlas had no room) and the palette base it had before Polygons[i].TexPalette became that.
+    struct AtlasRef { u32 Offset, Palette; };
+    std::vector<AtlasRef> AtlasRefs;
 };
 
 class WideGpuBackend
@@ -236,7 +243,8 @@ void WideGpuStop();
 std::unique_ptr<WideGpuBackend> WideGpuMakeDeko(std::string& info, bool small);
 #endif
 #ifdef OGLRENDERER_ENABLED
-std::unique_ptr<WideGpuBackend> WideGpuMakeGL(std::string& info);
+// small: for the DS-resolution picture (no upscaled textures there, see WideGpuGL).
+std::unique_ptr<WideGpuBackend> WideGpuMakeGL(std::string& info, bool small = false);
 // Set by the frontend: an OpenGL function by name (for glClipControl, which the bundled
 // loader lacks: depth from 0 to 1 keeps the precision that 1/W needs).
 extern void* (*WideGpuGLGetProc)(const char* name);
@@ -244,7 +252,32 @@ extern void* (*WideGpuGLGetProc)(const char* name);
 // simply stays current on their one thread): the drawing done on a thread of its own, with the
 // context current there (see GPU3D_WideGpu_GL.cpp).
 extern bool WideGpuGLThreaded;
+// Upscaling by ScaleFX, for the widescreen world (read for every picture, so they can be changed
+// while playing; SSR_SCALEFX overrides the first when the backend is made):
+// textures with see-through parts (sprites): 0 (no), 3 or 9 times (9 for the small ones);
+extern std::atomic<int> WideGpuScaleFX;
+// and solid ones (floors, walls, water): 0 (no) or 3 times.
+extern std::atomic<int> WideGpuScaleFXSolid;
+// Upscaled sprites smoothed with a Spline36 filter when magnified: 0 off, 1 on.
+extern std::atomic<int> WideGpuScaleFXFilter;
 // Set by the frontend: lets go of the context on the calling thread (that thread's end).
 extern void (*WideGpuGLRelease)();
+
+// ScaleFX for the 2D picture's pieces (the frontend's menus, bottom screen, battle strip...), run
+// on a context of its own that the frontend makes current on the thread that draws (Enter, then
+// Leave to give the thread back). Pixels are 0xAARRGGBB.
+class UiScaler
+{
+public:
+    virtual ~UiScaler() {}
+    // w x h pixels scaled by factor (3, or 9: the result of 3 run through again) into out
+    // (w * factor x h * factor). With dstW > 0 the result is then resampled to dstW x dstH with a
+    // Spline36 filter (out is that size).
+    virtual bool Scale(const u32* argb, int w, int h, int factor, int dstW, int dstH, std::vector<u32>& out) = 0;
+};
+extern bool (*WideGpuUiContextCreate)(std::string& info);
+extern void (*WideGpuUiContextEnter)();
+extern void (*WideGpuUiContextLeave)();
+std::unique_ptr<UiScaler> WideGpuMakeUiScaler(std::string& info);
 #endif
 }

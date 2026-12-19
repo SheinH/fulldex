@@ -13,6 +13,8 @@
 #include "GPU.h"
 #include "GPU3D.h"
 #include "SsrThreads.h"
+#define XXH_STATIC_LINKING_ONLY
+#include "xxhash/xxhash.h"
 
 extern bool rc_3d_line_unseen; // GPU.cpp
 
@@ -30,7 +32,7 @@ std::unique_ptr<WideGpuBackend> MakeBackend(std::string& info, bool small)
 #ifdef SSR_DEKO3D
     return WideGpuMakeDeko(info, small);
 #elif defined(OGLRENDERER_ENABLED)
-    return WideGpuMakeGL(info);
+    return WideGpuMakeGL(info, small);
 #else
     info = "not in this build";
     return nullptr;
@@ -448,6 +450,34 @@ void SeeVersion(WideGpuAtlas& a, u64 version)
 }
 }
 
+// A version of the texture and palette memory for when the DS-resolution picture is not on the
+// graphics chip (which keeps WideGpuTexVersion, from what the DS tells it changed; a PC in play
+// keeps that picture on the processor): the memory is hashed in 512-byte blocks each frame and
+// the blocks that differ from last time are noted as what changed, the same way. About 0.1 ms.
+static u64 TrackTextureChanges(const GPU& gpu)
+{
+    static u64 version = 0;
+    static u64 hashes[1024 + 256];
+    u64 tex[16] {}, pal[4] {};
+    bool changed = version == 0;
+    for (int b = 0; b < 1024; b++)
+    {
+        const u64 h = XXH64(gpu.VRAMFlat_Texture + b * 512, 512, 0);
+        if (h != hashes[b]) { hashes[b] = h; tex[b >> 6] |= 1ull << (b & 63); changed = true; }
+    }
+    for (int b = 0; b < 256; b++)
+    {
+        const u64 h = XXH64(gpu.VRAMFlat_TexPal + b * 512, 512, 0);
+        if (h != hashes[1024 + b]) { hashes[1024 + b] = h; pal[b >> 6] |= 1ull << (b & 63); changed = true; }
+    }
+    if (changed)
+    {
+        version++;
+        WideGpuNoteChanges(version, tex, pal);
+    }
+    return version;
+}
+
 void WideGpuNoteChanges(u64 version, const u64* tex, const u64* pal)
 {
     const int i = (int)(version % ChangeLog::Size);
@@ -463,6 +493,7 @@ void WideGpuBuild(const GPU& gpu, Polygon* const* list, u32 count, int W, int H,
     f.H = H;
     f.Vertices.clear();
     f.Polygons.clear();
+    f.AtlasRefs.clear();
     f.Draws.clear();
 
     WideGpuFrameConstants& k = f.Constants;
@@ -510,6 +541,7 @@ void WideGpuBuild(const GPU& gpu, Polygon* const* list, u32 count, int W, int H,
     f.TexMem = gpu.VRAMFlat_Texture;
     f.PalMem = gpu.VRAMFlat_TexPal;
     f.TexVersion = WideGpuTexVersion;
+    if (atlas && !f.TexVersion) f.TexVersion = TrackTextureChanges(gpu);
 
     const bool texturing = dispCnt & 1;
     const bool blendEnabled = dispCnt & (1 << 3);
@@ -532,6 +564,7 @@ void WideGpuBuild(const GPU& gpu, Polygon* const* list, u32 count, int W, int H,
             at.Entries.clear();
             at.Used = 0;
             at.Full = false;
+            at.Resets++;
         }
         SeeVersion(at, f.TexVersion);
     }
@@ -575,14 +608,19 @@ void WideGpuBuild(const GPU& gpu, Polygon* const* list, u32 count, int W, int H,
         p.TexParam = poly->TexParam;
         p.TexPalette = poly->TexPalette;
         p.Flags = (poly->WBuffer ? 1 : 0) | (texturing && ((poly->TexParam >> 26) & 0x7) ? 2 : 0);
-        if (f.AtlasOn && (p.Flags & 2))
+        if (f.AtlasOn)
         {
-            const u32 offset = atlasOffset(poly->TexParam, poly->TexPalette);
-            if (offset != ~0u)
+            u32 offset = ~0u;
+            if (p.Flags & 2)
             {
-                p.TexPalette = offset;
-                p.Flags |= 4;
+                offset = atlasOffset(poly->TexParam, poly->TexPalette);
+                if (offset != ~0u)
+                {
+                    p.TexPalette = offset;
+                    p.Flags |= 4;
+                }
             }
+            f.AtlasRefs.push_back({ offset, poly->TexPalette });
         }
         f.Polygons.push_back(p);
         WideGpuVertex v[10];

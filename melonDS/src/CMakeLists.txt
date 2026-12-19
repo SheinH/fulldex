@@ -106,7 +106,7 @@ if (ENABLE_OGLRENDERER)
     # Its shaders (wide_gpu/*.glsl, shared with deko3D) built in as text.
     set(SSR_WIDE_GPU_TEXT "${CMAKE_CURRENT_BINARY_DIR}/wide_gpu")
     file(MAKE_DIRECTORY "${SSR_WIDE_GPU_TEXT}")
-    foreach(name wide_vsh wide_fsh final_vsh final_fsh)
+    foreach(name wide_vsh wide_fsh final_vsh final_fsh scalefx_vsh scalefx_p0 scalefx_p1 scalefx_p2 scalefx_p3 scalefx_p4)
         add_custom_command(OUTPUT "${SSR_WIDE_GPU_TEXT}/${name}_text.h"
             COMMAND "${CMAKE_COMMAND}" "-DIN=${CMAKE_CURRENT_SOURCE_DIR}/wide_gpu/${name}.glsl"
                 "-DOUT=${SSR_WIDE_GPU_TEXT}/${name}_text.h" "-DNAME=${name}_text"

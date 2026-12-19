@@ -98,6 +98,93 @@ void SsrReleaseGLContext()
     wglMakeCurrent(nullptr, nullptr);
 }
 
+namespace
+{
+HWND AuxWindow = nullptr;
+HDC AuxDC = nullptr, AuxPrevDC = nullptr;
+HGLRC AuxContext = nullptr, AuxPrevContext = nullptr;
+}
+
+bool SsrAuxCreateGLContext(std::string& info)
+{
+    if (AuxContext) return true;
+    static const wchar_t* className = L"SsrGLContextWindow";
+    HINSTANCE instance = GetModuleHandleW(nullptr);
+    WNDCLASSW wc = {};
+    wc.style = CS_OWNDC;
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = instance;
+    wc.lpszClassName = className;
+    if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+    {
+        info = LastError("RegisterClass");
+        return false;
+    }
+    AuxWindow = CreateWindowExW(0, className, L"", WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
+        0, 0, 16, 16, nullptr, nullptr, instance, nullptr);
+    if (!AuxWindow)
+    {
+        info = LastError("CreateWindow");
+        return false;
+    }
+    AuxDC = GetDC(AuxWindow);
+    PIXELFORMATDESCRIPTOR pfd = {};
+    pfd.nSize = sizeof(pfd);
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.iLayerType = PFD_MAIN_PLANE;
+    const int format = ChoosePixelFormat(AuxDC, &pfd);
+    if (!format || !SetPixelFormat(AuxDC, format, &pfd))
+    {
+        info = LastError("SetPixelFormat");
+        return false;
+    }
+    const HDC prevDC = wglGetCurrentDC();
+    const HGLRC prevContext = wglGetCurrentContext();
+    HGLRC legacy = wglCreateContext(AuxDC);
+    if (!legacy || !wglMakeCurrent(AuxDC, legacy))
+    {
+        info = LastError("wglCreateContext");
+        if (legacy) wglDeleteContext(legacy);
+        return false;
+    }
+    auto createAttribs = (CreateContextAttribsFn)wglGetProcAddress("wglCreateContextAttribsARB");
+    if (createAttribs)
+    {
+        const int attrs[] = { ContextMajor, 3, ContextMinor, 3, ContextProfile, CoreProfile, 0 };
+        AuxContext = createAttribs(AuxDC, nullptr, attrs);
+    }
+    // (The functions are the same for every context: loaded here only if nothing has yet.)
+    if (AuxContext && !glad_glCreateShader)
+    {
+        wglMakeCurrent(AuxDC, AuxContext);
+        if (!gladLoadGLLoader((GLADloadproc)SsrGLGetProc)) AuxContext = nullptr;
+    }
+    wglMakeCurrent(prevDC, prevContext);
+    wglDeleteContext(legacy);
+    if (!AuxContext)
+    {
+        info = "the graphics driver has no OpenGL 3.3 core context";
+        return false;
+    }
+    return true;
+}
+
+void SsrAuxEnterGLContext()
+{
+    AuxPrevDC = wglGetCurrentDC();
+    AuxPrevContext = wglGetCurrentContext();
+    wglMakeCurrent(AuxDC, AuxContext);
+}
+
+void SsrAuxLeaveGLContext()
+{
+    glFlush();
+    wglMakeCurrent(AuxPrevDC, AuxPrevContext);
+}
+
 bool SsrCreateGLContext(std::string& info)
 {
     Destroy();
