@@ -55,6 +55,30 @@ int main(int argc, char** argv) {
     page.Change(1);
     assert(Launcher::ConfigValue(cfg, "screen_filter") == "2");
     assert(page.Shown(page.items[page.selected]) == "LCD GRID");
+#if defined(SSR_GPU3D) && !defined(__SWITCH__) && !defined(__APPLE__)
+    select("scaler");
+    assert(page.Shown(page.items[page.selected]) == "Off");
+    page.Change(1);
+    assert(Launcher::ConfigValue(cfg, "scaler") == "scalefx3x");
+    page.Change(1);
+    assert(Launcher::ConfigValue(cfg, "scaler") == "scalefx9x");
+    page.Change(1);
+    assert(Launcher::ConfigValue(cfg, "scaler") == "off");
+    page.Change(-1);
+    assert(ScalerIndex(Launcher::ConfigValue(cfg, "scaler")) == NextScaler(0, -1));
+    assert(Launcher::ConfigValue(cfg, "screen_filter") == "2");
+#ifdef _WIN32
+    select("ui_scaler");
+    assert(page.Shown(page.items[page.selected]) == "Off");
+    page.Change(1);
+    assert(Launcher::ConfigValue(cfg, "ui_scaler") == "scalefx3x");
+    assert(Launcher::ConfigValue(cfg, "scaler") == "scalefx9x");
+#endif
+#endif
+#ifndef _WIN32
+    for (const auto& item : page.all)
+        assert(!item.key || strcmp(item.key, "ui_scaler"));
+#endif
     select("gba_lcd");
     assert(page.Shown(page.items[page.selected]) == "AUTO");
     page.Change(1); // AUTO -> OFF.

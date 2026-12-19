@@ -137,7 +137,7 @@ public:
             // ScaleFX'd pieces are drawn smoothed (a 9x picture shown nearest would be rough on the way down).
             const int factor = UiFactor(el);
             // With the smoothing on, the scaled piece is resampled to the size it is drawn at.
-            const bool spline = factor > 1 && UiSpline && (int64_t)dst.w * dst.h <= 4 * 1024 * 1024;
+            const bool spline = factor > 1 && (int64_t)dst.w * dst.h <= 4 * 1024 * 1024;
             const int tw = spline ? dst.w : el.sw * factor, th = spline ? dst.h : el.sh * factor;
             const bool nearest = factor == 1 && MergedNearest(el, v.unit * el.scale, smooth);
             // (Sharp pixels at an uneven scale: MergedSharp.)
@@ -472,35 +472,57 @@ private:
         const WideImage& wide)
     {
         // A battle's widened top screen (wide.placed) is a picture at DS resolution, the 3D
-        // Pokemon in it too: UI UPSCALE runs it through ScaleFX like the pieces. (The 3D world,
+        // Pokemon in it too: UI SCALER runs it through ScaleFX like the pieces. (The 3D world,
         // not placed, is drawn at the view's resolution already.)
         const int wideFactor = wide.placed && UiScale >= 3 && HaveScaler() ? 3 : 1;
-        const int wideDstW = (int)std::lround(wide.w * v.unit), wideDstH = (int)std::lround(wide.h * v.unit);
-        const bool wideSpline = wideFactor > 1 && UiSpline && wideDstW > 0 && wideDstH > 0 && (int64_t)wideDstW * wideDstH <= 4 * 1024 * 1024;
+        int x0, x1;
+        MergedViewColumns(outW, outH, x0, x1);
+        const int wideDstW = wide.placed ? (int)std::lround(wide.w * v.unit) : x1 - x0;
+        const int wideDstH = wide.placed ? (int)std::lround(wide.h * v.unit) : outH;
+        // A 1:1 world already received edge AA. Only resample when the window needs it.
+        const bool worldResize = !wide.placed && WorldScaler && (wide.w != wideDstW || wide.h != wideDstH);
+        const bool wideSpline = wideDstW > 0 && wideDstH > 0 &&
+            (int64_t)wideDstW * wideDstH <= (wide.placed ? 4 : 9) * 1024 * 1024 &&
+            (wideFactor > 1 || (worldResize && HaveScaler()));
         SDL_Texture* tex = wideSpline ? Make(WideTex, wideDstW, wideDstH) : Make(WideTex, wide.w * wideFactor, wide.h * wideFactor);
         if (!tex) return;
         SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(tex, smooth || wideFactor > 1 ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        SDL_SetTextureScaleMode(tex, smooth || wideFactor > 1 || worldResize ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
         const int fillX0 = (int)std::floor(MergedWideX(v.originX, wide.w, outW, outH));
         const int fillX1 = (int)std::ceil(MergedWideX(v.originX + 256 * v.unit, wide.w, outW, outH));
         // (A game can publish its world every other frame. Keep the uploaded picture while
         // the producer's serial and the hole-fill boundaries stay the same. Fades and 2D
         // pieces still draw every frame; untracked/battle pictures always upload.)
         if (wide.placed || !wide.serial || !WideTex.hasSig || WideTex.sig != wide.serial ||
-            fillX0 != WideFillX0 || fillX1 != WideFillX1)
+            fillX0 != WideFillX0 || fillX1 != WideFillX1 || WideFiltered != wideSpline ||
+            wide.w != WideSourceW || wide.h != WideSourceH)
         {
             const auto t0 = std::chrono::steady_clock::now();
             const uint32_t* px = wide.placed ? wide.pixels
                 : MergedFillWideHoles(wide, fillX0, fillX1, WideFilled);
             bool uploaded = false;
-            if (wideFactor > 1)
+            if (wideFactor > 1 || wideSpline)
             {
                 ScaleIn.resize((size_t)wide.w * wide.h);
                 for (size_t i = 0; i < ScaleIn.size(); i++) ScaleIn[i] = 0xFF000000u | px[i];
                 if (Scaler->Scale(ScaleIn.data(), wide.w, wide.h, wideFactor, wideSpline ? wideDstW : 0, wideSpline ? wideDstH : 0, ScaleOut))
                     uploaded = SDL_UpdateTexture(tex, nullptr, ScaleOut.data(), (wideSpline ? wideDstW : wide.w * wideFactor) * 4) == 0;
             }
-            else uploaded = SDL_UpdateTexture(tex, nullptr, px, wide.w * 4) == 0;
+            if (!uploaded)
+            {
+                // If the driver refuses the pass, draw the original frame at its native size.
+                if (wideSpline || wideFactor > 1)
+                {
+                    tex = Make(WideTex, wide.w, wide.h);
+                    if (!tex) return;
+                    SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
+                    SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
+                }
+                uploaded = SDL_UpdateTexture(tex, nullptr, px, wide.w * 4) == 0;
+            }
+            WideFiltered = wideSpline;
+            WideSourceW = wide.w;
+            WideSourceH = wide.h;
             WideTex.hasSig = uploaded && !wide.placed && wide.serial != 0;
             WideTex.sig = wide.serial;
             WideFillX0 = fillX0; WideFillX1 = fillX1;
@@ -518,8 +540,6 @@ private:
         int k = 255;
         if (wide.fadeMode == 2) k = 255 * (16 - wide.fade) / 16;
         SDL_SetTextureColorMod(tex, k, k, k);
-        int x0, x1;
-        MergedViewColumns(outW, outH, x0, x1);
         const SDL_Rect worldRect = { x0, 0, x1 - x0, outH };
         SDL_RenderCopy(R, tex, nullptr, &worldRect);
         if (wide.fadeMode == 1 && wide.fade)
@@ -788,10 +808,9 @@ private:
     }
 
 public:
-    // The menu's UI UPSCALE: 0 (off), 3 or 9 (pieces larger than 128 pixels stay at 3).
+    // The menu's UI SCALER: 0 (off), 3 or 9 (pieces larger than 128 pixels stay at 3).
     int UiScale = 0;
-    // Spline36 smoothing of what UiScale makes (the menu's SPLINE SMOOTHING).
-    bool UiSpline = true;
+    bool WorldScaler = false;
     // Time spent handing the widescreen picture to the renderer (for the frontend's timing line).
     double WideUploadMs = 0;
     unsigned WideUploads = 0;
@@ -811,6 +830,8 @@ private:
     std::vector<bool> CachedPremul; // (each slot's last blend mode, for a texture not uploaded again)
     Tex WideTex, EdgeTex[2], EdgeInTex[2], FillTex[2], CoverTex[2], NarrowTex[2], WeatherTex[2];
     int WideFillX0 = 0, WideFillX1 = 0;
+    int WideSourceW = 0, WideSourceH = 0;
+    bool WideFiltered = false;
     uint32_t Fill[16 * 192];
     uint32_t Cover[2 * 192];
     Tex BoxTex;

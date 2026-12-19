@@ -23,6 +23,34 @@ uint Density(uint i)
     return j == 0u ? e.x : j == 1u ? e.y : j == 2u ? e.z : e.w;
 }
 
+#ifdef WIDE_SCALED
+uniform bool uWorldAA;
+
+// Smooth the steps left by alpha testing after all depth and stencil tests.
+// Keep the centre pixel's coverage: empty pixels mark holes for the compositor.
+vec3 WorldAA(ivec2 p, vec3 center)
+{
+    ivec2 hi = textureSize(uColor, 0) - 1;
+    if (any(lessThan(p, ivec2(1))) || any(greaterThanEqual(p, hi))) return center;
+    vec4 l = texelFetch(uColor, p - ivec2(1, 0), 0);
+    vec4 r = texelFetch(uColor, p + ivec2(1, 0), 0);
+    vec4 u = texelFetch(uColor, p - ivec2(0, 1), 0);
+    vec4 d = texelFetch(uColor, p + ivec2(0, 1), 0);
+    if (min(min(l.a, r.a), min(u.a, d.a)) == 0.0) return center;
+
+    // A stair step crosses both axes. Leave flat areas, straight edges and
+    // one-pixel lines alone. Compare colour as well as brightness.
+    vec3 dx = abs(l.rgb - r.rgb), dy = abs(u.rgb - d.rgb);
+    float contrast = min(max(dx.r, max(dx.g, dx.b)), max(dy.r, max(dy.g, dy.b)));
+    float weight = smoothstep(0.04, 0.24, contrast);
+    if (weight == 0.0) return center;
+    vec3 across = abs(center - l.rgb) + abs(center - r.rgb);
+    vec3 along = abs(center - u.rgb) + abs(center - d.rgb);
+    if (length(across - dx) + length(along - dy) > 0.25) return center;
+    return mix(center, (l.rgb + r.rgb + u.rgb + d.rgb) * 0.25, 0.6 * weight);
+}
+#endif
+
 void main()
 {
     ivec2 p = ivec2(gl_FragCoord.xy);
@@ -56,6 +84,9 @@ void main()
         }
         stored = uint(c.a * 255.0 + 0.5);
     }
+#ifdef WIDE_SCALED
+    if (uWorldAA) c.rgb = WorldAA(p, c.rgb);
+#endif
     uvec3 rgb = uvec3(c.rgb * 255.0 + 0.5);
     // (alpha + 1) / 32 back to alpha, and to 8 bits.
     uint a = uint(float(stored) * 32.0 / 255.0 + 0.5) - 1u;

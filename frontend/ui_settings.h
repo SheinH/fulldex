@@ -16,8 +16,37 @@
 #include <string>
 #include <vector>
 
+// The launcher and pause menu share the same order and persisted values.
+struct ScalerOption { const char* key; const char* label; int factor; };
+inline constexpr ScalerOption ScalerOptions[] = {
+    { "off", "Off", 0 }, { "scalefx3x", "ScaleFX 3x", 3 }, { "scalefx9x", "ScaleFX 9x", 9 }
+};
+inline constexpr int ScalerCount = sizeof(ScalerOptions) / sizeof(ScalerOptions[0]);
+inline constexpr char ScalerDesc[] = "Smooths characters and the world around them.";
+inline constexpr char UiScalerDesc[] = "Smooths menus, text and the bottom screen.";
+
+inline int ScalerIndex(const std::string& key)
+{
+    for (int i = 0; i < ScalerCount; i++)
+        if (key == ScalerOptions[i].key) return i;
+    return 0;
+}
+inline int NextScaler(int index, int dir)
+{
+    return (index + (dir < 0 ? ScalerCount - 1 : 1)) % ScalerCount;
+}
+inline std::vector<std::string> ScalerLabels()
+{
+    std::vector<std::string> labels;
+    for (const auto& option : ScalerOptions) labels.emplace_back(option.label);
+    return labels;
+}
+
 namespace SettingsArt
 {
+// Installed by the desktop frontend when a separate preview context is available.
+inline bool (*ScalePreview)(const uint32_t*, int, int, int, std::vector<uint32_t>&) = nullptr;
+
 // The settings colours: frosted glass (Glass::Frost) with white over it, and white for whatever is
 // chosen (the row's edge, the pill that is on, its picture), with dark text on a white pill.
 // (Raised glass: the panel a deep tint over the frost, lit at its rim; the rows and the preview
@@ -782,6 +811,40 @@ inline void Picture(Canvas& c, int kind, int art, int x, int y, int w, int h, fl
             Whole(c, Frame(c), wx, wy + bar, ww, wh - bar, 0);
         }
         break;
+    case Menu::P_SCALER:
+    case Menu::P_UI_SCALER:
+    {
+        // Use the same crop for all three cards. Cache the two GPU passes while paused.
+        const bool ui = kind == Menu::P_UI_SCALER;
+        const Src src = ui ? Bottom(c) : Top(c);
+        constexpr int side = 40;
+        const int left = ui ? 64 : 108, top = ui ? 42 : 92;
+        const float height = 26.0f * h / w;
+        const int factor = art > 0 && art < ScalerCount ? ScalerOptions[art].factor : 0;
+        if (factor && src.p && ScalePreview)
+        {
+            struct Card { std::vector<uint32_t> input, output; };
+            static Card cards[2][ScalerCount];
+            Card& card = cards[ui][art];
+            std::array<uint32_t, side * side> crop;
+            for (int j = 0; j < side; j++)
+                for (int i = 0; i < side; i++)
+                    crop[j * side + i] = src.p[(top + j) * src.w + left + i] | 0xFF000000u;
+            if (!std::equal(crop.begin(), crop.end(), card.input.begin(), card.input.end()))
+            {
+                card.input.assign(crop.begin(), crop.end());
+                if (!ScalePreview(crop.data(), side, side, factor, card.output)) card.output.clear();
+            }
+            if (!card.output.empty())
+            {
+                Image(c, { card.output.data(), side * factor, side * factor }, 7 * factor,
+                      (side - height) * factor / 2, 26 * factor, height * factor, x, y, w, h, true, r);
+                break;
+            }
+        }
+        Image(c, src, left + 7, top + (side - height) / 2, 26, height, x, y, w, h, false, r);
+        break;
+    }
     case Menu::P_SMOOTH: // OFF (sharp pixels), ON (blended), close up
     case Menu::P_FILTER: // OFF, SCANLINES, LCD GRID, close up
     {

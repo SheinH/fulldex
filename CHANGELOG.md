@@ -3,7 +3,7 @@
 
 ## FullDex 1.8 (not released yet)
 
-- **ScaleFX** (DS, desktop OpenGL). With WORLD ON GPU, SPRITE UPSCALE defaults to 9X for sprites up to 128 pixels on each side. Larger sprites use 3X. FLOOR UPSCALE controls solid textures separately. On Windows, UI UPSCALE also offers 3X and 9X for menus and the bottom screen (off by default).
+- **ScaleFX** (DS, desktop OpenGL). In Display, Scaler smooths characters and scenery with World on GPU. Windows also has a separate UI Scaler for menus and text. Both start off. Choose 3x or 9x. At 9x, only small sprites and UI pieces up to 128 pixels per side get a second pass. Larger pieces and solid textures stay at 3x.
 
 - **Repel Prompt** (DS and GBA games; Settings > Display, on to start). When a Repel wears off and the Bag has another, FullDex Nav opens on its Repel app: A uses the strongest one, B closes it. In the GBA games the watch waits until you close the game's "REPEL's effect wore off..." text. Black 2 and White 2 already ask by themselves, so nothing changes there.
 - **European Platinum: Fly and Open PC** from FullDex Nav and the Companion (the European cart, CPUE rev 10, uses the US cart's code at the same places). European HeartGold and SoulSilver already had them.

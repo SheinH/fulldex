@@ -17,7 +17,7 @@ class LauncherFilterTests(unittest.TestCase):
             root = Path(folder)
             (root / 'gba_settings_under_test.h').write_text(source[start:end])
             flags = subprocess.check_output(['sdl2-config', '--cflags', '--libs'], text=True).split()
-            for platform, extra in [('desktop', []), ('switch', ['-D__SWITCH__'])]:
+            for platform, extra in [('desktop', []), ('gpu', ['-DSSR_GPU3D']), ('switch', ['-D__SWITCH__'])]:
                 with self.subTest(platform=platform):
                     data = root / platform
                     data.mkdir()

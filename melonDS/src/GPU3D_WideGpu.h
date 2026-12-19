@@ -252,14 +252,8 @@ extern void* (*WideGpuGLGetProc)(const char* name);
 // simply stays current on their one thread): the drawing done on a thread of its own, with the
 // context current there (see GPU3D_WideGpu_GL.cpp).
 extern bool WideGpuGLThreaded;
-// Upscaling by ScaleFX, for the widescreen world (read for every picture, so they can be changed
-// while playing; SSR_SCALEFX overrides the first when the backend is made):
-// textures with see-through parts (sprites): 0 (no), 3 or 9 times (9 for the small ones);
+// ScaleFX factor for the widescreen world. Only small sprites get the second pass.
 extern std::atomic<int> WideGpuScaleFX;
-// and solid ones (floors, walls, water): 0 (no) or 3 times.
-extern std::atomic<int> WideGpuScaleFXSolid;
-// Upscaled sprites smoothed with a Spline36 filter when magnified: 0 off, 1 on.
-extern std::atomic<int> WideGpuScaleFXFilter;
 // Set by the frontend: lets go of the context on the calling thread (that thread's end).
 extern void (*WideGpuGLRelease)();
 
@@ -270,7 +264,7 @@ class UiScaler
 {
 public:
     virtual ~UiScaler() {}
-    // w x h pixels scaled by factor (3, or 9: the result of 3 run through again) into out
+    // w x h pixels scaled by factor (1 for resampling only, 3, or 9: the result of 3 run through again) into out
     // (w * factor x h * factor). With dstW > 0 the result is then resampled to dstW x dstH with a
     // Spline36 filter (out is that size).
     virtual bool Scale(const u32* argb, int w, int h, int factor, int dstW, int dstH, std::vector<u32>& out) = 0;
