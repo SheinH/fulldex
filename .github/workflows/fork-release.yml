@@ -47,7 +47,8 @@ jobs:
         if: ${{ inputs.test_build }}
         run: |
           python3 tests/native_smoke.py --build-dir "$RUNNER_TEMP/smoke"
-          echo "SSR_TABLES=$RUNNER_TEMP/smoke/generated fixtures with spaces" >> "$GITHUB_ENV"
+          python3 tools/soulsilver/tables_only.py "$RUNNER_TEMP/smoke/generated fixtures with spaces" "$RUNNER_TEMP/test-tables"
+          echo "SSR_TABLES=$RUNNER_TEMP/test-tables" >> "$GITHUB_ENV"
 
       # Updates from the game list and the AppImage should come from this repository: upstream's
       # releases would replace this build with one that has no ScaleFX.
