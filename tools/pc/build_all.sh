@@ -61,11 +61,19 @@ case "$TARGET" in
     windows|linux|linux-arm64|both) ;;
     *) fail "which? tools/pc/build_all.sh windows|linux|linux-arm64|both your-soulsilver-us.nds" ;;
 esac
-[ -n "$ROM" ] || fail "give your SoulSilver ROM (US): tools/pc/build_all.sh $TARGET your-soulsilver-us.nds"
-[ -f "$ROM" ] || fail "no such file: $ROM"
-[ "$(dd if="$ROM" bs=1 skip=12 count=4 2>/dev/null)" = IPGE ] ||
-    fail "$ROM is not Pokemon SoulSilver (US, game code IPGE): the tables are made from it"
-ROM="$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")"
+# SSR_TABLES: tables made earlier (tools/fork/upload_tables.sh), so that no ROM is needed here.
+TABLES="${SSR_TABLES:-}"
+if [ -n "$TABLES" ]; then
+    [ -f "$TABLES/sources.cmake" ] || fail "no tables in $TABLES"
+    ! ls "$TABLES"/rc_[0-9]*.cpp >/dev/null 2>&1 || fail "$TABLES holds recompiled game code: use tables_only.py's output"
+    TABLES="$(realpath "$TABLES")"
+else
+    [ -n "$ROM" ] || fail "give your SoulSilver ROM (US): tools/pc/build_all.sh $TARGET your-soulsilver-us.nds"
+    [ -f "$ROM" ] || fail "no such file: $ROM"
+    [ "$(dd if="$ROM" bs=1 skip=12 count=4 2>/dev/null)" = IPGE ] ||
+        fail "$ROM is not Pokemon SoulSilver (US, game code IPGE): the tables are made from it"
+    ROM="$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")"
+fi
 for tool in git cmake ninja python3 curl; do
     command -v "$tool" >/dev/null || fail "$tool is not installed (Ubuntu: sudo apt install git cmake ninja-build python3 curl)"
 done
@@ -98,12 +106,17 @@ fetch_symbols() { # dir url commit paths...
 }
 
 # SoulSilver and HeartGold's tables (addresses only), as for the Switch.
-if [ ! -f gen/sources.cmake ]; then
-    say "SoulSilver's tables, from $ROM"
-    python3 tools/recomp.py --rom "$ROM" --layout layouts/soulsilver-us.json melonDS/src gen
-    python3 tools/apps.py --layout layouts/soulsilver-us.json gen
+if [ -n "$TABLES" ]; then
+    rm -rf build-gen-tables
+    cp -R "$TABLES" build-gen-tables
+else
+    if [ ! -f gen/sources.cmake ]; then
+        say "SoulSilver's tables, from $ROM"
+        python3 tools/recomp.py --rom "$ROM" --layout layouts/soulsilver-us.json melonDS/src gen
+        python3 tools/apps.py --layout layouts/soulsilver-us.json gen
+    fi
+    python3 tools/soulsilver/tables_only.py gen build-gen-tables
 fi
-python3 tools/soulsilver/tables_only.py gen build-gen-tables
 
 # The function tables (made without a ROM: the program reads the few bytes they need from the
 # player's ROM), one per game, in data/funcs beside the program.

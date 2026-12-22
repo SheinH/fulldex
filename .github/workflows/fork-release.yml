@@ -1,0 +1,92 @@
+# Builds the PC download (Windows and Linux x86_64, DS and GBA games, ScaleFX) and releases it here.
+# DS tables come from the draft release "build-inputs" (tools/fork/upload_tables.sh); no ROM, save
+# or game code is ever given to this workflow.
+name: Fork release
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_build:
+        description: "Compile with synthetic test tables, publish nothing (no ROM tables needed)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-release
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The DS tables
+        if: ${{ !inputs.test_build }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/inputs"
+          gh release download build-inputs -R "$GITHUB_REPOSITORY" -p tables.tar.gz -D "$RUNNER_TEMP/inputs" ||
+            { echo "::error::No tables yet. Run tools/fork/upload_tables.sh with your SoulSilver (US) ROM first."; exit 1; }
+          tar -xzf "$RUNNER_TEMP/inputs/tables.tar.gz" -C "$RUNNER_TEMP/inputs"
+          echo "SSR_TABLES=$RUNNER_TEMP/inputs/build-gen-tables" >> "$GITHUB_ENV"
+
+      - name: Prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ clang pkg-config git curl python3 python3-pil file zip \
+            g++-mingw-w64-x86-64-posix glslang-tools libvulkan-dev libsdl2-dev libpng-dev zlib1g-dev zsync \
+            libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxss-dev \
+            libwayland-dev libxkbcommon-dev libdecor-0-dev libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+            libasound2-dev libpulse-dev libudev-dev
+
+      - name: Synthetic test tables
+        if: ${{ inputs.test_build }}
+        run: |
+          python3 tests/native_smoke.py --build-dir "$RUNNER_TEMP/smoke"
+          echo "SSR_TABLES=$RUNNER_TEMP/smoke/generated fixtures with spaces" >> "$GITHUB_ENV"
+
+      # Updates from the game list and the AppImage should come from this repository: upstream's
+      # releases would replace this build with one that has no ScaleFX.
+      - name: Point updates at this repository
+        run: |
+          sed -i "s#mamesj/fulldex#$GITHUB_REPOSITORY#g" frontend/updater.cpp
+          sed -i "s#gh-releases-zsync|mamesj|fulldex|pc-v1|#gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|#" tools/pc/build_all.sh
+          ! grep -n 'mamesj[/|]fulldex' frontend/updater.cpp tools/pc/build_all.sh
+
+      - name: GBA games (mGBA and the widescreen patches)
+        run: |
+          work="$HOME/pokemon-gba-wide"
+          git init -q "$work/mgba"
+          git -C "$work/mgba" remote add origin https://github.com/mgba-emu/mgba.git
+          git -C "$work/mgba" fetch -q --depth 1 origin "$(tr -d '[:space:]' < gba/patches/mgba.commit)"
+          git -C "$work/mgba" checkout -q --force FETCH_HEAD
+          git -C "$work/mgba" apply "$GITHUB_WORKSPACE/gba/patches/mgba-wide.patch"
+          mkdir -p "$work/build/patches"
+          cp gba/wide-patches/*.ips gba/wide-patches/*.safety "$work/build/patches/"
+
+      - name: Build Windows and Linux
+        run: SSR_GBA_DIR="$GITHUB_WORKSPACE/gba" tools/pc/build_all.sh both
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fulldex-pc
+          path: |
+            build-pc-dist/*.zip
+            build-pc-dist/*.tar.gz
+            build-pc-dist/*.AppImage*
+            build-pc-dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Release
+        if: ${{ !inputs.test_build }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "scalefx-$GITHUB_RUN_NUMBER" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "FullDex ScaleFX build $GITHUB_RUN_NUMBER" \
+            --notes "Windows and Linux x86_64 with ScaleFX (Display > Scaler; off to start). Built from $GITHUB_SHA. You bring your own ROMs." \
+            build-pc-dist/*.zip build-pc-dist/*.tar.gz build-pc-dist/*.AppImage* build-pc-dist/SHA256SUMS.txt
